@@ -8,6 +8,7 @@
 
 export function createTtsDuckingMonitor({ store, applyVolumeToDecks, onSpeakingChanged }) {
   const externalPlayingElements = new Set();
+  const hookedElementCleanups = new Set();
   let duckAnimTimer = null;
   let duckReleaseTimer = null;
   let speechPollTimer = null;
@@ -105,6 +106,14 @@ export function createTtsDuckingMonitor({ store, applyVolumeToDecks, onSpeakingC
       el.addEventListener('emptied', onStop);
       el.addEventListener('error', onStop);
       el.addEventListener('volumechange', onVolChange);
+      hookedElementCleanups.add(() => {
+        el.removeEventListener('pause', onStop);
+        el.removeEventListener('ended', onStop);
+        el.removeEventListener('emptied', onStop);
+        el.removeEventListener('error', onStop);
+        el.removeEventListener('volumechange', onVolChange);
+        delete el.__stBgmHooked;
+      });
     }
     recomputeTtsDuckingState();
   }
@@ -193,6 +202,10 @@ export function createTtsDuckingMonitor({ store, applyVolumeToDecks, onSpeakingC
         clearTimeout(duckReleaseTimer);
         duckReleaseTimer = null;
       }
+      hookedElementCleanups.forEach((cleanFn) => {
+        try { cleanFn(); } catch (_) {}
+      });
+      hookedElementCleanups.clear();
       externalPlayingElements.clear();
     };
   }

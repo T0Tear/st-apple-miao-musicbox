@@ -7,7 +7,7 @@
  * @publicExports UNLOCK_GESTURE_EVENTS, createAutoplayUnlockManager
  */
 
-import { configureAmbientAudioSession } from './audio-deck.js?v=8.0.13';
+import { configureAmbientAudioSession } from './audio-deck.js?v=8.0.14';
 
 export const UNLOCK_GESTURE_EVENTS = Object.freeze([
   'pointerdown', 'touchstart', 'mousedown',
@@ -22,8 +22,8 @@ export function createAutoplayUnlockManager({
   onAnyUserGesture,
   isPausedByBackground
 }) {
-  const hookedIframeDocs = new WeakSet();
-  const hookedIframeEls = new WeakSet();
+  const hookedIframeDocs = new Set();
+  const hookedIframeEls = new Set();
   const trackedIframeTargets = []; // [{ target, evt, fn, capture }] 供 destroy 精确解绑
 
   let globalResumeGestureFn = null;
@@ -34,6 +34,8 @@ export function createAutoplayUnlockManager({
   let hasObservedUserGesture = false;
   let ensureIframeObserverFn = null;
   let disconnectIframeObserverFn = null;
+  let wakeGlobalListenersFn = null;
+  let hibernateGlobalListenersFn = null;
 
   function triggerAllRegisteredUnlockGestures() {
     hasObservedUserGesture = true;
@@ -121,19 +123,34 @@ export function createAutoplayUnlockManager({
           }
         } catch (_) {}
       }
-      if (ctx && ctx.state === 'running' && !unlockArmed && disconnectIframeObserverFn) {
-        disconnectIframeObserverFn();
-      }
       if (typeof onAnyUserGesture === 'function') {
         try { onAnyUserGesture(); } catch (_) {}
+      }
+      if (ctx && ctx.state === 'running' && !unlockArmed) {
+        if (disconnectIframeObserverFn) disconnectIframeObserverFn();
+        if (hibernateGlobalListenersFn) hibernateGlobalListenersFn();
       }
     };
 
     globalResumeGestureFn = resumeOnceOrWhenSuspended;
-    UNLOCK_GESTURE_EVENTS.forEach((evtName) => {
-      doc.addEventListener(evtName, resumeOnceOrWhenSuspended, true);
-      win.addEventListener(evtName, resumeOnceOrWhenSuspended, true);
-    });
+    let globalGesturesBound = false;
+    const bindGlobalGestures = () => {
+      if (globalGesturesBound) return;
+      globalGesturesBound = true;
+      UNLOCK_GESTURE_EVENTS.forEach((evtName) => {
+        doc.addEventListener(evtName, resumeOnceOrWhenSuspended, true);
+        win.addEventListener(evtName, resumeOnceOrWhenSuspended, true);
+      });
+    };
+    const unbindGlobalGestures = () => {
+      if (!globalGesturesBound) return;
+      globalGesturesBound = false;
+      UNLOCK_GESTURE_EVENTS.forEach((evtName) => {
+        doc.removeEventListener(evtName, resumeOnceOrWhenSuspended, true);
+        win.removeEventListener(evtName, resumeOnceOrWhenSuspended, true);
+      });
+    };
+    bindGlobalGestures();
 
     const onPageShowOrFocus = () => {
       if (doc.hidden) return;
@@ -193,18 +210,35 @@ export function createAutoplayUnlockManager({
     };
     ensureIframeObserverFn = ensureIframeObserver;
     disconnectIframeObserverFn = disconnectIframeObserver;
+    wakeGlobalListenersFn = () => {
+      bindGlobalGestures();
+      ensureIframeObserver();
+      bindIframeUnlockTargets();
+    };
+    hibernateGlobalListenersFn = () => {
+      if (unlockArmed) return;
+      unbindGlobalGestures();
+      disconnectIframeObserver();
+      while (trackedIframeTargets.length > 0) {
+        const item = trackedIframeTargets.pop();
+        try {
+          item.target.removeEventListener(item.evt, item.fn, item.capture);
+        } catch (_) {}
+      }
+      hookedIframeDocs.clear();
+      hookedIframeEls.clear();
+    };
     ensureIframeObserver();
 
     unhookGlobal = () => {
       globalResumeGestureFn = null;
       ensureIframeObserverFn = null;
       disconnectIframeObserverFn = null;
+      wakeGlobalListenersFn = null;
+      hibernateGlobalListenersFn = null;
       disconnectIframeObserver();
       iframeMutObserver = null;
-      UNLOCK_GESTURE_EVENTS.forEach((evtName) => {
-        doc.removeEventListener(evtName, resumeOnceOrWhenSuspended, true);
-        win.removeEventListener(evtName, resumeOnceOrWhenSuspended, true);
-      });
+      unbindGlobalGestures();
       win.removeEventListener('pageshow', onPageShowOrFocus);
       win.removeEventListener('focus', onPageShowOrFocus);
     };
@@ -247,8 +281,11 @@ export function createAutoplayUnlockManager({
       doc.addEventListener(evtName, handler, true);
       win.addEventListener(evtName, handler, true);
     });
-    if (ensureIframeObserverFn) ensureIframeObserverFn();
-    bindIframeUnlockTargets();
+    if (wakeGlobalListenersFn) wakeGlobalListenersFn();
+    else {
+      if (ensureIframeObserverFn) ensureIframeObserverFn();
+      bindIframeUnlockTargets();
+    }
   }
 
   function destroy() {
@@ -263,6 +300,16 @@ export function createAutoplayUnlockManager({
         item.target.removeEventListener(item.evt, item.fn, item.capture);
       } catch (_) {}
     }
+    hookedIframeDocs.clear();
+    hookedIframeEls.clear();
+  }
+
+  function syncAudioContextRunningState(ctxState, keepListeningForHotUpgrade = false) {
+    if (ctxState === 'running' && !unlockArmed && !keepListeningForHotUpgrade) {
+      if (hibernateGlobalListenersFn) hibernateGlobalListenersFn();
+    } else if (ctxState !== 'running' && ctxState !== 'closed') {
+      if (wakeGlobalListenersFn) wakeGlobalListenersFn();
+    }
   }
 
   return {
@@ -270,6 +317,7 @@ export function createAutoplayUnlockManager({
     armAutoplayUnlock,
     disarmAutoplayUnlock,
     bindIframeUnlockTargets,
+    syncAudioContextRunningState,
     isArmed: () => unlockArmed,
     hasUserGestureOccurred: () => hasObservedUserGesture,
     destroy

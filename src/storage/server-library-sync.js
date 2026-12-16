@@ -20,14 +20,14 @@ import {
   SERVER_LIBRARY_CATALOG_FILE,
   MAX_INLINE_EXTENSION_MIRROR_TRACKS,
   MAX_BACKUP_TRACKS
-} from '../core/constants.js?v=8.0.13';
+} from '../core/constants.js?v=8.0.14';
 import {
   isUnsafeObjKey,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=8.0.13';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.13';
+} from '../core/utils.js?v=8.0.14';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.14';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -35,7 +35,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=8.0.13';
+} from './tavern-disk-store.js?v=8.0.14';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -52,11 +52,11 @@ import {
   compareFolderItemStamps,
   pickWinningFolderStamp,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=8.0.13';
+} from './idb-adapter.js?v=8.0.14';
 import {
   sumPlayByClientMap,
   normalizeTrackPlayVector
-} from './track-repository.js?v=8.0.13';
+} from './track-repository.js?v=8.0.14';
 
 const MAX_TOMBSTONES = 3000;
 const TOMBSTONE_TTL_MS = 180 * 24 * 3600 * 1000;
@@ -857,6 +857,7 @@ export function createServerLibrarySync({
   let isDestroyed = false;
   let isReconciling = false;
   let pushTimer = null;
+  let playStatPushTimer = null;
   let settlementAuditTimer = null;
   let antiEntropyTimer = null;
   let inFlightPushPromise = null;
@@ -1879,6 +1880,10 @@ export function createServerLibrarySync({
       clearTimeout(pushTimer);
       pushTimer = null;
     }
+    if (playStatPushTimer) {
+      clearTimeout(playStatPushTimer);
+      playStatPushTimer = null;
+    }
     if (inFlightPushPromise) {
       pendingImmediatePush = true;
       return inFlightPushPromise;
@@ -1897,6 +1902,10 @@ export function createServerLibrarySync({
 
   function schedulePush(delayMs = 220) {
     if (isDestroyed || isReconciling) return;
+    if (playStatPushTimer) {
+      clearTimeout(playStatPushTimer);
+      playStatPushTimer = null;
+    }
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(() => {
       pushTimer = null;
@@ -1911,7 +1920,13 @@ export function createServerLibrarySync({
       return;
     }
     if (evt.kind === 'play_stat') {
-      schedulePush(3800);
+      // 纯听歌播放次数递增采用 180 秒低频合并写回，避免每播完或循环一首歌就立刻读写上传整份歌单 JSON 造成移动端耗电发热
+      if (!pushTimer && !playStatPushTimer) {
+        playStatPushTimer = setTimeout(() => {
+          playStatPushTimer = null;
+          flushPushNow();
+        }, 180000);
+      }
       return;
     }
     schedulePush(220);
@@ -2268,6 +2283,10 @@ export function createServerLibrarySync({
     if (pushTimer) {
       clearTimeout(pushTimer);
       pushTimer = null;
+    }
+    if (playStatPushTimer) {
+      clearTimeout(playStatPushTimer);
+      playStatPushTimer = null;
     }
     if (settlementAuditTimer) {
       clearTimeout(settlementAuditTimer);

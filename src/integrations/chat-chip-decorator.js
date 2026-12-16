@@ -23,6 +23,7 @@ export function createChatChipDecorator({
   let chatObserver = null;
   let debounceTimer = null;
   let unhookClick = null;
+  const dirtyMesBlocks = new Set();
 
   function injectChatChipStyles() {
     const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
@@ -47,17 +48,24 @@ export function createChatChipDecorator({
     doc.head.appendChild(styleEl);
   }
 
-  function decorateChatMessageTags() {
-    if (onBindIframeUnlockTargets) onBindIframeUnlockTargets();
+  function decorateChatMessageTags(onlyDirty = false) {
     const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
     if (!doc || typeof doc.querySelectorAll !== 'function') return;
 
     const mode = store.getState().settings.tagDisplayMode;
-    const mesBlocks = doc.querySelectorAll('#chat .mes_text');
+    let mesBlocks = null;
+    if (onlyDirty && dirtyMesBlocks.size > 0) {
+      mesBlocks = Array.from(dirtyMesBlocks);
+      dirtyMesBlocks.clear();
+    } else {
+      dirtyMesBlocks.clear();
+      mesBlocks = doc.querySelectorAll('#chat .mes_text');
+    }
     if (!mesBlocks || mesBlocks.length === 0) return;
 
     if (mode === 'raw') {
       mesBlocks.forEach((block) => {
+        block.__stbgmLastCleanTxt = undefined;
         const chips = block.querySelectorAll('.stbgm-floor-chip[data-stbgm-raw]');
         chips.forEach((chip) => {
           const rawTxt = chip.getAttribute('data-stbgm-raw') || '';
@@ -70,7 +78,12 @@ export function createChatChipDecorator({
     const tagRegex = /(?:\[BGM(?:_MOOD)?\s*[:：]\s*([^\]\n]+)\]|【BGM(?:_MOOD)?\s*[:：]\s*([^】\n]+)】|<bgm>\s*([^<\n]+)\s*<\/bgm>)/gi;
 
     mesBlocks.forEach((block) => {
-      if (!block.textContent || !/(?:BGM|<bgm)/i.test(block.textContent)) return;
+      const txt = block.textContent;
+      if (!txt || block.__stbgmLastCleanTxt === txt) return;
+      if (!/(?:BGM|<bgm)/i.test(txt)) {
+        block.__stbgmLastCleanTxt = txt;
+        return;
+      }
       if (typeof doc.createTreeWalker !== 'function' || typeof globalThis.NodeFilter === 'undefined') return;
       const walker = doc.createTreeWalker(block, globalThis.NodeFilter.SHOW_TEXT, null);
       const targetNodes = [];
@@ -154,7 +167,7 @@ export function createChatChipDecorator({
     if (typeof win.MutationObserver === 'function') {
       let currentChatRoot = doc.getElementById('chat') || doc.body;
       if (currentChatRoot) {
-        chatObserver = new win.MutationObserver(() => {
+        chatObserver = new win.MutationObserver((records) => {
           const exactChatEl = doc.getElementById('chat');
           if (exactChatEl && currentChatRoot !== exactChatEl && chatObserver) {
             try {
@@ -164,8 +177,29 @@ export function createChatChipDecorator({
             } catch (_) {}
           }
           if (store.getState().settings.tagDisplayMode === 'raw') return;
-          if (debounceTimer) clearTimeout(debounceTimer);
-          debounceTimer = setTimeout(decorateChatMessageTags, 160);
+          if (Array.isArray(records)) {
+            for (let i = 0; i < records.length; i++) {
+              const rec = records[i];
+              const t = rec && rec.target;
+              const elTarget = t && t.nodeType === 1 ? t : (t && t.parentElement ? t.parentElement : null);
+              if (elTarget && typeof elTarget.closest === 'function') {
+                const hitMes = elTarget.closest('.mes_text');
+                if (hitMes) {
+                  dirtyMesBlocks.add(hitMes);
+                  continue;
+                }
+              }
+              if (elTarget && typeof elTarget.querySelectorAll === 'function' && rec.addedNodes && rec.addedNodes.length > 0) {
+                const nested = elTarget.querySelectorAll('.mes_text');
+                for (let j = 0; j < nested.length; j++) dirtyMesBlocks.add(nested[j]);
+              }
+            }
+          }
+          if (debounceTimer) return;
+          debounceTimer = setTimeout(() => {
+            debounceTimer = null;
+            decorateChatMessageTags(true);
+          }, 240);
         });
         chatObserver.observe(currentChatRoot, { childList: true, subtree: true });
       }

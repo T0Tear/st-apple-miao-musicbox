@@ -6,14 +6,14 @@
  * @publicExports createStEventsBridge
  */
 
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.13';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.14';
 import {
   isSafeSameOriginAudioPath,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=8.0.13';
-import { isUrlOriginTrack } from '../storage/tavern-disk-store.js?v=8.0.13';
-import { getSTContext, getCurrentCharacterInfo } from './st-context.js?v=8.0.13';
+} from '../security/url-policy-guard.js?v=8.0.14';
+import { isUrlOriginTrack } from '../storage/tavern-disk-store.js?v=8.0.14';
+import { getSTContext, getCurrentCharacterInfo } from './st-context.js?v=8.0.14';
 
 export function createStEventsBridge({
   store,
@@ -145,7 +145,7 @@ export function createStEventsBridge({
         notifiedPendingCardPacks.add(noticeId);
         if (notify) {
           if (consentState.status === 'pending') {
-            notify(`🛡️ 检测到「${nextChar.name}」自带随卡外链配乐，点开苹果喵音乐盒确认后即可载入`, 'info');
+            notify(`🛡️ 检测到「${nextChar.name}」自带随卡配乐包，点开苹果喵音乐盒确认后即可载入`, 'info');
           } else if (consentState.status === 'all_blocked') {
             notify(`🛡️ 已自动拦截「${nextChar.name}」随卡携带的 ${consentState.blockedUrlCount} 首非白名单或不安全外链`, 'warning');
           }

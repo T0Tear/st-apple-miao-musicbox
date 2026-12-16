@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=8.0.13';
-import { createAppStore } from '../src/core/store.js?v=8.0.13';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.13';
-import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=8.0.13';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.13';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.13';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.13';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.13';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.13';
-import { createLibraryService } from '../src/domain/library-service.js?v=8.0.13';
-import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=8.0.13';
+import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=8.0.14';
+import { createAppStore } from '../src/core/store.js?v=8.0.14';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.14';
+import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=8.0.14';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.14';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.14';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.14';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.14';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.14';
+import { createLibraryService } from '../src/domain/library-service.js?v=8.0.14';
+import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=8.0.14';
 
 function createStorageTestContext(seedStores = null) {
   const uploadedDiskFiles = new Map();
@@ -150,7 +150,7 @@ test('历史数据契约与无损迁移：兼容 v7.6.0 旧版 candy 图标迁�
   assert.equal(await ctx.idb.getBlobRaw('trk_legacy_loc_1'), null, '转存酒馆磁盘成功后应释放旧 IndexedDB 二进制缓存');
 });
 
-test('引用计数删除与「删除本地导入」硬安全锁：共享磁盘音源在收藏副本存活时不误删，批量删本地绝不误伤 URL 与音乐包曲目', async () => {
+test('引用计数删除与「删除本地导入」过滤校验：共享磁盘音源在收藏副本存活时保留，批量删本地不影响 URL 与音乐包曲目', async () => {
   const ctx = createStorageTestContext();
   ctx.uploadedDiskFiles.set('stbgm_loc_shared1.mp3', 'base64data');
   ctx.uploadedDiskFiles.set('stbgm_pack_embed1.mp3', 'base64pack');
@@ -221,7 +221,7 @@ test('引用计数删除与「删除本地导入」硬安全锁：共享磁盘�
   assert.ok(await ctx.trackRepo.getTrackById('trk_pack_safe'));
 });
 
-test('URL 浏览器缓存超期自动清理与容量上限 LRU 淘汰：释放二进制缓冲但 100% 保留歌单曲目链接', async () => {
+test('URL 浏览器缓存超期自动清理与容量上限 LRU 淘汰：释放二进制缓冲并保留歌单曲目元数据链接', async () => {
   const ctx = createStorageTestContext();
   ctx.store.updateSettings({
     enableAutoPurgeUrlCache: true,

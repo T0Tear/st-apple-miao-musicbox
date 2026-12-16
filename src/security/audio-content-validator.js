@@ -3,7 +3,7 @@
  * @layer Security (Layer 2A)
  * @responsibility 音频 MIME 清洗、流式字节配额截断读取器、二进制音频容器魔数与帧同步字严格校验器
  * @dependencies (none)
- * @publicExports safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidAudioArrayBuffer, readResponseArrayBufferWithCap, extractId3StrippedAudioBuffer, sniffTrueAudioMimeFromBuffer
+ * @publicExports safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidAudioArrayBuffer, looksLikeValidBase64AudioPayload, readResponseArrayBufferWithCap, extractId3StrippedAudioBuffer, sniffTrueAudioMimeFromBuffer
  */
 
 export const REJECTED_NON_AUDIO_MIME_RE = /^(?:text\/|image\/|application\/(?:json|ld\+json|javascript|x-javascript|ecmascript|xml|xhtml\+xml|rss\+xml|atom\+xml|pdf|zip|x-zip-compressed|x-rar-compressed|x-7z-compressed|x-tar|gzip|x-msdownload|x-executable|wasm))/i;
@@ -134,6 +134,48 @@ export function looksLikeValidAudioArrayBuffer(ab) {
     }
   }
   return false;
+}
+
+/**
+ * 轻量级内嵌 Base64 音频头魔数校验器（仅解码前 5464 个 Base64 字符 = 4098 字节头部切片）：
+ * 在随卡解包、音乐包恢复与写入酒馆 user/files/ 之前拦截伪装成 Base64 音频的 HTML/脚本/图片/可执行文件或损坏文本，
+ * 既避免整曲重复解码占内存，又杜绝假音频落盘。
+ */
+export function looksLikeValidBase64AudioPayload(rawB64) {
+  if (typeof rawB64 !== 'string') return false;
+  let clean = rawB64.trim();
+  const commaIdx = clean.indexOf(',');
+  if (commaIdx >= 0 && /^data:/i.test(clean.slice(0, commaIdx))) {
+    const headerMeta = clean.slice(5, commaIdx).split(';')[0].trim().toLowerCase();
+    if (headerMeta && REJECTED_NON_AUDIO_MIME_RE.test(headerMeta)) return false;
+    clean = clean.slice(commaIdx + 1).trim();
+  }
+  if (/\s/.test(clean.slice(0, 6000))) {
+    clean = clean.replace(/\s+/g, '');
+  }
+  const approxBytes = Math.floor((clean.replace(/=+$/, '').length * 3) / 4);
+  if (approxBytes < 128) return false;
+
+  const sampleCharsLen = Math.min(clean.length, 5464);
+  const alignedLen = sampleCharsLen - (sampleCharsLen % 4);
+  if (alignedLen < 172) return false;
+  const sliceB64 = clean.slice(0, alignedLen);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(sliceB64)) return false;
+
+  let bytes = null;
+  if (typeof Buffer !== 'undefined') {
+    const buf = Buffer.from(sliceB64, 'base64');
+    bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  } else if (typeof atob === 'function') {
+    const bin = atob(sliceB64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  }
+  if (!bytes || bytes.byteLength < 128) return false;
+  const exactAb = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes.buffer
+    : bytes.slice().buffer;
+  return looksLikeValidAudioArrayBuffer(exactAb);
 }
 
 /**

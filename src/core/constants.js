@@ -6,7 +6,7 @@
  * @publicExports VERSION, BUILTIN_EXT_GITHUB_REPO_URL, EXT_DISPLAY_NAME, EXT_TOPBAR_SHORT_NAME, ...
  */
 
-export const VERSION = '8.0.13';
+export const VERSION = '8.0.14';
 export const SCHEMA_VERSION = 800;
 export const BUILTIN_EXT_GITHUB_REPO_URL = 'https://github.com/T0Tear/st-apple-miao-musicbox';
 
@@ -62,7 +62,10 @@ export const MAX_BACKUP_TRACKS = 5000;                           // 独立完整
 export const MAX_BACKUP_PACK_AUDIO_BYTES = 1500 * 1024 * 1024;   // 独立完整备份包内嵌最高 1500 MB
 export const MAX_BACKUP_FILE_BYTES = 1600 * 1024 * 1024;
 export const MAX_WEBAUDIO_CACHE_ENTRIES = 10;
-export const MAX_WEBAUDIO_CACHE_PCM_BYTES = 180 * 1024 * 1024;   // WebAudio 解码后长期 LRU 缓存 PCM 预算 180 MB
+export const MAX_WEBAUDIO_CACHE_PCM_BYTES = 180 * 1024 * 1024;   // 桌面端 WebAudio 解码后长期 LRU 缓存 PCM 预算 180 MB
+export const MOBILE_MAX_WEBAUDIO_CACHE_ENTRIES = 3;
+export const MOBILE_MAX_WEBAUDIO_CACHE_PCM_BYTES = 64 * 1024 * 1024; // 移动端触屏设备 PCM 缓存收紧为 64 MB / 3 首防发热与 OOM
+export const MOBILE_STREAM_FALLBACK_COMPRESSED_BYTES = 18 * 1024 * 1024; // 移动端单曲压缩体积超 18MB 时优先退回 <audio> 流式播放
 export const MAX_TRACKED_FLOOR_HIST_CHATS = 40;
 export const MAX_FLOOR_ENTRIES_PER_CHAT = 250;
 
@@ -244,7 +247,7 @@ export function buildFactoryDefaultSettings() {
     autoPlayOnStartup: true,
     autoPlayOnCharSwitch: true,
     requireFirstCardUrlConfirm: true,
-    allowThirdPartyCorsRelay: true, // 直连与酒馆本地 /proxy/ 均失败时，是否允许借道第三方公共跨域中继加载公开音频
+    allowThirdPartyCorsRelay: false, // 默认关闭第三方公共跨域中继（零第三方中继连接，需要时由用户在设置手动开启）
     fallbackToGlobal: true,
     includeGlobalFoldersInChar: false,
     enableKeywordSwitch: true,

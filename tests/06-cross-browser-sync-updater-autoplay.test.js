@@ -5,17 +5,17 @@ import {
   ROOT_HOST_ID,
   SERVER_LIBRARY_CATALOG_FILE,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=8.0.13';
-import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=8.0.13';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.13';
-import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=8.0.13';
-import { createHostController } from '../index.js?v=8.0.13';
+} from '../src/core/constants.js?v=8.0.14';
+import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=8.0.14';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.14';
+import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=8.0.14';
+import { createHostController } from '../index.js?v=8.0.14';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.13';
+} from './helpers/mock-browser-env.js?v=8.0.14';
 
-test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：换新浏览器后本地导入歌曲、URL 链接、自定义分类 100% 自动同步，删歌墓碑跨端生效', async () => {
+test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：模拟换新浏览器后本地导入歌曲、URL 链接、自定义分类与删歌墓碑跨端同步收敛', async () => {
   const env = installMockBrowserEnv();
   // 模拟真实 SillyTavern 服务端共享存储：extensionSettings + user/files/ 磁盘目录 + 强制 X-CSRF-Token 校验
   const sharedServerFiles = new Map();
@@ -201,7 +201,7 @@ test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：换�
   }
 });
 
-test('插件更新确认机制与「立即刷新页面生效」死循环修复：未确认更新前绝不误报已更新，点击更新须先弹确认框，刷新时穿透清理模块缓存', async () => {
+test('插件更新确认机制与「立即刷新页面生效」死循环修复：未确认更新前不误报已更新，点击更新须先弹确认框，刷新时穿透清理模块缓存', async () => {
   const env = installMockBrowserEnv();
   let controller = null;
   try {

@@ -14,10 +14,10 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS
-} from '../core/constants.js?v=8.0.13';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=8.0.13';
-import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=8.0.13';
-import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE } from '../security/audio-content-validator.js?v=8.0.13';
+} from '../core/constants.js?v=8.0.14';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=8.0.14';
+import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=8.0.14';
+import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=8.0.14';
 
 export function stripDataUrlBase64Prefix(rawStr) {
   const s = String(rawStr || '').trim();
@@ -394,7 +394,10 @@ export function createTavernDiskStore(opts = {}) {
       rawB64 = typeof blobOrB64 === 'string'
         ? stripDataUrlBase64Prefix(blobOrB64)
         : stripDataUrlBase64Prefix(await blobToBase64(blobOrB64));
-      if (!rawB64) return { ok: false, serverFileName: '', serverPath: '' };
+      if (!rawB64 || !looksLikeValidBase64AudioPayload(rawB64)) {
+        rawB64 = '';
+        return { ok: false, invalidAudioMagic: true, serverFileName: '', serverPath: '' };
+      }
       const resp = await fetchFn('/api/files/upload', {
         method: 'POST',
         headers: buildJsonHeaders(),

@@ -24,7 +24,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=8.0.13';
+} from '../../core/constants.js?v=8.0.14';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -32,48 +32,48 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=8.0.13';
+} from '../../core/utils.js?v=8.0.14';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=8.0.13';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=8.0.13';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=8.0.13';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=8.0.13';
+} from '../../storage/tavern-disk-store.js?v=8.0.14';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=8.0.14';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=8.0.14';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=8.0.14';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=8.0.13';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=8.0.13';
+} from '../../integrations/st-context.js?v=8.0.14';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=8.0.14';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=8.0.13';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=8.0.13';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=8.0.13';
+} from '../theme/theme-sync.js?v=8.0.14';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=8.0.14';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=8.0.14';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=8.0.13';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=8.0.13';
+} from '../primitives/controls.js?v=8.0.14';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=8.0.14';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=8.0.13';
+} from './floating-orb.js?v=8.0.14';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=8.0.13';
+} from './mini-bar.js?v=8.0.14';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -81,12 +81,12 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=8.0.13';
+} from './modal-chrome.js?v=8.0.14';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace
-} from '../views/library-view.js?v=8.0.13';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=8.0.13';
+} from '../views/library-view.js?v=8.0.14';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=8.0.14';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -95,8 +95,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=8.0.13';
-import { renderPackTabDom } from '../views/pack-view.js?v=8.0.13';
+} from '../views/cache-view.js?v=8.0.14';
+import { renderPackTabDom } from '../views/pack-view.js?v=8.0.14';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -667,6 +667,9 @@ export function createShadowUiShell({
       nextPatch.currentChar = liveOpenChar;
     }
     store.setState(nextPatch, 'ui:open_modal');
+    if (wasClosed && themeWatcher && typeof themeWatcher.flushIfPending === 'function') {
+      themeWatcher.flushIfPending();
+    }
     if (drifted && stEventsBridge) {
       stEventsBridge.onCharacterOrChatChanged({
         isStartup: !playbackEngine.hasUserManuallyStoppedSinceBoot() && !store.getState().isPlaying
@@ -872,6 +875,14 @@ export function createShadowUiShell({
             stEventsBridge
           ) {
             await stEventsBridge.onCharacterOrChatChanged();
+          }
+          if (key === 'allowThirdPartyCorsRelay') {
+            notify(
+              nextVal
+                ? '⚠️ 已开启第三方公共跨域中继：仅在直连与酒馆本地代理均失败时启用；请注意中继服务可能看到目标音频 URL、请求时间及网络信息（含签名私有链接始终自动隔离）'
+                : '🛡️ 已关闭第三方公共跨域中继：外链仅通过浏览器直连或酒馆本地代理请求',
+              'info'
+            );
           }
           if (key === 'autoPlayOnStartup' && nextVal && !store.getState().isPlaying && stEventsBridge) {
             await stEventsBridge.onCharacterOrChatChanged({ isStartup: true });

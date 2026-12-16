@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=8.0.13';
+import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=8.0.14';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   matchTrustedCardAudioPlatform
-} from '../src/security/platform-whitelist.js?v=8.0.13';
+} from '../src/security/platform-whitelist.js?v=8.0.14';
 import {
   hasSensitiveUrlCredentialsOrSignature,
   inspectPublicHttpUrlSecurity,
@@ -13,13 +13,13 @@ import {
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../src/security/url-policy-guard.js?v=8.0.13';
+} from '../src/security/url-policy-guard.js?v=8.0.14';
 import {
   looksLikeValidAudioArrayBuffer,
   REJECTED_NON_AUDIO_MIME_RE
-} from '../src/security/audio-content-validator.js?v=8.0.13';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.13';
-import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=8.0.13';
+} from '../src/security/audio-content-validator.js?v=8.0.14';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.14';
+import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=8.0.14';
 
 test('URL Normalizer: 自动转换主流代码托管、网盘、Vocaroo 与网易云外链为音频直链', () => {
   assert.equal(
@@ -119,7 +119,7 @@ test('三场景安全矩阵：严格区分个人导入、作者随卡打包（23
   assert.equal(clsHttp.httpsUpgradeUrl, 'https://files.catbox.moe/abc123.mp3');
 });
 
-test('私有云签名 URL 隔离：绝不将带 Token/Signature 的私有链接泄露给第三方公共 CORS 代理', async () => {
+test('私有云签名 URL 隔离：拦截含 Token/Signature 的链接进入第三方公共 CORS 中继与随卡分享', async () => {
   const signedS3Url =
     'https://my-bucket.s3.amazonaws.com/private.mp3?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeef1234';
   assert.equal(hasSensitiveUrlCredentialsOrSignature(signedS3Url), true);

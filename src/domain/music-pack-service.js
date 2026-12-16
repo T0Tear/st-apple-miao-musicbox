@@ -16,7 +16,7 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_BACKUP_PACK_AUDIO_BYTES,
   MAX_BACKUP_FILE_BYTES
-} from '../core/constants.js?v=8.0.13';
+} from '../core/constants.js?v=8.0.14';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,19 +24,19 @@ import {
   sanitizeScopedFolderId,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=8.0.13';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.13';
+} from '../core/utils.js?v=8.0.14';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.14';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   validateEmbeddedPack
-} from '../security/url-policy-guard.js?v=8.0.13';
-import { safeImportedMime } from '../security/audio-content-validator.js?v=8.0.13';
+} from '../security/url-policy-guard.js?v=8.0.14';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=8.0.14';
 import {
   stripDataUrlBase64Prefix,
   base64ToBlob
-} from '../storage/tavern-disk-store.js?v=8.0.13';
-import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=8.0.13';
+} from '../storage/tavern-disk-store.js?v=8.0.14';
+import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=8.0.14';
 
 const STREAM_THRESHOLD_BYTES = 32 * 1024 * 1024; // 超过 32 MB 自动启用 4 MB 流式分块 JSON 解析
 const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
@@ -484,10 +484,12 @@ export function createMusicPackService({
         // 安全锁：外部导入音乐包绝不允许篡改本地安全/隐私确认与自动更新设置
         const keepLocalSecurity = {
           requireFirstCardUrlConfirm: Boolean(st.settings.requireFirstCardUrlConfirm),
+          allowThirdPartyCorsRelay: Boolean(st.settings.allowThirdPartyCorsRelay),
           autoCheckExtUpdate: Boolean(st.settings.autoCheckExtUpdate)
         };
         const safeIncoming = Object.assign({}, data.settings);
         delete safeIncoming.requireFirstCardUrlConfirm;
+        delete safeIncoming.allowThirdPartyCorsRelay;
         delete safeIncoming.autoCheckExtUpdate;
         delete safeIncoming.extUpdateRepoUrl;
         const mergedSettings = Object.assign(
@@ -667,6 +669,11 @@ export function createMusicPackService({
           count++;
         } else if (item.b64) {
           const cleanB64 = stripDataUrlBase64Prefix(item.b64);
+          if (!looksLikeValidBase64AudioPayload(cleanB64)) {
+            item.b64 = '';
+            skippedInvalidUrlCount++;
+            return;
+          }
           const approxBytes = Math.floor((cleanB64.replace(/=+$/, '').length * 3) / 4);
           baseMeta.originType = 'local';
           baseMeta.sourceType = 'imported_pack';

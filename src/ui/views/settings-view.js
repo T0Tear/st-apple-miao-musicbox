@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=8.0.13';
+} from '../../core/constants.js?v=8.0.14';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=8.0.13';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=8.0.13';
+} from '../../core/utils.js?v=8.0.14';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=8.0.14';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=8.0.13';
-import { el, svgEl } from '../primitives/dom.js?v=8.0.13';
+} from '../theme/palettes.js?v=8.0.14';
+import { el, svgEl } from '../primitives/dom.js?v=8.0.14';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=8.0.13';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=8.0.13';
+} from '../primitives/controls.js?v=8.0.14';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=8.0.14';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -566,9 +566,9 @@ export function renderSettingsTabDom({ state }) {
     ),
     renderSwitchRow(
       '允许借道第三方公共跨域中继加载受限外链',
-      '默认开启（仅在直连与酒馆本地 /proxy/ 均失败时对公开音频启用，含签名私有链接始终自动隔离；介意公共中继看到目标音频 URL 可关闭）',
+      '默认关闭（仅在源站限制跨域直连且酒馆未开本地代理时按需开启；开启后公共中继服务可能看到目标音频 URL、请求时间及网络信息，含签名私有链接始终自动隔离）',
       'allowThirdPartyCorsRelay',
-      settings.allowThirdPartyCorsRelay !== false
+      Boolean(settings.allowThirdPartyCorsRelay)
     ),
     renderSwitchRow(
       '退出浏览器 / 切后台瞬时暂停',

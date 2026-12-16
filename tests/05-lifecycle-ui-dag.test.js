@@ -4,19 +4,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ROOT_HOST_ID, VALID_PALETTE_IDS, VALID_ICON_IDS } from '../src/core/constants.js?v=8.0.13';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../src/ui/theme/palettes.js?v=8.0.13';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.13';
-import { createHostController } from '../index.js?v=8.0.13';
+import { ROOT_HOST_ID, VALID_PALETTE_IDS, VALID_ICON_IDS } from '../src/core/constants.js?v=8.0.14';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../src/ui/theme/palettes.js?v=8.0.14';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.14';
+import { createHostController } from '../index.js?v=8.0.14';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.13';
+} from './helpers/mock-browser-env.js?v=8.0.14';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
-test('架构与静态安全审计：全项目 ES Modules 零循环依赖（DAG）、零动态代码执行、15 款配色与 16 款图标契约完整', () => {
+test('架构与静态代码检查：ES Modules 无循环依赖（DAG）、无动态代码执行调用、15 款配色与 16 款图标结构完整', () => {
   assert.equal(Object.keys(THEME_PALETTES).length, 15);
   assert.equal(APP_ICON_PRESETS.length, 16);
   for (const pid of VALID_PALETTE_IDS) {
@@ -79,7 +79,7 @@ test('架构与静态安全审计：全项目 ES Modules 零循环依赖（DAG�
   for (const k of adj.keys()) checkCycle(k, []);
 });
 
-test('Bug 3 / Bug 4 / 音波律动与琉璃色卡渲染 / 生命周期全链路验收：增量列表保留编辑框草稿、Shadow DOM 零 <audio>、destroy() 100% 零监听器泄漏', async () => {
+test('Bug 3 / Bug 4 / 音波律动与琉璃色卡渲染 / 生命周期全链路验收：增量列表保留编辑框草稿、Shadow DOM 零 <audio>、destroy() 后模拟环境监听器计数归零', async () => {
   const env = installMockBrowserEnv();
   let controller = null;
   try {

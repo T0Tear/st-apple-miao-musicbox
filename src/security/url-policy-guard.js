@@ -15,9 +15,10 @@ import {
   MAX_IMPORT_PACK_AUDIO_BYTES,
   MAX_BACKUP_TRACKS,
   MAX_BACKUP_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=8.0.13';
-import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=8.0.13';
-import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=8.0.13';
+} from '../core/constants.js?v=8.0.14';
+import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=8.0.14';
+import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=8.0.14';
+import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=8.0.14';
 
 // 70+ 高危非 HTTP 与内网服务端口（即使在个人自用模式也严禁连接）
 export const FORBIDDEN_HTTP_PORTS = new Set([
@@ -365,6 +366,22 @@ export function classifyCardShareAudioUrl(rawUrl) {
 
   const matchedPlat = matchTrustedCardAudioPlatform(baseSec.host, baseSec.pathname, baseSec.search);
 
+  // 【P0-1 安全边界】个人自用允许带私有预签名/Token 的链接（且隔离不走公共中继），但随卡打包与随卡解包严禁携带私有签名链接，防止作者凭证随角色卡外泄或过期坏链
+  if (baseSec.hasPrivateSignature) {
+    return {
+      tier: 'forbidden',
+      allowedNow: false,
+      allowCorsRelayFallback: false,
+      hasPrivateSignature: true,
+      normalizedUrl: norm,
+      httpsUpgradeUrl: '',
+      host: baseSec.host,
+      platformId: matchedPlat ? matchedPlat.id : null,
+      platformName: matchedPlat ? matchedPlat.label : null,
+      reason: '该链接包含私有预签名或鉴权凭证参数（如 Signature / Token），仅限个人本地自用；为防止凭证随角色卡外泄及签名过期失效，随卡分享已拦截，请更换为无鉴权参数的公开永久直链'
+    };
+  }
+
   if (baseSec.parsed.protocol === 'http:') {
     if (matchedPlat && (!baseSec.parsed.port || baseSec.parsed.port === '80')) {
       const upgCand = buildTrustedPlatformHttpsUpgradeCandidate(norm);
@@ -457,6 +474,7 @@ export function inspectEmbeddedCardPack(pack) {
   let localCount = 0;
   let trustedUrlCount = 0;
   let blockedUrlCount = 0;
+  let blockedB64Count = 0;
   const hostCounts = Object.create(null);
   const blockedHosts = [];
 
@@ -465,14 +483,17 @@ export function inspectEmbeddedCardPack(pack) {
     if (!item || typeof item !== 'object') continue;
     if (item.layer && item.layer !== 'bgm') continue;
 
+    let b64MagicValid = true;
+    let itemApproxB64 = 0;
     if (item.b64 != null) {
       if (typeof item.b64 !== 'string' || item.b64.length > Math.ceil((MAX_IMPORT_AUDIO_BYTES * 4) / 3) + 16) {
         return { validStructure: false };
       }
-      const approx = Math.floor((item.b64.replace(/=+$/, '').length * 3) / 4);
-      if (approx > MAX_IMPORT_AUDIO_BYTES) return { validStructure: false };
-      totalB64Bytes += approx;
-      if (totalB64Bytes > MAX_IMPORT_PACK_AUDIO_BYTES) return { validStructure: false };
+      itemApproxB64 = Math.floor((item.b64.replace(/=+$/, '').length * 3) / 4);
+      if (itemApproxB64 > MAX_IMPORT_AUDIO_BYTES) return { validStructure: false };
+      if (!looksLikeValidBase64AudioPayload(item.b64)) {
+        b64MagicValid = false;
+      }
     }
 
     const isUrlTrack = Boolean((item.sourceType === 'url' || !item.b64) && item.url);
@@ -488,7 +509,15 @@ export function inspectEmbeddedCardPack(pack) {
           blockedHosts.push(hostLbl);
         }
       }
-    } else if (item.b64 || item.sourceType === 'local_file' || item.originType === 'local') {
+    } else if (item.b64 != null) {
+      if (!b64MagicValid) {
+        blockedB64Count++;
+      } else {
+        totalB64Bytes += itemApproxB64;
+        if (totalB64Bytes > MAX_IMPORT_PACK_AUDIO_BYTES) return { validStructure: false };
+        localCount++;
+      }
+    } else if (item.sourceType === 'local_file' || item.originType === 'local') {
       localCount++;
     }
   }
@@ -501,6 +530,7 @@ export function inspectEmbeddedCardPack(pack) {
     builtinTrustedUrlCount: trustedUrlCount,
     trustedUrlCount,
     blockedUrlCount,
+    blockedB64Count,
     approxLocalBytes: totalB64Bytes,
     hostEntries,
     blockedHosts

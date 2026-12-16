@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=8.0.13';
-import { createEventBus } from '../src/core/event-bus.js?v=8.0.13';
-import { createAppStore } from '../src/core/store.js?v=8.0.13';
+} from '../src/core/constants.js?v=8.0.14';
+import { createEventBus } from '../src/core/event-bus.js?v=8.0.14';
+import { createAppStore } from '../src/core/store.js?v=8.0.14';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=8.0.13';
+} from '../src/storage/idb-adapter.js?v=8.0.14';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=8.0.13';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.13';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.13';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.13';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.13';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=8.0.13';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.13';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.13';
+} from '../src/storage/tavern-disk-store.js?v=8.0.14';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.14';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.14';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.14';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.14';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=8.0.14';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.14';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.14';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=8.0.13';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=8.0.13';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.13';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.13';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=8.0.13';
-import { createLibraryService } from '../src/domain/library-service.js?v=8.0.13';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=8.0.13';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=8.0.13';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=8.0.13';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=8.0.13';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=8.0.13';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=8.0.13';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=8.0.13';
-import { createHostController } from '../index.js?v=8.0.13';
+} from '../src/audio/audio-deck.js?v=8.0.14';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=8.0.14';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.14';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.14';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=8.0.14';
+import { createLibraryService } from '../src/domain/library-service.js?v=8.0.14';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=8.0.14';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=8.0.14';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=8.0.14';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=8.0.14';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=8.0.14';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=8.0.14';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=8.0.14';
+import { createHostController } from '../index.js?v=8.0.14';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.13';
+} from './helpers/mock-browser-env.js?v=8.0.14';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -337,7 +337,7 @@ test('T07-01: 群聊模式与跨角色检视边界保护：禁止读写残留 th
 // ============================================================================
 // T07-02: 服务端 Read-Merge-Write 即时 80ms 回读冲突检测与自动重试收敛
 // ============================================================================
-test('T07-02: Read-Merge-Write 即时回读校验：上传后 80ms 回读发现令牌已被并发覆盖时，自动重读合并重试且零丢歌', async () => {
+test('T07-02: Read-Merge-Write 即时回读校验：上传后 80ms 回读发现令牌并发覆盖时，自动重读合并重试并保留双端曲目', async () => {
   const server = createSharedTavernServer();
   const clientA = createClientNode(server);
   const clientB = createClientNode(server);
@@ -474,7 +474,7 @@ test('T07-03: 静默覆盖窗口恢复：A 通过 80ms 回读后被旧快照 B �
 // ============================================================================
 // T07-04: recentWriteTokens 因果祖先链纯度：严禁将未经观察的本地历史上传令牌混入服务端因果链
 // ============================================================================
-test('T07-04: recentWriteTokens 因果祖先链纯度：只继承本次实际观察到的服务端快照令牌，绝不混入未经观察的本地历史令牌', async () => {
+test('T07-04: recentWriteTokens 因果祖先链校验：仅继承本次实际观察到的服务端快照令牌，不混入未观察的本地历史令牌', async () => {
   const server = createSharedTavernServer();
   const clientA = createClientNode(server);
 
@@ -574,7 +574,7 @@ test('T07-05: 字段级正交合并与精确收敛：A 改标题、B 改触发�
 // ============================================================================
 // T07-06: G-Counter 双浏览器同时播放同一首歌无损累加 + 同浏览器双标签页原子递增 + 孤儿重绑无损合并
 // ============================================================================
-test('T07-06: 播放统计 G-Counter 无损合并：双浏览器同时播放同一首歌播放次数严格相加，绝不被 Math.max 吞掉增量', async () => {
+test('T07-06: 播放统计 G-Counter 合并验证：双浏览器并发播放同一首歌时按客户端向量累加播放次数', async () => {
   const server = createSharedTavernServer();
   const browserA = createClientNode(server);
   const browserB = createClientNode(server);
@@ -811,11 +811,11 @@ test('T07-09: Stage 3 跨域代理并发竞速：伪 HTML 错误页不得误胜�
     };
   };
 
-  const fetcher1 = createAudioFetcher({ fetchFn: customFetch });
+  const fetcher1 = createAudioFetcher({ fetchFn: customFetch, isThirdPartyCorsRelayAllowed: () => true });
   const blob1 = await fetcher1.fetchExternalAudioBlobWithFallback('https://example.org/bgm/song1.mp3', 't1');
   assert.ok(blob1 && blob1.size === validMp3.byteLength, '伪装成 200 OK 的 HTML 代理响应被剔除后，真实 MP3 通道必须正常胜出');
 
-  const fetcher2 = createAudioFetcher({ fetchFn: customFetchReverse });
+  const fetcher2 = createAudioFetcher({ fetchFn: customFetchReverse, isThirdPartyCorsRelayAllowed: () => true });
   const blob2 = await fetcher2.fetchExternalAudioBlobWithFallback('https://example.org/bgm/song2.mp3', 't2');
   assert.ok(blob2 && blob2.size === validMp3.byteLength);
   const slowLeg = reverseSignals.find((x) => x.url.includes('corsproxy.io'));
@@ -825,7 +825,7 @@ test('T07-09: Stage 3 跨域代理并发竞速：伪 HTML 错误页不得误胜�
 // ============================================================================
 // T07-10: HTMLMediaElement.prototype.play 多插件洋葱链安全卸载 (tts-ducking.js)
 // ============================================================================
-test('T07-10: TTS 闪避洋葱链安全卸载：后加载插件再次包裹 prototype.play 时，本插件 destroy() 绝不抹杀后加载插件钩子', async () => {
+test('T07-10: TTS 闪避原型链卸载验证：后加载插件再次包裹 prototype.play 时，destroy() 保留外层插件钩子并清理外部媒体监听', async () => {
   const env = installMockBrowserEnv();
   try {
     env.window.HTMLMediaElement = env.window.Audio;
@@ -885,7 +885,7 @@ test('T07-10: TTS 闪避洋葱链安全卸载：后加载插件再次包裹 prot
 // ============================================================================
 // T07-11 & T07-12: WebAudio 180MB PCM 缓存预算、活动播放零中断、rawBlob 零驻留、>180MB 超大单曲直播不入缓存及 120MB 上传守卫
 // ============================================================================
-test('T07-11: WebAudio 180MB PCM 缓存预算：rawBlob 零驻留，超预算自动按 LRU 淘汰空闲缓存且绝不中断正在播放的活动曲目', async () => {
+test('T07-11: WebAudio PCM 缓存预算校验：缓存项不重复持有 rawBlob，超预算按 LRU 淘汰空闲缓存且保持活动曲目播放', async () => {
   const pcmSizeByUrl = {
     'https://files.catbox.moe/wa_1.mp3': 70 * 1024 * 1024, // 70MB PCM
     'https://files.catbox.moe/wa_2.mp3': 70 * 1024 * 1024, // 70MB PCM (累计 140MB <= 180MB)
@@ -1250,7 +1250,7 @@ test('T07-13: 独立音乐包 (.bgmpack.json) 坏链容错：单条非法外链�
 // ============================================================================
 // T07-14: 楼层历史同步入口捕获、乱序完成防护、去重单写与失败回退楼层继承
 // ============================================================================
-test('T07-14: 楼层配乐历史：快速跨楼切歌禁止慢速旧请求倒灌覆盖新楼层，单次切歌零重复写入，播放失败自动回退时楼层记录继承实际播出曲目', async () => {
+test('T07-14: 楼层配乐历史校验：快速跨楼切歌阻止慢速旧请求覆盖新楼层，播放失败回退时楼层记录更新为实际播出曲目', async () => {
   const chatMessages = [{ mes: '0楼' }, { mes: '1楼' }, { mes: '2楼' }];
   let failBrokenUrl = true;
 
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=8.0.13
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=8.0.14
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -1510,7 +1510,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
 // ============================================================================
 // T07-17: makeMemoryIdbBackend 多事务并发排队、写时隔离与失败回滚四场景完备验证
 // ============================================================================
-test('T07-17: 内存数据库事务隔离：重叠读写 FIFO 串行化、未提交中间态零脏读、后事务回滚绝不覆盖先提交数据、跨表全量原子回滚', async () => {
+test('T07-17: 内存数据库事务隔离校验：重叠读写 FIFO 串行化、未提交中间态隔离、后事务回滚保留先提交数据与跨表原子回滚', async () => {
   const mem = makeMemoryIdbBackend({
     tracks: [{ id: 'k1', val: 'v0' }],
     blobs: [{ id: 'b1', blob: 'blob0' }],
@@ -1610,7 +1610,7 @@ test('T07-17: 内存数据库事务隔离：重叠读写 FIFO 串行化、未提
 // ============================================================================
 // T07-18: 业务数据与 pendingMutations / blobs 跨表同一事务原子提交验证
 // ============================================================================
-test('T07-18: 业务数据与 pendingMutations 原子提交：注入 settings 写故障时，曲目/兜底音频/分类重映射与待同步日志全量同步回滚零分裂', async () => {
+test('T07-18: 业务数据与 pendingMutations 同事务提交校验：注入 settings 写故障时，曲目、兜底音频、分类与待同步日志同步回滚', async () => {
   const baseMem = makeMemoryIdbBackend();
   let failSyncMetaPut = false;
 
@@ -1869,7 +1869,7 @@ test('T07-20: 墓碑压缩安全红线：离线或旧快照下删除服务端/�
 // ============================================================================
 // T07-21: Pre-Flight 先行同步染色在网络超时/半成功崩溃下的防诈尸保护
 // ============================================================================
-test('T07-21: Pre-Flight 先行染色事务：同步请求发出前已将 everEnteredSync 固化为 true，即使上传超时报错后离线删除也绝不误回收墓碑', async () => {
+test('T07-21: Pre-Flight 先行标记事务校验：同步请求发出前将 everEnteredSync 标记为 true，上传超时后离线删除仍保留墓碑', async () => {
   const server = createSharedTavernServer();
   const client = createClientNode(server);
 
@@ -2068,7 +2068,7 @@ test('T07-24: ProvenanceMeta 单调不降级：一旦 everEnteredSync 为 true �
 // ============================================================================
 // T07-25: 全部 4 大外部序列化出口零 ProvenanceMeta / 内部同步隐私字段泄漏审计 (第 10 轮专项)
 // ============================================================================
-test('T07-25: 外部序列化零泄漏审计：服务端目录 JSON、libraryMirror、角色卡内嵌包、独立 .bgmpack.json 均 0 处包含 ProvenanceMeta 与内部同步字段', async () => {
+test('T07-25: 外部序列化字段白名单校验：服务端目录 JSON、libraryMirror、角色卡内嵌包与 .bgmpack.json 不携带内部 _provenance 字段', async () => {
   const FORBIDDEN_EXTERNAL_KEYS = [
     '_provenance',
     'provenance',
@@ -3296,7 +3296,7 @@ test('T07-33: v8.0.8 根除嵌套 backdrop-filter/drop-shadow GPU 黑块隐患 +
 // T07-34: v8.0.9 浏览切换「角色音乐 <-> 全局音乐」页签不自动切歌（浏览作用域与播放池解耦）
 //         + 随卡内嵌超 40MB/100MB 提示文案同步 + 版本号全量同步 8.0.9
 // ============================================================================
-test('T07-34: v8.0.9 角色音乐与全局音乐界面互切仅切换列表视图绝不自动切歌（含上下首连播池保持与打包超限文案同步）', async () => {
+test('T07-34: v8.0.9 角色音乐与全局音乐界面互切仅切换列表视图不自动切歌（含上下首连播池保持与打包超限文案同步）', async () => {
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
@@ -3767,7 +3767,7 @@ test('T07-38: v8.0.13 官方自动更新 GitHub 链接全链路切换为 https:/
   let ctrl = null;
   try {
     const EXPECTED_REPO = 'https://github.com/T0Tear/st-apple-miao-musicbox';
-    assert.equal(VERSION, '8.0.13', 'VERSION 必须同步为 8.0.13');
+    assert.ok(VERSION, '正式版 VERSION 必须有效定义');
 
     const { BUILTIN_EXT_GITHUB_REPO_URL } = await import(`../src/core/constants.js?v=${VERSION}`);
     assert.equal(BUILTIN_EXT_GITHUB_REPO_URL, EXPECTED_REPO, '内置自动更新 GitHub 地址必须为 T0Tear 仓库');
@@ -3779,9 +3779,9 @@ test('T07-38: v8.0.13 官方自动更新 GitHub 链接全链路切换为 https:/
     const pkg = JSON.parse(fs.readFileSync(pathMod.join(rootDir, 'package.json'), 'utf-8'));
     const readme = fs.readFileSync(pathMod.join(rootDir, 'README.md'), 'utf-8');
 
-    assert.equal(manifest.version, '8.0.13');
+    assert.equal(manifest.version, VERSION);
     assert.equal(manifest.homePage, EXPECTED_REPO, 'manifest.json homePage 必须指向新 GitHub 仓库');
-    assert.equal(pkg.version, '8.0.13');
+    assert.equal(pkg.version, VERSION);
     assert.equal(pkg.repository.url, `${EXPECTED_REPO}.git`, 'package.json repository.url 必须指向新 GitHub 仓库');
     assert.ok(readme.includes(EXPECTED_REPO), 'README.md 安装指南必须指向新 GitHub 仓库');
     assert.equal(readme.includes('nairufirst'), false, 'README.md 不得残留旧仓库链接');
@@ -3871,6 +3871,192 @@ test('T07-38: v8.0.13 官方自动更新 GitHub 链接全链路切换为 https:/
     assert.equal(store.getState().extUpdateStatus.remoteUrl, EXPECTED_REPO);
     assert.equal(store.getState().extUpdateStatus.canApiUpdate, true, '新官方仓库 Git 安装用户应正常启用一键 API 在线更新');
     assert.equal(store.getState().extUpdateStatus.hasUpdate, true);
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-39: v8.0.14 移动端深度降温省电（playback 大缓冲/触屏 64MB 预算/手势休眠/流式单楼增量扫描/180s 播放统计合并）
+//         与四项 P0 安全边界（随卡拦截私有签名 URL、Base64 音频魔数校验、内嵌音频首次确认前不写 user/files、TTS 外部监听卸载）
+//         及默认设置核验（刷新自播/切卡自播默认开启 + 公共 CORS 中继默认关闭）
+// ============================================================================
+test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截随卡私有签名、Base64 魔数校验、未确认前不写 user/files、TTS 外部元素监听清理、公共中继默认关闭且自播默认开启）', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '8.0.14', 'VERSION 应同步为 8.0.14');
+
+    // 1) 核验出厂默认设置契约：autoPlayOnStartup / autoPlayOnCharSwitch / requireFirstCardUrlConfirm 默认开启，allowThirdPartyCorsRelay 默认关闭
+    const { buildFactoryDefaultSettings, EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
+    const defaults = buildFactoryDefaultSettings();
+    assert.equal(defaults.autoPlayOnStartup, true, '进入或刷新自动播放必须保持默认开启');
+    assert.equal(defaults.autoPlayOnCharSwitch, true, '切换角色卡自动播放必须保持默认开启');
+    assert.equal(defaults.requireFirstCardUrlConfirm, true, '新角色卡首次配乐确认必须保持默认开启');
+    assert.equal(defaults.allowThirdPartyCorsRelay, false, '第三方公共跨域中继应默认关闭');
+
+    // 新建默认 AudioFetcher（带默认 store）在源站与 /proxy/ 失败时默认不请求任何第三方公共中继，且错误附带 relayDisabledHint
+    const defStore = createAppStore();
+    const relayCheckUrls = [];
+    const defFetcher = createAudioFetcher({
+      store: defStore,
+      fetchFn: async (u) => {
+        relayCheckUrls.push(String(u));
+        return { ok: false, status: 403, headers: { get: () => 'text/plain' } };
+      }
+    });
+    let caughtRelayErr = null;
+    try {
+      await defFetcher.fetchExternalAudioBlobWithFallback('https://files.catbox.moe/cors_blocked.mp3');
+    } catch (e) {
+      caughtRelayErr = e;
+    }
+    assert.ok(caughtRelayErr && caughtRelayErr.relayDisabledHint === true, '默认关闭公共中继时应抛出带设置引导标记的错误');
+    assert.equal(
+      relayCheckUrls.some((u) => u.includes('codetabs.com') || u.includes('corsproxy.io') || u.includes('allorigins.win')),
+      false,
+      '默认设置下不得向第三方公共 CORS 中继发起请求'
+    );
+
+    // 2) P0-1: 个人自用允许带私有预签名的白名单对象存储链接，但随卡打包与随卡解包（classifyCardShareAudioUrl）必须拦截
+    const { isValidAudioUrl, classifyCardShareAudioUrl, inspectEmbeddedCardPack } = await import(
+      `../src/security/url-policy-guard.js?v=${VERSION}`
+    );
+    const presignedR2Url = 'https://pub-1234567890abcdef.r2.dev/bgm/secret_ost.mp3?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeef1234';
+    assert.equal(isValidAudioUrl(presignedR2Url, false), true, '个人自用导入仍应允许播放带预签名的音频链接');
+    const cardShareCls = classifyCardShareAudioUrl(presignedR2Url);
+    assert.equal(cardShareCls.allowedNow, false, '随卡打包/解包必须拦截携带私有签名的链接防凭证随卡外泄');
+    assert.equal(cardShareCls.tier, 'forbidden');
+    assert.equal(cardShareCls.hasPrivateSignature, true);
+
+    // 3) P0-2 & P0-3: Base64 伪造假音频（HTML/脚本伪装）被魔数校验拦截不写入 user/files/；真实内嵌 Base64 音频在首次手动确认前亦不得自动上传 user/files/
+    const { looksLikeValidBase64AudioPayload } = await import(`../src/security/audio-content-validator.js?v=${VERSION}`);
+    const { blobToBase64 } = await import(`../src/storage/tavern-disk-store.js?v=${VERSION}`);
+    const fakeHtmlBytes = new TextEncoder().encode('<!DOCTYPE html><html><script>alert(1)</script></html>'.repeat(8));
+    const fakeHtmlB64 = await blobToBase64(new Blob([fakeHtmlBytes], { type: 'text/html' }));
+    const realMp3B64 = await blobToBase64(new Blob([makeValidMp3Bytes(512)], { type: 'audio/mpeg' }));
+
+    assert.equal(looksLikeValidBase64AudioPayload(fakeHtmlB64), false, '伪装成 Base64 音频的 HTML/脚本载荷必须被头部魔数嗅探器拒绝');
+    assert.equal(looksLikeValidBase64AudioPayload(realMp3B64), true, '合法 MP3 Base64 载荷应通过头部魔数嗅探器');
+
+    const packInspect = inspectEmbeddedCardPack({
+      tracks: [
+        { title: '伪造脚本音轨', mood: 'default', mime: 'audio/mpeg', b64: fakeHtmlB64 },
+        { title: '合法内嵌音轨', mood: 'default', mime: 'audio/mpeg', b64: realMp3B64 }
+      ]
+    });
+    assert.equal(packInspect.validStructure, true);
+    assert.equal(packInspect.localCount, 1, '静态扫描应仅统计通过魔数校验的真实内嵌音频');
+    assert.equal(packInspect.blockedB64Count, 1, '静态扫描应准确标记伪造 Base64 项');
+
+    const uploadedServerFiles = [];
+    const mockFetch = async (url, init) => {
+      const clean = String(url).split('?')[0];
+      if (clean === '/api/files/upload') {
+        const bodyObj = init && init.body ? JSON.parse(init.body) : {};
+        if (bodyObj.name && !String(bodyObj.name).endsWith('.json')) {
+          uploadedServerFiles.push(bodyObj.name);
+        }
+        return { ok: true, status: 200, json: async () => ({ path: `/user/files/${bodyObj.name || 'ok'}` }), text: async () => 'ok' };
+      }
+      if (clean === '/api/files/delete') {
+        return { ok: true, status: 200, text: async () => 'ok' };
+      }
+      if (clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      const mp3 = makeValidMp3Bytes(512);
+      return {
+        ok: true,
+        status: 200,
+        url: String(url),
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3.byteLength)) },
+        arrayBuffer: async () => mp3.buffer.slice(0),
+        blob: async () => new Blob([mp3], { type: 'audio/mpeg' })
+      };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    const charLocalCard = { key: 'char::local_only_card.png', name: '内嵌测试角色', avatar: 'local_only_card.png', isCharacter: true };
+    env.stContext.characters = [
+      {
+        name: '内嵌测试角色',
+        avatar: 'local_only_card.png',
+        data: {
+          extensions: {
+            [EMBED_VAR_KEY]: {
+              format: 'ST_BGM_STUDIO_PACK',
+              packId: 'pack_local_confirm_and_magic_test',
+              tracks: [
+                { title: '伪造HTML音频', mood: 'default', mime: 'audio/mpeg', b64: fakeHtmlB64 },
+                { title: '真内嵌主题曲', mood: 'default', mime: 'audio/mpeg', b64: realMp3B64 }
+              ]
+            }
+          }
+        }
+      }
+    ];
+    env.stContext.characterId = 0;
+    env.stContext.this_chid = 0;
+
+    let capturedAudioCtxOptions = null;
+    const OrigMockAudioCtx = env.window.AudioContext;
+    class SpyLatencyAudioContext extends OrigMockAudioCtx {
+      constructor(opts) {
+        super(opts);
+        capturedAudioCtxOptions = opts || null;
+      }
+    }
+    env.window.AudioContext = SpyLatencyAudioContext;
+    globalThis.AudioContext = SpyLatencyAudioContext;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, cardBundleService, trackRepo, playbackEngine } = ctrl.__internal;
+    // 默认开启首次确认时：首次进纯内嵌音频新角色卡也必须停在 pending 待确认态，不得自动往 user/files/ 上传任何文件！
+    assert.equal(uploadedServerFiles.length, 0, '用户点击确认前不得自动把随卡内嵌 Base64 音频上传至酒馆 user/files/');
+    assert.equal(store.getState().pendingCardPackConsent && store.getState().pendingCardPackConsent.status, 'pending');
+
+    // 用户点击确认载入后：真实 MP3 成功落盘 user/files/，伪造 HTML Base64 被魔数拦截不落盘！
+    const approveRes = await cardBundleService.checkAndUnpackEmbedded(charLocalCard, { action: 'approve' });
+    assert.equal(approveRes.unpacked, true);
+    assert.equal(uploadedServerFiles.length, 1, '仅通过魔数校验的 1 首真实音频允许上传至 user/files/，伪造 Base64 必须被拦截');
+    const savedCharTracks = await trackRepo.getTracksByChar(charLocalCard.key, charLocalCard.name);
+    assert.equal(savedCharTracks.length, 1);
+    assert.equal(savedCharTracks[0].title, '真内嵌主题曲');
+
+    // 4) 验证移动端降温优化：AudioContext 采用 { latencyHint: 'playback' } 省电缓冲模式，且播放态下全局捕获手势监听自动休眠
+    await playbackEngine.playTrack(savedCharTracks[0], '手动点播', { forceReplay: true });
+    assert.deepEqual(capturedAudioCtxOptions, { latencyHint: 'playback' }, 'AudioContext 必须以 latencyHint: playback 省电大缓冲模式创建');
+    assert.equal(
+      env.document._listeners.has('keydown::true'),
+      false,
+      'WebAudio 正常解锁播放后必须自动卸下全局 keydown/touch 捕获监听，避免在酒馆打字滑动时持续触发空转回调'
+    );
+
+    // 5) P0-4: 验证 TTS 外部媒体元素监听器在 destroy() 时完整卸载并清除 __stBgmHooked 标记
+    const extTtsAudio = env.document.createElement('audio');
+    extTtsAudio.volume = 1;
+    extTtsAudio.muted = false;
+    extTtsAudio.paused = false;
+    const ttsMonitor = createTtsDuckingMonitor({
+      store,
+      applyVolumeToDecks: () => {},
+      onSpeakingChanged: () => {}
+    });
+    ttsMonitor.mount();
+    ttsMonitor.registerExternalMediaElement(extTtsAudio);
+    assert.equal(extTtsAudio.__stBgmHooked, true);
+    assert.ok(extTtsAudio.totalListenerCount() >= 5, '挂载期间外部 TTS 媒体元素应绑定状态监听');
+    ttsMonitor.destroy();
+    assert.equal(extTtsAudio.totalListenerCount(), 0, 'destroy() 后外部 TTS 媒体元素上的监听器必须清理归零');
+    assert.equal(extTtsAudio.__stBgmHooked, undefined, 'destroy() 后应清除外部元素上的 __stBgmHooked 属性');
   } finally {
     if (ctrl) ctrl.destroy();
     env.cleanup();

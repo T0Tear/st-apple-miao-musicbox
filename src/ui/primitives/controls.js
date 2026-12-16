@@ -9,12 +9,12 @@
  *   triggerLocalAudioOrPackPicker, withAsyncActionLock
  */
 
-import { safeCssColor, formatBytes } from '../../core/utils.js?v=8.0.13';
+import { safeCssColor, formatBytes } from '../../core/utils.js?v=8.0.14';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   getTrustedPlatformGuideGroups
-} from '../../security/platform-whitelist.js?v=8.0.13';
-import { el } from './dom.js?v=8.0.13';
+} from '../../security/platform-whitelist.js?v=8.0.14';
+import { el } from './dom.js?v=8.0.14';
 
 export function createSoundWaveIcon(isPlaying, extraClass = '') {
   const cls = `am-eq-bars${isPlaying ? ' playing' : ''}${extraClass ? ` ${extraClass}` : ''}`;
@@ -425,48 +425,48 @@ export function createCardPackConsentBanner(state, inPackTab = false) {
   if (pc.status === 'rejected') {
     if (!inPackTab && Array.isArray(state.tracks) && state.tracks.length > 0) return null;
     const totalExtCnt = Number(pc.trustedUrlCount || 0);
+    const totalLocCnt = Number(pc.localCount || 0);
+    const summaryRejectTxt =
+      totalExtCnt > 0
+        ? `🛡️ 已拒绝载入此卡自带的 ${totalExtCnt} 首外链${totalLocCnt > 0 ? `与 ${totalLocCnt} 首内嵌` : ''}配乐（未联网、未写盘）`
+        : `🛡️ 已暂不载入此卡自带的 ${totalLocCnt} 首内嵌本地配乐（未写入 user/files/）`;
     return el('div', { className: 'sec', style: { borderStyle: 'dashed', padding: '8px 10px' } }, [
       el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, [
-        el(
-          'span',
-          { style: { fontSize: '11.4px', color: 'var(--muted)' } },
-          `🛡️ 已拒绝载入此卡自带的 ${totalExtCnt} 首外链配乐（全程零联网）`
-        ),
+        el('span', { style: { fontSize: '11.4px', color: 'var(--muted)' } }, summaryRejectTxt),
         el('div', { style: { display: 'flex', gap: '5px', flexWrap: 'wrap' } }, [
-          pc.localCount > 0
+          totalLocCnt > 0 && totalExtCnt > 0
             ? el(
                 'button',
                 { type: 'button', className: 'btn', style: { height: '25px' }, dataset: { act: 'approve-card-pack-local' } },
                 '💾 仅载入本地音频'
               )
             : null,
-          pc.trustedUrlCount > 0
-            ? el(
-                'button',
-                { type: 'button', className: 'btn primary', style: { height: '25px' }, dataset: { act: 'approve-card-pack' } },
-                '✅ 载入公共白名单外链'
-              )
-            : null
+          el(
+            'button',
+            { type: 'button', className: 'btn primary', style: { height: '25px' }, dataset: { act: 'approve-card-pack' } },
+            totalExtCnt > 0 ? '✅ 允许并载入配乐' : '✅ 载入内嵌本地音频'
+          )
         ])
       ])
     ]);
   }
 
   if (pc.status === 'all_blocked') {
+    const blkTotal = Number(pc.blockedUrlCount || 0) + Number(pc.blockedB64Count || 0);
     const blkHostsStr =
       Array.isArray(pc.blockedHosts) && pc.blockedHosts.length > 0
         ? `（来源：${pc.blockedHosts.join('、')}）`
         : '';
     return el('div', { className: 'consent-card blocked', dataset: { role: 'card-consent-banner' } }, [
       el('div', { className: 'sec-hd', style: { color: '#ef4444' } }, [
-        el('span', null, '🛡️ 已拦截非白名单或不安全随卡外链（零请求发出）')
+        el('span', null, '🛡️ 已拦截不安全或伪造的随卡配乐数据（未发请求、未写磁盘）')
       ]),
       el('div', { style: { fontSize: '11.4px', lineHeight: '1.48', color: 'var(--fg)' } }, [
         '检测到「',
         el('b', null, pc.charName || '当前角色'),
         '」随卡携带了 ',
-        el('b', null, String(Number(pc.blockedUrlCount || 0))),
-        ` 首非白名单或不安全外链${blkHostsStr}。插件已自动阻断，未发出任何网络请求。`
+        el('b', null, String(blkTotal)),
+        ` 首非合规外链（如非白名单/含私有签名）或非真实音频数据${blkHostsStr}，已自动阻断。`
       ]),
       el('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, [
         el('button', { type: 'button', className: 'btn', style: { height: '26px' }, dataset: { act: 'reject-card-pack' } }, '我知道了')
@@ -479,40 +479,59 @@ export function createCardPackConsentBanner(state, inPackTab = false) {
         el('span', { className: 'tag disk' }, `${he.host} × ${Number(he.count || 0)}`)
       )
     : [];
+  const hasUrls = Number(pc.trustedUrlCount || 0) > 0;
+  const hasLocals = Number(pc.localCount || 0) > 0;
+  const totalBlockedExtra = Number(pc.blockedUrlCount || 0) + Number(pc.blockedB64Count || 0);
 
   return el('div', { className: 'consent-card', dataset: { role: 'card-consent-banner' } }, [
     el('div', { className: 'sec-hd' }, [
       el('span', null, `🛡️ 发现「${pc.charName || '当前角色'}」随卡配乐包 · 待你确认`),
-      el('span', { className: 'tag url' }, '当前未联网')
+      el('span', { className: 'tag url' }, hasUrls ? '当前未联网' : '待确认写入')
     ]),
-    el('div', { style: { fontSize: '11.4px', lineHeight: '1.48', color: 'var(--fg)' } }, [
-      '包含 🔗 已验证公共 HTTPS 托管外链 ',
-      el('b', null, String(Number(pc.trustedUrlCount || 0))),
-      ' 首',
-      pc.localCount > 0
+    el('div', { style: { fontSize: '11.4px', lineHeight: '1.48', color: 'var(--fg)' } },
+      hasUrls
         ? [
-            ' + 💾 本地内嵌音频 ',
-            el('b', null, String(Number(pc.localCount))),
-            ` 首（约 ${formatBytes(pc.approxLocalBytes)}）`
+            '包含 🔗 已验证公共 HTTPS 托管外链 ',
+            el('b', null, String(Number(pc.trustedUrlCount || 0))),
+            ' 首',
+            hasLocals
+              ? [
+                  ' + 💾 本地内嵌音频 ',
+                  el('b', null, String(Number(pc.localCount))),
+                  ` 首（约 ${formatBytes(pc.approxLocalBytes)}）`
+                ]
+              : null,
+            '。点允许后将载入配乐（外链启用 ',
+            el('code', null, 'no-referrer'),
+            ' 匿名请求，内嵌音频经魔数校验后存入 ',
+            el('code', null, 'user/files/'),
+            '）：'
           ]
-        : null,
-      '。点允许后将连接以下公共托管平台，并强制启用 ',
-      el('code', null, 'no-referrer'),
-      ' 隐藏酒馆地址（外部托管方仍可收到音频请求的网络连接信息）：'
-    ]),
+        : [
+            '包含 💾 本地内嵌音频 ',
+            el('b', null, String(Number(pc.localCount || 0))),
+            ` 首（约 ${formatBytes(pc.approxLocalBytes)}，无外部网络链接）。点允许后将写入当前酒馆 `,
+            el('code', null, 'user/files/'),
+            ' 目录并加入角色歌单。'
+          ]
+    ),
     hostBadges.length > 0
       ? el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '5px' } }, hostBadges)
       : null,
-    pc.blockedUrlCount > 0
+    totalBlockedExtra > 0
       ? el('div', { style: { fontSize: '11.2px', color: '#f59e0b', lineHeight: '1.42' } }, [
           '⚠️ 另有 ',
-          el('b', null, String(Number(pc.blockedUrlCount))),
-          ` 首不安全或非音频外链（${(pc.blockedHosts || []).join('、')}）已被永久剔除，即使点允许也绝不会请求。`
+          el('b', null, String(totalBlockedExtra)),
+          ` 首非合规外链或非真实音频数据${(pc.blockedHosts || []).length ? `（${(pc.blockedHosts || []).join('、')}）` : ''}已被自动剔除。`
         ])
       : null,
     el('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', flexWrap: 'wrap' } }, [
-      el('button', { type: 'button', className: 'btn', style: { height: '27px' }, dataset: { act: 'reject-card-pack' } }, '🚫 拒绝外链 (不联网)'),
-      pc.localCount > 0
+      el(
+        'button',
+        { type: 'button', className: 'btn', style: { height: '27px' }, dataset: { act: 'reject-card-pack' } },
+        hasUrls ? '🚫 拒绝外链 (不联网)' : '🚫 暂不载入'
+      ),
+      hasLocals && hasUrls
         ? el(
             'button',
             { type: 'button', className: 'btn', style: { height: '27px' }, dataset: { act: 'approve-card-pack-local' } },

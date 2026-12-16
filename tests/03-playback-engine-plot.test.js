@@ -1,28 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createEventBus } from '../src/core/event-bus.js?v=8.0.13';
-import { createAppStore } from '../src/core/store.js?v=8.0.13';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.13';
-import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=8.0.13';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.13';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.13';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.13';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.13';
-import { createAudioDeck } from '../src/audio/audio-deck.js?v=8.0.13';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.13';
+import { createEventBus } from '../src/core/event-bus.js?v=8.0.14';
+import { createAppStore } from '../src/core/store.js?v=8.0.14';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.14';
+import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=8.0.14';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.14';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.14';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.14';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.14';
+import { createAudioDeck } from '../src/audio/audio-deck.js?v=8.0.14';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.14';
 import {
   evaluateTrackSceneRule,
   createPlotDirectorService
-} from '../src/domain/plot-director.js?v=8.0.13';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.13';
+} from '../src/domain/plot-director.js?v=8.0.14';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.14';
 import {
   installMockBrowserEnv,
   MockAudioContext,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.13';
+} from './helpers/mock-browser-env.js?v=8.0.14';
 
-test('Bug 1 回归测试：AudioDeck 快速跨曲切换必须清理旧曲预解码缓冲，绝不允许旧歌缓冲劫持新歌', async () => {
+test('Bug 1 回归测试：AudioDeck 快速跨曲切换同步清理旧曲预解码缓冲，避免旧缓冲覆盖新曲', async () => {
   const env = installMockBrowserEnv();
   try {
     const audioCtx = new MockAudioContext();
@@ -47,7 +47,7 @@ test('Bug 1 回归测试：AudioDeck 快速跨曲切换必须清理旧曲预解�
   }
 });
 
-test('Bug 2 回归测试：删除正在播放的歌曲自动平滑续播下一首；暂停时删歌绝不误锁启动自播', async () => {
+test('Bug 2 回归测试：删除正在播放的歌曲自动平滑续播下一首；暂停时删歌保持启动自播状态正常', async () => {
   const env = installMockBrowserEnv();
   let engine = null;
   try {

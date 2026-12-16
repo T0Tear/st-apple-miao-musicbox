@@ -6,7 +6,7 @@
  * @publicExports parseCssColorRgba, syncThemeVariablesOnUiRoot, createSillyTavernThemeWatcher
  */
 
-import { THEME_PALETTES } from './palettes.js?v=8.0.13';
+import { THEME_PALETTES } from './palettes.js?v=8.0.14';
 
 export function parseCssColorRgba(raw, docOpt = null, winOpt = null) {
   if (!raw) return null;
@@ -358,8 +358,10 @@ export function createSillyTavernThemeWatcher({ store, getUiRoot, onThemeResynce
   let observer = null;
   let syncTimer = null;
   let bootTimers = [];
+  let pendingResampleOnOpen = false;
 
   function runSync() {
+    pendingResampleOnOpen = false;
     const root = getUiRoot();
     if (root) {
       syncThemeVariablesOnUiRoot(root, store.getState().settings, true);
@@ -382,14 +384,25 @@ export function createSillyTavernThemeWatcher({ store, getUiRoot, onThemeResynce
 
     if (!win || typeof win.MutationObserver !== 'function' || !doc) return;
 
-    const scheduleResync = () => {
+    const scheduleResync = (records) => {
       const st = store.getState();
       if (st.settings && st.settings.theme !== 'auto') return;
+      // 当音乐盒主窗口处于收起状态时，若仅是 <head> 内酒馆前端卡/正则脚本动态刷 <style>，延迟到下次打开面板时再重采样，避免聊天期间强制同步回流
+      if (!st.modalOpen && Array.isArray(records) && records.length > 0) {
+        const onlyHeadMutations = records.every((r) => {
+          const tg = r && r.target;
+          return tg === doc.head || (doc.head && tg && typeof doc.head.contains === 'function' && doc.head.contains(tg));
+        });
+        if (onlyHeadMutations) {
+          pendingResampleOnOpen = true;
+          return;
+        }
+      }
       if (syncTimer) clearTimeout(syncTimer);
       syncTimer = setTimeout(() => {
         syncTimer = null;
         runSync();
-      }, 200);
+      }, 220);
     };
 
     observer = new win.MutationObserver(scheduleResync);
@@ -422,6 +435,9 @@ export function createSillyTavernThemeWatcher({ store, getUiRoot, onThemeResynce
   return {
     mount,
     destroy,
+    flushIfPending: () => {
+      if (pendingResampleOnOpen) runSync();
+    },
     resyncNow: () => {
       runSync();
     }

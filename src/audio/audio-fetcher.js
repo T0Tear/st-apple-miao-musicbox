@@ -6,21 +6,21 @@
  * @publicExports createAudioFetcher
  */
 
-import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=8.0.13';
-import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=8.0.13';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=8.0.13';
+import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=8.0.14';
+import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=8.0.14';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=8.0.14';
 import {
   inspectPublicHttpUrlSecurity,
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   hasSensitiveUrlCredentialsOrSignature
-} from '../security/url-policy-guard.js?v=8.0.13';
+} from '../security/url-policy-guard.js?v=8.0.14';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   readResponseArrayBufferWithCap,
   looksLikeValidAudioArrayBuffer
-} from '../security/audio-content-validator.js?v=8.0.13';
+} from '../security/audio-content-validator.js?v=8.0.14';
 
 export function createAudioFetcher(opts = {}) {
   const store = opts.store || null;
@@ -207,9 +207,11 @@ export function createAudioFetcher(opts = {}) {
     // 用户隐私开关检查：若用户在设置中关闭了「允许借道第三方公共跨域中继加载受限外链」，则严格止步于直连与酒馆本地 /proxy/
     const allowPublicRelay = isThirdPartyCorsRelayAllowedFn
       ? Boolean(isThirdPartyCorsRelayAllowedFn())
-      : !(store && typeof store.getState === 'function' && store.getState().settings && store.getState().settings.allowThirdPartyCorsRelay === false);
+      : Boolean(store && typeof store.getState === 'function' && store.getState().settings && store.getState().settings.allowThirdPartyCorsRelay === true);
     if (!allowPublicRelay) {
-      throw new Error('外链直连与酒馆本地代理均未成功，且当前已关闭「第三方公共跨域中继」（可在酒馆开启 enableCorsProxy 或在插件设置中开启公共中继）');
+      const relayErr = new Error('该外链源站限制跨域直连，且当前已关闭「第三方公共跨域中继」（如需加载可在「设置 → 播放与缓存设置」开启第三方公共跨域中继，或在酒馆开启 enableCorsProxy）');
+      relayErr.relayDisabledHint = true;
+      throw relayErr;
     }
 
     // 随卡分享模式下，仅显式标记 allowCorsRelayFallback 的公开音乐流平台允许回退公共中继

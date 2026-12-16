@@ -15,7 +15,7 @@ import {
   FOLDER_COLOR_SWATCHES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_IMPORT_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=8.0.13';
+} from '../core/constants.js?v=8.0.14';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,21 +24,21 @@ import {
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport,
   formatBytes
-} from '../core/utils.js?v=8.0.13';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=8.0.13';
+} from '../core/utils.js?v=8.0.14';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=8.0.14';
 import {
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../security/url-policy-guard.js?v=8.0.13';
-import { safeImportedMime } from '../security/audio-content-validator.js?v=8.0.13';
+} from '../security/url-policy-guard.js?v=8.0.14';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=8.0.14';
 import {
   stripDataUrlBase64Prefix,
   blobToBase64,
   base64ToBlob,
   getSafeCanonicalDiskPath,
   isUrlOriginTrack
-} from '../storage/tavern-disk-store.js?v=8.0.13';
+} from '../storage/tavern-disk-store.js?v=8.0.14';
 
 export function extractEmbeddedPackFromCharExtensions(extObj) {
   if (!extObj || typeof extObj !== 'object') return null;
@@ -850,7 +850,7 @@ export function createCardBundleService({
         if (notify) notify('角色卡音乐包超过安全限制（单曲≤40MB、总体积≤100MB、曲目≤300首），已拒绝载入', 'warning');
         return { unpacked: false, consentState: null };
       }
-      if (info.localCount === 0 && info.trustedUrlCount === 0 && info.blockedUrlCount === 0) {
+      if (info.localCount === 0 && info.trustedUrlCount === 0 && info.blockedUrlCount === 0 && !info.blockedB64Count) {
         return { unpacked: false, consentState: null };
       }
 
@@ -876,7 +876,7 @@ export function createCardBundleService({
         return { unpacked: false, consentState: null };
       }
 
-      if (info.trustedUrlCount === 0 && info.localCount === 0 && info.blockedUrlCount > 0) {
+      if (info.trustedUrlCount === 0 && info.localCount === 0 && (info.blockedUrlCount > 0 || info.blockedB64Count > 0)) {
         if (savedConsent === 'rejected') return { unpacked: false, consentState: null };
         return {
           unpacked: false,
@@ -889,7 +889,7 @@ export function createCardBundleService({
         requireManualUrlConfirm = Boolean(store.getState().settings.requireFirstCardUrlConfirm);
       }
 
-      if (info.trustedUrlCount > 0 && savedConsent !== 'approved' && savedConsent !== 'local_only') {
+      if ((info.trustedUrlCount > 0 || info.localCount > 0) && savedConsent !== 'approved' && savedConsent !== 'local_only') {
         if (requireManualUrlConfirm) {
           return {
             unpacked: false,
@@ -1116,6 +1116,10 @@ export function createCardBundleService({
           importedCount++;
         } else if (item.b64) {
           const cleanB64 = stripDataUrlBase64Prefix(item.b64);
+          if (!looksLikeValidBase64AudioPayload(cleanB64)) {
+            skippedBlockedInLoop++;
+            continue;
+          }
           const approxBytes = Math.floor((cleanB64.replace(/=+$/, '').length * 3) / 4);
           baseMeta.originType = 'local';
           baseMeta.sourceType = 'embedded_card';
@@ -1165,9 +1169,10 @@ export function createCardBundleService({
       await folderRepo.dedupeIdenticalFolders(bindKey);
       await settingsRepo.setArbitrarySetting(unpackStampKey, true);
 
-      if (importedCount > 0 || repairedCount > 0 || skippedBlockedInLoop > 0 || info.blockedUrlCount > 0) {
-        const blkCnt = Math.max(skippedBlockedInLoop, !allowTrustedExternalUrls ? 0 : info.blockedUrlCount);
-        const blkMsg = blkCnt > 0 ? `（已自动拦截剔除 ${blkCnt} 首非白名单或不安全外链）` : '';
+      const totalStaticBlocked = Number(info.blockedUrlCount || 0) + Number(info.blockedB64Count || 0);
+      if (importedCount > 0 || repairedCount > 0 || skippedBlockedInLoop > 0 || totalStaticBlocked > 0) {
+        const blkCnt = Math.max(skippedBlockedInLoop, (!allowTrustedExternalUrls ? Number(info.blockedB64Count || 0) : totalStaticBlocked));
+        const blkMsg = blkCnt > 0 ? `（已自动拦截剔除 ${blkCnt} 首非合规外链或伪造音频数据）` : '';
         if (notify) {
           if (importedCount > 0) {
             notify(`已载入 ${importedCount} 首随卡专属配乐（${bindName}）${blkMsg}`, 'success');
