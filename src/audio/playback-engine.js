@@ -1,0 +1,3059 @@
+/**
+ * @module src/audio/playback-engine
+ * @layer Audio Engine (Layer 3A)
+ * @responsibility 双通道交叉淡入淡出播放引擎、零点击自播、WebAudio 热升级、4 种循环模式、单曲循环锁歌、预热缓冲、失败自动回退与看门狗
+ *   （含 Bug 1 trackId 双重核验修复 & Bug 2 删除正在播放歌曲平滑续播下一首且不误锁自播修复）
+ * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ../security/url-policy-guard.js,
+ *   ../storage/tavern-disk-store.js, ./audio-deck.js, ./autoplay-unlock.js, ./tts-ducking.js
+ * @publicExports createPlaybackEngine
+ */
+
+import {
+  MAX_IMPORT_AUDIO_BYTES,
+  MAX_LOCAL_DIRECT_UPLOAD_BYTES,
+  SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS,
+  MAX_WEBAUDIO_CACHE_ENTRIES,
+  MAX_WEBAUDIO_CACHE_PCM_BYTES,
+  LOOP_MODE_ORDER,
+  LOOP_META
+} from '../core/constants.js?v=8.0.11';
+import {
+  REJECTED_NON_AUDIO_MIME_RE,
+  extractId3StrippedAudioBuffer,
+  sniffTrueAudioMimeFromBuffer
+} from '../security/audio-content-validator.js?v=8.0.11';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=8.0.11';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.11';
+import {
+  isValidAudioUrl,
+  isSafeSameOriginAudioPath,
+  isTrustedPublicCardAudioUrl
+} from '../security/url-policy-guard.js?v=8.0.11';
+import {
+  readBlobAsArrayBuffer,
+  fetchSameOriginAudioArrayBufferBounded,
+  getPackTavernDiskPath,
+  isUrlOriginTrack,
+  isBrowserCachedUrlTrack,
+  isTrueLocalOriginalLinkTrack,
+  getLocalRefKeyForTrack,
+  getSharedBlobKeyForTrack
+} from '../storage/tavern-disk-store.js?v=8.0.11';
+import {
+  createAudioDeck,
+  clearDeckFade,
+  fadeDeckLevel,
+  suppressBrowserMediaSession,
+  restoreBrowserMediaSession,
+  setExternalMediaActiveChecker,
+  configureAmbientAudioSession
+} from './audio-deck.js?v=8.0.11';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=8.0.11';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=8.0.11';
+
+export function createPlaybackEngine(deps) {
+  const {
+    store,
+    eventBus,
+    trackRepo,
+    settingsRepo,
+    diskStore,
+    audioFetcher,
+    urlCacheManager,
+    notify,
+    getEffectivePoolAsync,
+    getEffectivePoolSync,
+    onSaveSettings,
+    onRecordFloorAudio,
+    onBeginFloorIntent,
+    onCommitFloorIntent,
+    onShowMiniPill,
+    onOpenEmptyLibrary,
+    onCheckSilentCharacterDrift,
+    onTryPullRemoteLibrary,
+    onRescueLocalBlobToDisk,
+    fetchFn: customFetchFn,
+    AudioContextCtor: customAudioContextCtor,
+    AudioCtor: customAudioCtor
+  } = deps;
+
+  const fetchFn = typeof customFetchFn === 'function'
+    ? customFetchFn
+    : (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
+
+  let isDestroyed = false;
+  let sharedAudioCtx = null;
+  let audioCtxMonitorBound = false;
+  let bgKeepAliveSource = null;
+  let bgKeepAliveGain = null;
+  let prewarmNextTimer = null;
+  let webAudioProgressTimer = null;
+  let loopWatchdogTimer = null;
+  let unsubStoreModal = null;
+  let lastObservedModalOpen = false;
+  let unhookBgVisibility = null;
+  let visProbeTimers = [];
+
+  let wantPlaying = false;
+  let silentAutoplayPending = false;
+  let pausedByBackground = false;
+  let backgroundResumePending = false;
+  let userManuallyPaused = false;
+  let userManuallyStoppedSinceBoot = false;
+  let startupCharAutoplaySettled = false;
+
+  let playSwitchToken = 0;
+  let playLoadInFlight = false;
+  let consecutiveLoadFailures = 0;
+  let chainOriginPrevTrack = null;
+  let haltedOnMissingLocalRefKey = '';
+  let watchdogLastCurTime = -1;
+  let watchdogFrozenTicks = 0;
+  let lastInAppPickerAt = 0;
+
+  const webAudioBufferLru = new Map();
+  const failedTrackIdsInChain = new Set();
+  const playHistoryStack = [];
+  const lastPlayCountRecordedAt = Object.create(null);
+
+  function isAlive() {
+    return !isDestroyed;
+  }
+
+  function isDocHidden() {
+    try {
+      return Boolean(typeof globalThis.document !== 'undefined' && globalThis.document.hidden);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isHtml5ZeroClickEligible() {
+    if (typeof customAudioCtor === 'function') return true;
+    try {
+      return typeof globalThis.window !== 'undefined' && typeof globalThis.window.Audio === 'function';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function targetBgmVolume() {
+    const s = store.getState().settings;
+    return s.muted ? 0 : s.volume;
+  }
+
+  function getOrCreateSharedAudioContext() {
+    if (sharedAudioCtx) return sharedAudioCtx;
+    try {
+      const CtxCtor =
+        customAudioContextCtor ||
+        (typeof globalThis.window !== 'undefined' && (globalThis.window.AudioContext || globalThis.window.webkitAudioContext)) ||
+        globalThis.AudioContext;
+      if (typeof CtxCtor === 'function') {
+        sharedAudioCtx = new CtxCtor();
+        if (sharedAudioCtx && !audioCtxMonitorBound && typeof sharedAudioCtx.addEventListener === 'function') {
+          audioCtxMonitorBound = true;
+          sharedAudioCtx.addEventListener('statechange', () => {
+            handleSharedAudioContextStateChanged(sharedAudioCtx ? sharedAudioCtx.state : '');
+          });
+        }
+      }
+    } catch (_) {
+      sharedAudioCtx = null;
+    }
+    return sharedAudioCtx;
+  }
+
+  function tryResumeSharedAudioContext() {
+    configureAmbientAudioSession();
+    const ctx = getOrCreateSharedAudioContext();
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
+    }
+    return ctx;
+  }
+
+  function syncBackgroundKeepAliveNode(shouldHoldOpen) {
+    const stNow = store.getState();
+    const effectiveHold = Boolean(
+      shouldHoldOpen &&
+      isDocHidden() &&
+      !(stNow && stNow.settings && stNow.settings.pauseOnBackground)
+    );
+    if (!effectiveHold) {
+      if (bgKeepAliveSource) {
+        try { bgKeepAliveSource.stop(0); } catch (_) {}
+        try { bgKeepAliveSource.disconnect(); } catch (_) {}
+        bgKeepAliveSource = null;
+      }
+      if (bgKeepAliveGain) {
+        try { bgKeepAliveGain.disconnect(); } catch (_) {}
+        bgKeepAliveGain = null;
+      }
+      return;
+    }
+    if (bgKeepAliveSource) return;
+    const ctx = getOrCreateSharedAudioContext();
+    if (!ctx || typeof ctx.createBuffer !== 'function' || typeof ctx.createBufferSource !== 'function') return;
+    try {
+      const sr = ctx.sampleRate || 44100;
+      const silentBuf = ctx.createBuffer(1, sr, sr);
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(ctx.destination);
+      const src = ctx.createBufferSource();
+      src.buffer = silentBuf;
+      src.loop = true;
+      src.connect(gain);
+      src.start(0);
+      bgKeepAliveGain = gain;
+      bgKeepAliveSource = src;
+    } catch (_) {}
+  }
+
+  function isHardwareSingleLoopAppropriate(targetTrackId) {
+    const st = store.getState();
+    if (!st.settings) return false;
+    const curTrk =
+      targetTrackId && st.allTracksCache
+        ? st.allTracksCache.find((t) => t && t.id === targetTrackId) || st.currentTrack
+        : st.currentTrack;
+    if (curTrk && isTrueLocalOriginalLinkTrack(curTrk) && !getPackTavernDiskPath(curTrk)) return false;
+    if (st.settings.loopMode === 'single') return true;
+    const pool = getEffectivePoolSync();
+    if (pool && pool.length === 1 && (!targetTrackId || pool[0].id === targetTrackId)) return true;
+    return false;
+  }
+
+  let activeDeck = null;
+  let standbyDeck = null;
+
+  const deckFactoryOpts = {
+    getSharedAudioCtx: getOrCreateSharedAudioContext,
+    tryResumeSharedAudioCtx: tryResumeSharedAudioContext,
+    isHardwareSingleLoopAppropriate,
+    getAudioMixState: () => {
+      const st = store.getState();
+      return { muted: Boolean(st.settings.muted), duckFactor: st.duckFactor };
+    },
+    getSiblingDeck: (selfDeck) => (selfDeck === activeDeck ? standbyDeck : selfDeck === standbyDeck ? activeDeck : null),
+    syncBackgroundKeepAliveNode,
+    isHtml5ZeroClickEligible,
+    AudioCtor: customAudioCtor
+  };
+
+  activeDeck = createAudioDeck(deckFactoryOpts);
+  standbyDeck = createAudioDeck(deckFactoryOpts);
+
+  function estimateAudioBufferPcmBytes(audioBuffer, fallbackCompressedBytes = 0) {
+    if (!audioBuffer) return 0;
+    const explicitPcm = Number(audioBuffer.pcmByteLength) || 0;
+    if (explicitPcm > 0) return Math.floor(explicitPcm);
+    const channels = Math.max(1, Number(audioBuffer.numberOfChannels) || 2);
+    const length = Number(audioBuffer.length) || 0;
+    if (length > 0) return Math.floor(channels * length * 4);
+    const dur = Number(audioBuffer.duration) || 0;
+    const sr = Math.max(8000, Number(audioBuffer.sampleRate) || 44100);
+    if (dur > 0) return Math.floor(dur * sr * channels * 4);
+    return Math.max(65536, Math.floor((Number(fallbackCompressedBytes) || 0) * 8));
+  }
+
+  function getProtectedLiveBuffersSet() {
+    const prot = new Set();
+    if (activeDeck) {
+      if (activeDeck.waBuffer && (!activeDeck.isPaused() || wantPlaying || activeDeck.fadeTimer)) {
+        prot.add(activeDeck.waBuffer);
+      }
+      if (activeDeck.pendingWaUpgradeBuffer) {
+        prot.add(activeDeck.pendingWaUpgradeBuffer);
+      }
+    }
+    if (standbyDeck) {
+      if (standbyDeck.waBuffer && (!standbyDeck.isPaused() || standbyDeck.fadeTimer)) {
+        prot.add(standbyDeck.waBuffer);
+      }
+    }
+    return prot;
+  }
+
+  function releaseIdleStandbyDeckBuffer() {
+    if (standbyDeck && standbyDeck !== activeDeck && standbyDeck.isPaused() && !standbyDeck.fadeTimer) {
+      if (standbyDeck.waBuffer || standbyDeck.pendingWaUpgradeBuffer) {
+        standbyDeck.releaseBuffer();
+      }
+    }
+  }
+
+  function computeLruTotalPcmBytes() {
+    let total = 0;
+    webAudioBufferLru.forEach((entry) => {
+      total += Number(entry && entry.pcmBytes) || 0;
+    });
+    return total;
+  }
+
+  function enforceWebAudioMemoryBudget(justInsertedKey = '') {
+    const protectedBuffers = getProtectedLiveBuffersSet();
+
+    // 第一轮优先淘汰非活动（未被 activeDeck / 交叉淡出 standbyDeck 引用）的最久未使用缓存条目
+    let totalPcm = computeLruTotalPcmBytes();
+    if (webAudioBufferLru.size > MAX_WEBAUDIO_CACHE_ENTRIES || totalPcm > MAX_WEBAUDIO_CACHE_PCM_BYTES) {
+      releaseIdleStandbyDeckBuffer();
+      const keys = Array.from(webAudioBufferLru.keys());
+      for (let i = 0; i < keys.length; i++) {
+        if (webAudioBufferLru.size <= MAX_WEBAUDIO_CACHE_ENTRIES && totalPcm <= MAX_WEBAUDIO_CACHE_PCM_BYTES) {
+          break;
+        }
+        const k = keys[i];
+        if (k === justInsertedKey && webAudioBufferLru.size > 1) continue;
+        const entry = webAudioBufferLru.get(k);
+        if (entry && protectedBuffers.has(entry.buffer)) continue;
+        totalPcm -= Number(entry && entry.pcmBytes) || 0;
+        webAudioBufferLru.delete(k);
+      }
+    }
+
+    // 第二轮兜底：若活动+淡出曲目本身已在缓存 Map 中使 Map 自身超过 180MB 预算，仅从 LRU Map 摘除旧引用，
+    // 绝不调用任何 deck.stop / releaseBuffer，从而保证正在播放与交叉淡出的音频 100% 零中断！
+    totalPcm = computeLruTotalPcmBytes();
+    if (webAudioBufferLru.size > MAX_WEBAUDIO_CACHE_ENTRIES || totalPcm > MAX_WEBAUDIO_CACHE_PCM_BYTES) {
+      const keys = Array.from(webAudioBufferLru.keys());
+      for (let i = 0; i < keys.length; i++) {
+        if (webAudioBufferLru.size <= MAX_WEBAUDIO_CACHE_ENTRIES && totalPcm <= MAX_WEBAUDIO_CACHE_PCM_BYTES) {
+          break;
+        }
+        const k = keys[i];
+        if (k === justInsertedKey && webAudioBufferLru.size > 1) continue;
+        const entry = webAudioBufferLru.get(k);
+        totalPcm -= Number(entry && entry.pcmBytes) || 0;
+        webAudioBufferLru.delete(k);
+      }
+    }
+  }
+
+  function putWebAudioBufferCache(cacheKey, audioBuffer, byteLength) {
+    if (!cacheKey || !audioBuffer) return false;
+    const pcmBytes = estimateAudioBufferPcmBytes(audioBuffer, byteLength);
+    if (webAudioBufferLru.has(cacheKey)) {
+      webAudioBufferLru.delete(cacheKey);
+    }
+
+    // 单首 PCM 超过 180MB 预算上限：允许当前 activeDeck 正常播放，但禁止长期驻留 LRU 缓存，并排空空闲缓存引用
+    if (pcmBytes > MAX_WEBAUDIO_CACHE_PCM_BYTES) {
+      releaseIdleStandbyDeckBuffer();
+      const protectedBuffers = getProtectedLiveBuffersSet();
+      Array.from(webAudioBufferLru.keys()).forEach((k) => {
+        const entry = webAudioBufferLru.get(k);
+        if (!entry || !protectedBuffers.has(entry.buffer)) {
+          webAudioBufferLru.delete(k);
+        }
+      });
+      return false;
+    }
+
+    webAudioBufferLru.set(cacheKey, {
+      buffer: audioBuffer,
+      byteLength: Number(byteLength) || 0,
+      pcmBytes,
+      rawBlob: null
+    });
+    enforceWebAudioMemoryBudget(cacheKey);
+    return true;
+  }
+
+  function getMemoryStats() {
+    const lruPcmBytes = computeLruTotalPcmBytes();
+    const activeDeckPcmBytes =
+      activeDeck && activeDeck.waBuffer ? estimateAudioBufferPcmBytes(activeDeck.waBuffer, activeDeck.waByteLength) : 0;
+    const standbyDeckPcmBytes =
+      standbyDeck && standbyDeck.waBuffer
+        ? estimateAudioBufferPcmBytes(standbyDeck.waBuffer, standbyDeck.waByteLength)
+        : 0;
+    let lruHasNonNullRawBlob = false;
+    webAudioBufferLru.forEach((entry) => {
+      if (entry && entry.rawBlob !== null) lruHasNonNullRawBlob = true;
+    });
+    return {
+      lruEntryCount: webAudioBufferLru.size,
+      lruKeys: Array.from(webAudioBufferLru.keys()),
+      lruPcmBytes,
+      lruHasNonNullRawBlob,
+      activeDeckPcmBytes,
+      standbyDeckPcmBytes,
+      budgetBytes: MAX_WEBAUDIO_CACHE_PCM_BYTES,
+      maxEntries: MAX_WEBAUDIO_CACHE_ENTRIES
+    };
+  }
+
+  function ensureActiveUrlTrackCacheRecorded(trackHint) {
+    const st = store.getState();
+    const baseTrk = trackHint || st.currentTrack;
+    if (!baseTrk || !isUrlOriginTrack(baseTrk) || !activeDeck || activeDeck.trackId !== baseTrk.id) return;
+    const liveTrk =
+      (Array.isArray(st.allTracksCache) && st.allTracksCache.find((t) => t && t.id === baseTrk.id)) ||
+      baseTrk;
+    if (isBrowserCachedUrlTrack(liveTrk)) return;
+
+    const normU = normalizeAudioUrl(liveTrk.url || liveTrk.originalUrl || '');
+    if (!normU) return;
+
+    if (activeDeck.mode === 'webaudio' && activeDeck.waBuffer) {
+      const dur = Number(activeDeck.waBuffer.duration) || 30;
+      const bytes =
+        Number(activeDeck.waByteLength) > 0
+          ? Number(activeDeck.waByteLength)
+          : activeDeck.waRawBlob && Number(activeDeck.waRawBlob.size) > 0
+          ? Number(activeDeck.waRawBlob.size)
+          : Math.max(32768, Math.round(dur * 16000));
+      if (activeDeck.waRawBlob) {
+        const blobToPersist = activeDeck.waRawBlob;
+        activeDeck.waRawBlob = null;
+        urlCacheManager.writeCachedUrlAudioBlob(normU, blobToPersist, liveTrk.mime || 'audio/mpeg').catch(() => {});
+      }
+      urlCacheManager.markTrackBrowserCachedBytes(liveTrk, bytes, 100);
+    } else if (activeDeck.mode === 'html5' && activeDeck.audio) {
+      urlCacheManager.recordBrowserStreamCacheProgress(liveTrk, activeDeck.audio, false);
+    }
+  }
+
+  function evictWebAudioCacheForTrackOrUrls(trackId, urlsList) {
+    if (trackId) {
+      Array.from(webAudioBufferLru.keys()).forEach((k) => {
+        if (k.startsWith(`local:${trackId}:`) || k === `local:${trackId}` || k.startsWith(`pack:${trackId}:`)) {
+          webAudioBufferLru.delete(k);
+        }
+      });
+    }
+    const normPurgedSet = new Set();
+    if (Array.isArray(urlsList)) {
+      urlsList.forEach((u) => {
+        if (!u) return;
+        const nu = normalizeAudioUrl(u);
+        if (nu) normPurgedSet.add(nu);
+        webAudioBufferLru.delete(`url:${u}`);
+        webAudioBufferLru.delete(`disk:${u}`);
+        if (nu && nu !== u) {
+          webAudioBufferLru.delete(`url:${nu}`);
+          webAudioBufferLru.delete(`disk:${nu}`);
+        }
+      });
+    }
+
+    // 若被清理缓存的曲目正处于暂停态驻留在声卡内存中，同步释放旧内存缓冲，确保下次回曲库点击播放时完整重走加载与缓存登记！
+    const st = store.getState();
+    const findTrkById = (id) =>
+      id
+        ? (st.allTracksCache || []).find((t) => t && t.id === id) ||
+          (st.currentTrack && st.currentTrack.id === id ? st.currentTrack : null)
+        : null;
+
+    const deckMatchesEvicted = (d) => {
+      if (!d || !d.trackId) return false;
+      if (trackId && d.trackId === trackId) return true;
+      if (normPurgedSet.size > 0) {
+        const dTrk = findTrkById(d.trackId);
+        if (dTrk && isUrlOriginTrack(dTrk)) {
+          const dUrl = normalizeAudioUrl(dTrk.url || dTrk.originalUrl || '');
+          if (dUrl && normPurgedSet.has(dUrl)) return true;
+        }
+      }
+      return false;
+    };
+
+    if (standbyDeck && deckMatchesEvicted(standbyDeck)) {
+      clearDeckFade(standbyDeck);
+      standbyDeck.releaseBuffer();
+    }
+    if (activeDeck && activeDeck.isPaused() && deckMatchesEvicted(activeDeck)) {
+      clearDeckFade(activeDeck);
+      activeDeck.releaseBuffer();
+    }
+  }
+
+  function emitProgressTick() {
+    const st = store.getState();
+    if (st.isPlaying && st.currentTrack && isUrlOriginTrack(st.currentTrack)) {
+      ensureActiveUrlTrackCacheRecorded(st.currentTrack);
+    }
+    eventBus.emit('audio:progress', {
+      currentTime: activeDeck ? activeDeck.getCurrentTime() : 0,
+      duration: activeDeck ? activeDeck.getDuration() : 0
+    });
+  }
+
+  async function recordTrackPlayCount(track) {
+    if (!track || !track.id) return;
+    const now = Date.now();
+    const withinCountThrottle = now - (lastPlayCountRecordedAt[track.id] || 0) < 1200;
+    if (!withinCountThrottle) {
+      lastPlayCountRecordedAt[track.id] = now;
+    }
+
+    const playedNormUrl = isUrlOriginTrack(track) ? normalizeAudioUrl(track.url || track.originalUrl || '') : '';
+    const st = store.getState();
+    const siblingUrlTrackIds =
+      playedNormUrl && Array.isArray(st.allTracksCache)
+        ? st.allTracksCache
+            .filter(
+              (x) =>
+                x &&
+                x.id !== track.id &&
+                isUrlOriginTrack(x) &&
+                normalizeAudioUrl(x.url || x.originalUrl || '') === playedNormUrl
+            )
+            .map((x) => x.id)
+        : [];
+
+    try {
+      let updatedTrack = null;
+      if (typeof trackRepo.incrementTrackPlayCountAtomic === 'function') {
+        const res = await trackRepo.incrementTrackPlayCountAtomic({
+          trackId: track.id,
+          siblingUrlTrackIds,
+          playedAt: now,
+          incrementCount: !withinCountThrottle
+        });
+        updatedTrack = res ? res.updatedTrack : null;
+      } else {
+        await settingsRepo.setLastPlayedTrackId(track.id);
+        updatedTrack = await trackRepo.updateTrackMeta(track.id, (rec) => {
+          rec.playCount = withinCountThrottle
+            ? Math.max(1, Number(rec.playCount) || 0)
+            : (Number(rec.playCount) || 0) + 1;
+          rec.lastPlayedAt = now;
+        });
+      }
+
+      const finalCnt = updatedTrack
+        ? Number(updatedTrack.playCount) || 0
+        : withinCountThrottle
+        ? Math.max(1, Number(track.playCount) || 0)
+        : (Number(track.playCount) || 0) + 1;
+      const finalPlayedAt = updatedTrack ? Number(updatedTrack.lastPlayedAt) || now : now;
+
+      track.playCount = finalCnt;
+      track.lastPlayedAt = finalPlayedAt;
+      if (updatedTrack && updatedTrack.playByClient) {
+        track.playBaseCount = updatedTrack.playBaseCount;
+        track.playByClient = Object.assign({}, updatedTrack.playByClient);
+      }
+
+      const curSt = store.getState();
+      const syncArr = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((x) => {
+          if (!x) return;
+          if (x.id === track.id) {
+            x.playCount = Math.max(Number(x.playCount) || 0, finalCnt);
+            x.lastPlayedAt = Math.max(Number(x.lastPlayedAt) || 0, finalPlayedAt);
+            if (updatedTrack && updatedTrack.playByClient) {
+              x.playBaseCount = updatedTrack.playBaseCount;
+              x.playByClient = Object.assign({}, updatedTrack.playByClient);
+            }
+          } else if (
+            playedNormUrl &&
+            isUrlOriginTrack(x) &&
+            normalizeAudioUrl(x.url || x.originalUrl || '') === playedNormUrl
+          ) {
+            x.lastSharedUrlPlayedAt = Math.max(Number(x.lastSharedUrlPlayedAt) || 0, finalPlayedAt);
+          }
+        });
+      };
+      syncArr(curSt.allTracksCache);
+      syncArr(curSt.tracks);
+    } catch (_) {}
+  }
+
+  function checkWebAudioLoopAndUrlCache(curSt) {
+    if (!isAlive() || !curSt || !curSt.isPlaying || !activeDeck || activeDeck.mode !== 'webaudio') return;
+    activeDeck.syncHardwareLoopMode();
+    if (activeDeck.waLoopingHardware && activeDeck.waBuffer && sharedAudioCtx && curSt.currentTrack) {
+      const dur = activeDeck.waBuffer.duration || 0;
+      const lStart = Math.max(0, Math.min(Math.max(0, dur - 0.1), activeDeck.waLoopBaseSec || 0));
+      const span = Math.max(0.2, dur - lStart);
+      const elapsed = Math.max(0, sharedAudioCtx.currentTime - activeDeck.waStartCtxTime);
+      const totalRel = activeDeck.waOffsetSec - lStart + elapsed;
+      const loopsDone = totalRel >= span ? Math.floor(totalRel / span) : 0;
+      if (loopsDone > (activeDeck.waCompletedLoops || 0)) {
+        activeDeck.waCompletedLoops = loopsDone;
+        recordTrackPlayCount(curSt.currentTrack);
+      }
+    }
+    if (curSt.currentTrack && isUrlOriginTrack(curSt.currentTrack)) {
+      ensureActiveUrlTrackCacheRecorded(curSt.currentTrack);
+    }
+  }
+
+  function syncWebAudioProgressInterval() {
+    const st = store.getState();
+    // 仅在主页弹窗处于打开可见态且页面未退至后台时运行进度定时器；关闭弹窗聊天时零高频轮询省电降温！
+    const needTimer = Boolean(
+      isAlive() &&
+      wantPlaying &&
+      st.isPlaying &&
+      st.modalOpen &&
+      !isDocHidden() &&
+      activeDeck &&
+      activeDeck.mode === 'webaudio'
+    );
+    if (needTimer && !webAudioProgressTimer) {
+      webAudioProgressTimer = setInterval(() => {
+        const curSt = store.getState();
+        if (!isAlive() || !curSt.isPlaying || !curSt.modalOpen || isDocHidden() || !activeDeck || activeDeck.mode !== 'webaudio') {
+          syncWebAudioProgressInterval();
+          return;
+        }
+        checkWebAudioLoopAndUrlCache(curSt);
+        emitProgressTick();
+      }, 300);
+    } else if (!needTimer && webAudioProgressTimer) {
+      clearInterval(webAudioProgressTimer);
+      webAudioProgressTimer = null;
+    }
+  }
+
+  function hardSilenceAllDecks() {
+    wantPlaying = false;
+    syncBackgroundKeepAliveNode(false);
+    clearDeckFade(activeDeck);
+    clearDeckFade(standbyDeck);
+    activeDeck.releaseBuffer();
+    standbyDeck.releaseBuffer();
+    store.setState({ isPlaying: false }, 'audio:hard_silence');
+    syncWebAudioProgressInterval();
+    suppressBrowserMediaSession();
+  }
+
+  // 解锁与 TTS 闪避实例
+  const unlockManager = createAutoplayUnlockManager({
+    getOrCreateSharedAudioContext,
+    onAudioContextStateChanged: (ctxState) => handleSharedAudioContextStateChanged(ctxState),
+    isPausedByBackground: () => pausedByBackground,
+    onAnyUserGesture: () => {
+      if (!isAlive() || pausedByBackground || userManuallyPaused) return;
+      activeDeck.unlockChannels();
+      standbyDeck.unlockChannels();
+      const st = store.getState();
+      if ((silentAutoplayPending || (wantPlaying && !st.isPlaying)) && st.currentTrack && !playLoadInFlight) {
+        if (activeDeck.hasLoadedSource() && activeDeck.isPaused()) {
+          activeDeck.setLevel(targetBgmVolume());
+          activeDeck.playDeck().then(() => {
+            if (!isAlive()) {
+              hardSilenceAllDecks();
+              return;
+            }
+            if (activeDeck.mode === 'webaudio' && sharedAudioCtx && sharedAudioCtx.state !== 'running') return;
+            silentAutoplayPending = false;
+            unlockManager.disarmAutoplayUnlock();
+            activeDeck.unlocked = true;
+            store.setState({ isPlaying: true }, 'audio:gesture_unlocked_play');
+            syncWebAudioProgressInterval();
+            suppressBrowserMediaSession();
+          }).catch(() => {});
+        }
+      }
+    },
+    onUnlockGestureTriggered: (removeArmedListeners) => {
+      if (!isAlive() || userManuallyPaused) {
+        removeArmedListeners();
+        return;
+      }
+      const ctx = tryResumeSharedAudioContext();
+      activeDeck.unlockChannels();
+      standbyDeck.unlockChannels();
+
+      const st = store.getState();
+      if (!wantPlaying || !st.currentTrack) {
+        if (!silentAutoplayPending && !wantPlaying && startupCharAutoplaySettled) {
+          removeArmedListeners();
+        }
+        return;
+      }
+      if (st.isPlaying && !activeDeck.isPaused() && (!ctx || ctx.state === 'running' || activeDeck.mode === 'html5')) {
+        silentAutoplayPending = false;
+        removeArmedListeners();
+        return;
+      }
+      if (activeDeck.hasLoadedSource()) {
+        activeDeck.setLevel(targetBgmVolume());
+        activeDeck.playDeck().then(() => {
+          if (!isAlive()) {
+            hardSilenceAllDecks();
+            return;
+          }
+          if (activeDeck.mode === 'webaudio' && sharedAudioCtx && sharedAudioCtx.state !== 'running') return;
+          silentAutoplayPending = false;
+          removeArmedListeners();
+          activeDeck.unlocked = true;
+          store.setState({ isPlaying: true }, 'audio:unlocked_play');
+          syncWebAudioProgressInterval();
+          suppressBrowserMediaSession();
+        }).catch(() => {});
+      } else if (silentAutoplayPending && !playLoadInFlight) {
+        playTrack(st.currentTrack, '', {
+          forceReplay: true,
+          inPlace: true,
+          skipPlayCount: true,
+          skipFloorRecord: true
+        });
+      }
+    }
+  });
+
+  const ttsDucking = createTtsDuckingMonitor({
+    store,
+    applyVolumeToDecks: () => {
+      activeDeck.applyEffectiveVolume();
+      standbyDeck.applyEffectiveVolume();
+    },
+    onSpeakingChanged: () => {
+      eventBus.emit('audio:tts_state', { isTtsSpeaking: store.getState().isTtsSpeaking });
+    }
+  });
+
+  function handleSharedAudioContextStateChanged(ctxState) {
+    if (!isAlive() || ctxState !== 'running') return;
+    if (pausedByBackground || userManuallyPaused) return;
+
+    if (standbyDeck && standbyDeck !== activeDeck && (standbyDeck.waPendingAutoStart || standbyDeck.isPaused())) {
+      clearDeckFade(standbyDeck);
+      standbyDeck.releaseBuffer();
+    }
+
+    const st = store.getState();
+    // HTML5 零点击自播在用户首次交互后无缝原地热升级至纯 Web Audio API（含 Bug 1 pendingWaTrackId 严格匹配校验！）
+    if (
+      wantPlaying &&
+      st.isPlaying &&
+      st.currentTrack &&
+      activeDeck &&
+      activeDeck.mode === 'html5' &&
+      activeDeck.pendingWaUpgradeBuffer &&
+      activeDeck.pendingWaTrackId === st.currentTrack.id &&
+      !activeDeck.isPaused()
+    ) {
+      const upTrack = st.currentTrack;
+      const upBuf = activeDeck.pendingWaUpgradeBuffer;
+      const upLbl = activeDeck.pendingWaSrcLabel || upTrack.id;
+      const livePos = activeDeck.getCurrentTime();
+      const curGain = activeDeck.baseFadeLevel || targetBgmVolume();
+      let upSeq = 0;
+      activeDeck.loadWebAudioBuffer(
+        upBuf,
+        upLbl,
+        getTrackStartSec(upTrack),
+        () => {
+          if (activeDeck.loadSeq !== upSeq) return;
+          handleTrackEnded();
+        },
+        () => {
+          if (activeDeck.loadSeq !== upSeq) return;
+          emitProgressTick();
+        },
+        () => {
+          if (activeDeck.loadSeq !== upSeq) return;
+          recoverFromTrackPlayFailure(upTrack, {
+            prevTrack: null,
+            incoming: activeDeck,
+            outgoing: standbyDeck,
+            inPlace: true,
+            playedOk: true
+          });
+        }
+      );
+      upSeq = activeDeck.loadSeq;
+      activeDeck.trackId = upTrack.id;
+      activeDeck.trackGain = getTrackGainRatio(upTrack);
+      activeDeck.setLevel(curGain);
+      activeDeck.startWebAudioFromOffset(livePos).then(() => {
+        if (!isAlive()) return;
+        activeDeck.unlocked = true;
+        store.setState({ isPlaying: true }, 'audio:hot_upgrade_webaudio');
+        syncWebAudioProgressInterval();
+        suppressBrowserMediaSession();
+      }).catch(() => {});
+      return;
+    }
+
+    if ((silentAutoplayPending || (wantPlaying && !st.isPlaying)) && wantPlaying && st.currentTrack) {
+      silentAutoplayPending = false;
+      if (activeDeck.mode === 'webaudio' && activeDeck.waSource && activeDeck.waPendingAutoStart && sharedAudioCtx) {
+        activeDeck.waPendingAutoStart = false;
+        activeDeck.waStartCtxTime = sharedAudioCtx.currentTime;
+        activeDeck.waPlaying = true;
+        activeDeck.unlocked = true;
+        activeDeck.setLevel(targetBgmVolume());
+        unlockManager.disarmAutoplayUnlock();
+        store.setState({ isPlaying: true }, 'audio:wa_autostart_resumed');
+        syncWebAudioProgressInterval();
+        suppressBrowserMediaSession();
+        return;
+      }
+      if (activeDeck.hasLoadedSource()) {
+        activeDeck.setLevel(targetBgmVolume());
+        activeDeck.playDeck().then(() => {
+          if (!isAlive()) {
+            hardSilenceAllDecks();
+            return;
+          }
+          activeDeck.unlocked = true;
+          unlockManager.disarmAutoplayUnlock();
+          store.setState({ isPlaying: true }, 'audio:deck_resumed');
+          syncWebAudioProgressInterval();
+          suppressBrowserMediaSession();
+        }).catch(() => {
+          silentAutoplayPending = true;
+          unlockManager.armAutoplayUnlock();
+        });
+      } else {
+        playTrack(st.currentTrack, '', {
+          forceReplay: true,
+          inPlace: true,
+          skipPlayCount: true,
+          skipFloorRecord: true
+        });
+      }
+    }
+  }
+
+  function resolvePlayableSourceSync(track) {
+    if (!track) return null;
+    const packDiskPath = getPackTavernDiskPath(track);
+    if (packDiskPath) {
+      return { src: packDiskPath, blob: null, blobUrl: null, fromLocalDisk: true, cacheKey: `disk:${packDiskPath}` };
+    }
+    const rawU = track.url || track.originalUrl;
+    if (rawU) {
+      const u = normalizeAudioUrl(rawU);
+      if (!u || !isValidAudioUrl(u, true)) return null;
+      if (track.fromEmbeddedCard && !isSafeSameOriginAudioPath(u)) {
+        if (!isTrustedPublicCardAudioUrl(u)) return null;
+      }
+      const isLocalSameOrigin = isSafeSameOriginAudioPath(u);
+      return {
+        src: u,
+        blob: null,
+        blobUrl: null,
+        fromLocalDisk: isLocalSameOrigin,
+        cacheKey: `${isLocalSameOrigin ? 'disk:' : 'url:'}${u}`
+      };
+    }
+    return null;
+  }
+
+  async function resolvePlayableSource(track, allowPermissionPrompt = false) {
+    const syncRes = resolvePlayableSourceSync(track);
+    if (syncRes) return syncRes;
+    if (!track) return null;
+
+    const isDirectLocal = isTrueLocalOriginalLinkTrack(track);
+    const refKey = isDirectLocal ? getLocalRefKeyForTrack(track) : '';
+    const wasMarkedMissing = isDirectLocal ? diskStore.isLocalTrackMarkedMissing(track) : false;
+    const blob = await diskStore.readStoredLocalBlobOrHandle(track.id, Boolean(allowPermissionPrompt), track);
+    if (!blob) {
+      // 【跨浏览器即时补拉】若原浏览器刚完成旧版本地音频补传落盘，在此实时向酒馆服务端拉取最新 serverPath 后无缝播放
+      if (!isUrlOriginTrack(track) && typeof onTryPullRemoteLibrary === 'function') {
+        try {
+          await onTryPullRemoteLibrary();
+          const stNow = store.getState();
+          const refreshed =
+            (stNow.allTracksCache || []).find((x) => x && x.id === track.id) ||
+            (stNow.tracks || []).find((x) => x && x.id === track.id);
+          if (refreshed && getPackTavernDiskPath(refreshed)) {
+            Object.assign(track, refreshed);
+            if (isDirectLocal) {
+              diskStore.setLocalTrackMissing(refKey, false);
+              failedTrackIdsInChain.delete(track.id);
+              consecutiveLoadFailures = 0;
+              if (haltedOnMissingLocalRefKey === refKey) haltedOnMissingLocalRefKey = '';
+              eventBus.emit('library:local_availability_changed');
+            }
+            const pulledSyncRes = resolvePlayableSourceSync(refreshed);
+            if (pulledSyncRes) return pulledSyncRes;
+          }
+        } catch (_) {}
+      }
+      if (isDirectLocal) {
+        diskStore.setLocalTrackMissing(refKey, true);
+        evictWebAudioCacheForTrackOrUrls(track.id, []);
+        eventBus.emit('library:local_availability_changed');
+      }
+      return null;
+    }
+    if (isDirectLocal && wasMarkedMissing) {
+      diskStore.setLocalTrackMissing(refKey, false);
+      failedTrackIdsInChain.delete(track.id);
+      consecutiveLoadFailures = 0;
+      if (haltedOnMissingLocalRefKey === refKey) haltedOnMissingLocalRefKey = '';
+      eventBus.emit('library:local_availability_changed');
+    }
+    // 【原浏览器自愈补传】播放时发现当前浏览器持有旧版未落盘 Blob，后台立即补传至酒馆 user/files/ 供其他浏览器互通
+    if (typeof onRescueLocalBlobToDisk === 'function') {
+      Promise.resolve(onRescueLocalBlobToDisk(track, blob)).catch(() => {});
+    }
+    const bSize = Number(blob.size) || Number(track.size) || 0;
+    const lm = Number(blob.lastModified) || 0;
+    const sharedBKey = getSharedBlobKeyForTrack(track);
+    return {
+      src: '',
+      blob,
+      blobUrl: null,
+      fromLocalDisk: true,
+      isLocalOriginalFile: isDirectLocal,
+      cacheKey: isDirectLocal ? '' : `pack:${sharedBKey}:${bSize}:${lm}`
+    };
+  }
+
+  async function tryDecodeWebAudioForResolved(track, resolved) {
+    const ctx = getOrCreateSharedAudioContext();
+    if (!ctx || typeof ctx.decodeAudioData !== 'function') {
+      return { ok: false, corsBlocked: true };
+    }
+    const cKey = resolved && !resolved.isLocalOriginalFile ? resolved.cacheKey : '';
+    if (cKey && webAudioBufferLru.has(cKey)) {
+      const hit = webAudioBufferLru.get(cKey);
+      webAudioBufferLru.delete(cKey);
+      webAudioBufferLru.set(cKey, hit);
+      return { ok: true, audioBuffer: hit.buffer, byteLength: hit.byteLength, rawBlob: hit.rawBlob || null };
+    }
+
+    try {
+      let arrayBuf = null;
+      let byteLen = 0;
+
+      if (resolved.blob) {
+        arrayBuf = await readBlobAsArrayBuffer(resolved.blob);
+        byteLen = arrayBuf ? arrayBuf.byteLength : 0;
+        if (!byteLen) return { ok: false, mediaInvalid: true };
+      } else if (resolved.fromLocalDisk && resolved.src) {
+        if (!fetchFn) return { ok: false, mediaInvalid: true };
+        const diskFetch = await fetchSameOriginAudioArrayBufferBounded(
+          fetchFn,
+          resolved.src,
+          MAX_LOCAL_DIRECT_UPLOAD_BYTES,
+          SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS
+        );
+        if (!diskFetch.ok) {
+          if (diskFetch.oversized) {
+            // 单文件超过 120MB 同源读取硬上限：严禁整曲拉入内存做 WebAudio 解码以防移动端 OOM，降级交由原生 HTML5 <audio> 流式播放
+            return {
+              ok: false,
+              webAudioDecodeFailed: true,
+              oversizedStreamOnly: true,
+              byteLength: Number(diskFetch.byteLength) || 0
+            };
+          }
+          if (
+            !diskFetch.timedOut &&
+            (diskFetch.reason === 'http_error' || diskFetch.reason === 'bad_mime' || diskFetch.reason === 'empty') &&
+            track &&
+            isTrueLocalOriginalLinkTrack(track)
+          ) {
+            diskStore.setLocalTrackMissing(getLocalRefKeyForTrack(track), true);
+            eventBus.emit('library:local_availability_changed');
+          }
+          return { ok: false, mediaInvalid: true, timedOut: Boolean(diskFetch.timedOut) };
+        }
+        arrayBuf = diskFetch.arrayBuffer;
+        byteLen = diskFetch.byteLength || (arrayBuf ? arrayBuf.byteLength : 0);
+        if (track && track.id && byteLen > 0 && !(Number(track.size) > 0)) {
+          track.size = byteLen;
+          trackRepo
+            .updateTrackMeta(track.id, (rec) => { rec.size = byteLen; }, { browserCacheOnly: isUrlOriginTrack(track) })
+            .catch(() => {});
+        }
+      } else if (resolved.src) {
+        if (!isValidAudioUrl(resolved.src, false)) return { ok: false, mediaInvalid: true };
+        if (track && track.fromEmbeddedCard && !isTrustedPublicCardAudioUrl(resolved.src)) {
+          return { ok: false, mediaInvalid: true };
+        }
+        try {
+          const fetchedBlob = await audioFetcher.fetchExternalAudioBlobWithFallback(
+            resolved.src,
+            track ? track.id : '',
+            MAX_IMPORT_AUDIO_BYTES,
+            Boolean(track && track.fromEmbeddedCard)
+          );
+          if (!fetchedBlob) return { ok: false, mediaInvalid: true };
+          arrayBuf = await readBlobAsArrayBuffer(fetchedBlob);
+          byteLen = arrayBuf ? arrayBuf.byteLength : 0;
+          if (byteLen < 128) return { ok: false, mediaInvalid: true };
+        } catch (_) {
+          return { ok: false, mediaInvalid: true };
+        }
+      } else {
+        return { ok: false, mediaInvalid: true };
+      }
+
+      const runCtxDecodeOnce = (bufToDecode) =>
+        new Promise((resolve, reject) => {
+          let settled = false;
+          const onOk = (buf) => {
+            if (!settled) {
+              settled = true;
+              resolve(buf);
+            }
+          };
+          const onErr = (e) => {
+            if (!settled) {
+              settled = true;
+              reject(e || new Error('decode_failed'));
+            }
+          };
+          try {
+            const p = ctx.decodeAudioData(bufToDecode.slice(0), onOk, onErr);
+            if (p && typeof p.then === 'function') p.then(onOk).catch(onErr);
+          } catch (err) {
+            onErr(err);
+          }
+        });
+
+      let decoded = null;
+      let strippedBuf = null;
+      try {
+        decoded = await runCtxDecodeOnce(arrayBuf);
+      } catch (firstDecodeErr) {
+        // 【第二阶自愈解码】若 Edge WebAudio 因非标 ID3v2 封面/标签头报 EncodingError，剥离头部至纯净音频帧再重试一次 WebAudio
+        strippedBuf = extractId3StrippedAudioBuffer(arrayBuf);
+        if (strippedBuf) {
+          try {
+            decoded = await runCtxDecodeOnce(strippedBuf);
+          } catch (_) {
+            decoded = null;
+          }
+        }
+        if (!decoded) {
+          // 【第三阶原生回退载荷】嗅探真实二进制容器 MIME（如 .mp3 后缀实为 M4A/AAC/FLAC/OGG 等），交由浏览器原生 HTML5 <audio> 硬件解码器播放
+          if (arrayBuf && byteLen >= 128) {
+            const trueMime = sniffTrueAudioMimeFromBuffer(arrayBuf, (track && track.mime) || 'audio/mpeg');
+            const fallbackTypedBlob =
+              typeof Blob === 'function' ? new Blob([arrayBuf], { type: trueMime }) : (resolved.blob || null);
+            const strippedTypedBlob =
+              strippedBuf && typeof Blob === 'function' ? new Blob([strippedBuf], { type: trueMime }) : null;
+            return {
+              ok: false,
+              webAudioDecodeFailed: true,
+              fallbackTypedBlob,
+              strippedTypedBlob,
+              trueMime,
+              byteLength: byteLen
+            };
+          }
+          throw firstDecodeErr;
+        }
+      }
+
+      if (!decoded || !(decoded.duration > 0)) {
+        if (arrayBuf && byteLen >= 128) {
+          const trueMime = sniffTrueAudioMimeFromBuffer(arrayBuf, (track && track.mime) || 'audio/mpeg');
+          const fallbackTypedBlob =
+            typeof Blob === 'function' ? new Blob([arrayBuf], { type: trueMime }) : (resolved.blob || null);
+          return {
+            ok: false,
+            webAudioDecodeFailed: true,
+            fallbackTypedBlob,
+            trueMime,
+            byteLength: byteLen
+          };
+        }
+        return { ok: false, mediaInvalid: true };
+      }
+      const rawBlob =
+        !resolved.fromLocalDisk && isUrlOriginTrack(track) && arrayBuf && typeof Blob === 'function'
+          ? new Blob([arrayBuf], { type: (track && track.mime) || 'audio/mpeg' })
+          : null;
+      const pcmBytes = estimateAudioBufferPcmBytes(decoded, byteLen);
+      let cachedInLru = false;
+      if (cKey) {
+        cachedInLru = putWebAudioBufferCache(cKey, decoded, byteLen);
+      }
+      return {
+        ok: true,
+        audioBuffer: decoded,
+        byteLength: byteLen,
+        pcmBytes,
+        cachedInLru,
+        oversizedNoCache: pcmBytes > MAX_WEBAUDIO_CACHE_PCM_BYTES,
+        rawBlob
+      };
+    } catch (_) {
+      if (resolved.blob || resolved.fromLocalDisk) {
+        return { ok: false, mediaInvalid: true };
+      }
+      return { ok: false, corsBlocked: true };
+    }
+  }
+
+  function pickNextTrackFromPool(fullPool, manual = false, stepBack = false) {
+    if (!fullPool || fullPool.length === 0) return null;
+    const st = store.getState();
+    let pool = fullPool;
+    if (st.settings.loopMode === 'folder' && st.currentTrack) {
+      const sameFolder = fullPool.filter((t) => (t.mood || 'default') === (st.currentTrack.mood || 'default'));
+      if (sameFolder.length > 0) pool = sameFolder;
+    }
+
+    if (pool.length === 1 || (!manual && st.settings.loopMode === 'single')) {
+      return !manual && st.settings.loopMode === 'single' && st.currentTrack ? st.currentTrack : pool[0];
+    }
+
+    if (stepBack) {
+      if (st.settings.loopMode === 'shuffle') {
+        while (playHistoryStack.length > 0) {
+          const prevId = playHistoryStack.pop();
+          if (!st.currentTrack || prevId !== st.currentTrack.id) {
+            const foundPrev = pool.find((t) => t.id === prevId);
+            if (foundPrev) return foundPrev;
+          }
+        }
+      }
+      const curIdx = st.currentTrack ? pool.findIndex((t) => t.id === st.currentTrack.id) : -1;
+      const prevIdx = curIdx <= 0 ? pool.length - 1 : curIdx - 1;
+      return pool[prevIdx];
+    }
+
+    if (st.settings.loopMode === 'shuffle') {
+      const candidates = st.currentTrack ? pool.filter((t) => t.id !== st.currentTrack.id) : pool;
+      const pickPool = candidates.length > 0 ? candidates : pool;
+      return pickPool[Math.floor(Math.random() * pickPool.length)];
+    }
+
+    const idx = st.currentTrack ? pool.findIndex((t) => t.id === st.currentTrack.id) : -1;
+    return pool[(idx + 1) % pool.length];
+  }
+
+  function pickFallbackCandidateOnFailure(failedTrack, rawPool, preferPrev, prevTrackCandidate) {
+    const st = store.getState();
+    const fullPool = Array.isArray(rawPool) && rawPool.length > 0 ? rawPool : (st.tracks || []);
+    if (!fullPool || fullPool.length === 0) {
+      if (
+        preferPrev &&
+        prevTrackCandidate &&
+        prevTrackCandidate.id !== (failedTrack && failedTrack.id) &&
+        !failedTrackIdsInChain.has(prevTrackCandidate.id)
+      ) {
+        return prevTrackCandidate;
+      }
+      return null;
+    }
+
+    let scopedPool = fullPool;
+    if (st.settings.loopMode === 'folder' && failedTrack) {
+      const sameFolder = fullPool.filter(
+        (t) => t && (t.mood || 'default') === (failedTrack.mood || 'default') && !failedTrackIdsInChain.has(t.id)
+      );
+      if (sameFolder.length > 0) {
+        scopedPool = fullPool.filter((t) => t && (t.mood || 'default') === (failedTrack.mood || 'default'));
+      }
+    }
+
+    const validInScoped = scopedPool.filter(
+      (t) => t && (!failedTrack || t.id !== failedTrack.id) && !failedTrackIdsInChain.has(t.id)
+    );
+    if (validInScoped.length === 0) {
+      if (
+        preferPrev &&
+        prevTrackCandidate &&
+        (!failedTrack || prevTrackCandidate.id !== failedTrack.id) &&
+        !failedTrackIdsInChain.has(prevTrackCandidate.id)
+      ) {
+        return prevTrackCandidate;
+      }
+      return null;
+    }
+
+    if (preferPrev) {
+      if (
+        prevTrackCandidate &&
+        (!failedTrack || prevTrackCandidate.id !== failedTrack.id) &&
+        !failedTrackIdsInChain.has(prevTrackCandidate.id)
+      ) {
+        return (
+          fullPool.find((t) => t && t.id === prevTrackCandidate.id) ||
+          (st.allTracksCache || []).find((t) => t && t.id === prevTrackCandidate.id) ||
+          prevTrackCandidate
+        );
+      }
+      for (let h = playHistoryStack.length - 1; h >= 0; h--) {
+        const hid = playHistoryStack[h];
+        if ((!failedTrack || hid !== failedTrack.id) && !failedTrackIdsInChain.has(hid)) {
+          const hFound =
+            fullPool.find((t) => t && t.id === hid) ||
+            (st.allTracksCache || []).find((t) => t && t.id === hid);
+          if (hFound) return hFound;
+        }
+      }
+      const curIdx = failedTrack ? scopedPool.findIndex((t) => t && t.id === failedTrack.id) : -1;
+      const n = scopedPool.length;
+      const startIdx = curIdx >= 0 ? curIdx : 0;
+      for (let step = 1; step <= n; step++) {
+        const cand = scopedPool[(startIdx - step + n * 2) % n];
+        if (cand && (!failedTrack || cand.id !== failedTrack.id) && !failedTrackIdsInChain.has(cand.id)) {
+          return cand;
+        }
+      }
+      return validInScoped[validInScoped.length - 1];
+    }
+
+    if (st.settings.loopMode === 'shuffle') {
+      return validInScoped[Math.floor(Math.random() * validInScoped.length)];
+    }
+    const fIdx = failedTrack ? scopedPool.findIndex((t) => t && t.id === failedTrack.id) : -1;
+    const total = scopedPool.length;
+    const baseIdx = fIdx >= 0 ? fIdx : -1;
+    for (let step = 1; step <= total; step++) {
+      const cand = scopedPool[(baseIdx + step) % total];
+      if (cand && (!failedTrack || cand.id !== failedTrack.id) && !failedTrackIdsInChain.has(cand.id)) {
+        return cand;
+      }
+    }
+    return validInScoped[0];
+  }
+
+  async function recoverFromTrackPlayFailure(failedTrack, failCtx = {}) {
+    if (!isAlive()) {
+      hardSilenceAllDecks();
+      return;
+    }
+    suppressBrowserMediaSession();
+    if (failedTrack && failedTrack.id) {
+      failedTrackIdsInChain.add(failedTrack.id);
+    }
+    consecutiveLoadFailures++;
+
+    const st = store.getState();
+    const preferPrev = Boolean(st.settings && st.settings.playFailBehavior === 'prev');
+    const prevTrackSnap = failCtx.prevTrack || chainOriginPrevTrack || null;
+    const incoming = failCtx.incoming || null;
+    const outgoing = failCtx.outgoing || null;
+    const inPlace = Boolean(failCtx.inPlace);
+    const playedOk = Boolean(failCtx.playedOk);
+
+    const curCharKeyNow = st.currentChar && st.currentChar.key ? st.currentChar.key : '__GLOBAL__';
+    const prevBelongsToCurrentScope = Boolean(
+      prevTrackSnap &&
+        (prevTrackSnap.charKey === curCharKeyNow ||
+          (prevTrackSnap.charKey === '__GLOBAL__' &&
+            (curCharKeyNow === '__GLOBAL__' || st.settings.fallbackToGlobal || st.settings.includeGlobalFoldersInChar)))
+    );
+    const outgoingStillPlayingPrev = Boolean(
+      !inPlace &&
+        !playedOk &&
+        prevBelongsToCurrentScope &&
+        prevTrackSnap &&
+        (!failedTrack || prevTrackSnap.id !== failedTrack.id) &&
+        !failedTrackIdsInChain.has(prevTrackSnap.id) &&
+        outgoing &&
+        outgoing.hasLoadedSource() &&
+        !outgoing.isPaused() &&
+        (!incoming || activeDeck === incoming || activeDeck === outgoing)
+    );
+
+    if (prevTrackSnap && playHistoryStack.length > 0 && playHistoryStack[playHistoryStack.length - 1] === prevTrackSnap.id) {
+      playHistoryStack.pop();
+    }
+
+    if (preferPrev && outgoingStillPlayingPrev) {
+      activeDeck = outgoing;
+      if (incoming && incoming !== outgoing) {
+        standbyDeck = incoming;
+        incoming.releaseBuffer();
+      }
+      clearDeckFade(outgoing);
+      outgoing.setLevel(targetBgmVolume());
+      store.setState({ currentTrack: prevTrackSnap, isPlaying: true }, 'audio:fail_keep_prev');
+      if (failCtx.floorIntent && typeof onCommitFloorIntent === 'function') {
+        Promise.resolve(onCommitFloorIntent(failCtx.floorIntent, prevTrackSnap.id)).catch(() => {});
+      }
+      suppressBrowserMediaSession();
+      if (notify) {
+        notify(`播放失败「${failedTrack ? failedTrack.title : '未知曲目'}」，已自动回播上一首：${prevTrackSnap.title}`, 'warning');
+      }
+      return;
+    }
+
+    if (!inPlace && incoming && outgoing && activeDeck === incoming) {
+      if (outgoingStillPlayingPrev) {
+        activeDeck = outgoing;
+        standbyDeck = incoming;
+        incoming.releaseBuffer();
+      } else {
+        incoming.releaseBuffer();
+        outgoing.pauseDeck();
+        outgoing.revokeUrl();
+      }
+    } else if (incoming) {
+      incoming.releaseBuffer();
+    }
+
+    // 单曲循环严格锁歌：即使单曲瞬时失败也绝不跳到其他歌
+    if (st.settings && st.settings.loopMode === 'single' && st.currentTrack && failedTrack && failedTrack.id === st.currentTrack.id) {
+      if (!diskStore.isLocalTrackMarkedMissing(failedTrack) && consecutiveLoadFailures <= 4) {
+        store.setState({ isPlaying: false }, 'audio:single_retry_wait');
+        setTimeout(() => {
+          if (!isAlive() || userManuallyPaused || !wantPlaying || pausedByBackground) return;
+          failedTrackIdsInChain.clear();
+          playTrack(failedTrack, '', {
+            forceReplay: true,
+            inPlace: true,
+            _forceFreshLoad: true,
+            _isFailRecovery: true,
+            skipFloorRecord: true
+          });
+        }, 2000);
+        return;
+      }
+      wantPlaying = false;
+      store.setState({ isPlaying: false }, 'audio:single_halted');
+      if (isTrueLocalOriginalLinkTrack(failedTrack) && diskStore.isLocalTrackMarkedMissing(failedTrack)) {
+        haltedOnMissingLocalRefKey = getLocalRefKeyForTrack(failedTrack);
+      }
+      if (notify) {
+        notify(`单曲循环曲目无法播放，已保持当前曲目未跳歌：${failedTrack.title || '未知曲目'}`, 'warning');
+      }
+      return;
+    }
+
+    const pool = await getEffectivePoolAsync();
+    if (!isAlive()) {
+      hardSilenceAllDecks();
+      return;
+    }
+
+    const target = pickFallbackCandidateOnFailure(failedTrack, pool, preferPrev, prevTrackSnap);
+    if (target && consecutiveLoadFailures <= Math.max(12, pool.length + 2)) {
+      if (
+        !preferPrev &&
+        outgoingStillPlayingPrev &&
+        prevTrackSnap &&
+        target.id === prevTrackSnap.id &&
+        activeDeck === outgoing &&
+        !outgoing.isPaused()
+      ) {
+        clearDeckFade(outgoing);
+        outgoing.setLevel(targetBgmVolume());
+        store.setState({ currentTrack: prevTrackSnap, isPlaying: true }, 'audio:fail_continue_prev');
+        if (failCtx.floorIntent && typeof onCommitFloorIntent === 'function') {
+          Promise.resolve(onCommitFloorIntent(failCtx.floorIntent, prevTrackSnap.id)).catch(() => {});
+        }
+        suppressBrowserMediaSession();
+        if (notify) {
+          notify(`播放失败「${failedTrack ? failedTrack.title : '未知曲目'}」，已跳过失败歌曲并继续播放：${prevTrackSnap.title}`, 'warning');
+        }
+        return;
+      }
+      if (notify) {
+        notify(
+          preferPrev
+            ? `播放失败「${failedTrack ? failedTrack.title : '未知曲目'}」，已自动回播上一首：${target.title}`
+            : `播放失败「${failedTrack ? failedTrack.title : '未知曲目'}」，已跳过并播放下一首：${target.title}`,
+          'warning'
+        );
+      }
+      await playTrack(target, preferPrev ? '失败自动回播' : '跳过失败歌曲', {
+        forceReplay: true,
+        isStepBack: preferPrev,
+        inPlace: isDocHidden(),
+        _isFailRecovery: true,
+        explicitFloorId: failCtx.floorIntent ? failCtx.floorIntent.floorId : undefined
+      });
+      return;
+    }
+
+    if (failedTrack && !diskStore.isLocalTrackMarkedMissing(failedTrack) && consecutiveLoadFailures <= 4) {
+      store.setState({ isPlaying: false }, 'audio:transient_retry_wait');
+      setTimeout(() => {
+        if (!isAlive() || userManuallyPaused || !wantPlaying || pausedByBackground) return;
+        failedTrackIdsInChain.clear();
+        playTrack(failedTrack, '', {
+          forceReplay: true,
+          inPlace: true,
+          _forceFreshLoad: true,
+          _isFailRecovery: true,
+          skipFloorRecord: true
+        });
+      }, 2400);
+      return;
+    }
+
+    wantPlaying = false;
+    store.setState({ isPlaying: false }, 'audio:all_candidates_failed');
+    if (failedTrack && isTrueLocalOriginalLinkTrack(failedTrack) && diskStore.isLocalTrackMarkedMissing(failedTrack)) {
+      haltedOnMissingLocalRefKey = getLocalRefKeyForTrack(failedTrack);
+    }
+    if (notify) {
+      notify(`音频播放失败，且当前列表内无其他可用有效曲目：${failedTrack ? failedTrack.title : '未知曲目'}`, 'warning');
+    }
+  }
+
+  function schedulePrewarmNextTrack() {
+    if (prewarmNextTimer) clearTimeout(prewarmNextTimer);
+    prewarmNextTimer = setTimeout(async () => {
+      prewarmNextTimer = null;
+      const st = store.getState();
+      if (!isAlive() || !wantPlaying || !st.currentTrack || isDocHidden()) return;
+      try {
+        const activePcm =
+          activeDeck && activeDeck.waBuffer
+            ? estimateAudioBufferPcmBytes(activeDeck.waBuffer, activeDeck.waByteLength)
+            : 0;
+        // 活动曲目已超过 PCM 预算 75%（例如长音频/无损大曲目）时暂停后台预热解码，保护 Android 标签页峰值内存
+        if (activePcm >= MAX_WEBAUDIO_CACHE_PCM_BYTES * 0.75) return;
+
+        const pool = await getEffectivePoolAsync();
+        if (!pool || pool.length <= 1) return;
+        const nextCand = pickNextTrackFromPool(pool, false, false);
+        if (!nextCand || nextCand.id === st.currentTrack.id) return;
+        // 已知压缩体积 > 25MB 的超长单曲跳过后台预热，留待实际切歌时按需解码或流式回退
+        if (Number(nextCand.size) > 25 * 1024 * 1024) return;
+
+        const res = await resolvePlayableSource(nextCand, false);
+        if (!res || (res.cacheKey && webAudioBufferLru.has(res.cacheKey))) return;
+        const wa = await tryDecodeWebAudioForResolved(nextCand, res);
+        if (wa && wa.ok && !res.fromLocalDisk && wa.byteLength > 0) {
+          await urlCacheManager.markTrackBrowserCachedBytes(nextCand, wa.byteLength, 100);
+        }
+      } catch (_) {}
+    }, 1200);
+  }
+
+  function handleTrackEnded() {
+    if (!isAlive()) {
+      hardSilenceAllDecks();
+      return;
+    }
+    if (!wantPlaying || userManuallyPaused) return;
+    const st = store.getState();
+    if (st.currentTrack && activeDeck.mode === 'html5' && activeDeck.audio) {
+      urlCacheManager.recordBrowserStreamCacheProgress(st.currentTrack, activeDeck.audio, true);
+    }
+    const syncPool = getEffectivePoolSync();
+    let nextTrack =
+      st.settings.loopMode === 'single' && st.currentTrack
+        ? st.currentTrack
+        : pickNextTrackFromPool(syncPool, false, false);
+    if (!nextTrack && st.currentTrack) {
+      nextTrack = st.currentTrack;
+    }
+
+    wantPlaying = true;
+    watchdogLastCurTime = -1;
+    watchdogFrozenTicks = 0;
+
+    if (
+      nextTrack &&
+      st.currentTrack &&
+      nextTrack.id === st.currentTrack.id &&
+      (!isTrueLocalOriginalLinkTrack(nextTrack) || Boolean(getPackTavernDiskPath(nextTrack))) &&
+      activeDeck.mode === 'webaudio' &&
+      activeDeck.waBuffer
+    ) {
+      const sameRef = st.currentTrack;
+      const targetStart = getTrackStartSec(sameRef);
+      activeDeck.setLevel(targetBgmVolume());
+      activeDeck.startWebAudioFromOffset(targetStart).then(() => {
+        if (!isAlive()) return;
+        store.setState({ isPlaying: true }, 'audio:same_track_wa_loop');
+        recordTrackPlayCount(sameRef);
+        suppressBrowserMediaSession();
+        syncWebAudioProgressInterval();
+      }).catch(() => {
+        playTrack(sameRef, '', { forceReplay: true, inPlace: true, _forceFreshLoad: true, skipFloorRecord: true });
+      });
+      return;
+    }
+
+    if (
+      nextTrack &&
+      st.currentTrack &&
+      nextTrack.id === st.currentTrack.id &&
+      activeDeck.mode === 'html5' &&
+      activeDeck.audio &&
+      !activeDeck.audio.error
+    ) {
+      const sameTrackRef = st.currentTrack;
+      const seqAtReplay = activeDeck.loadSeq;
+      const targetStart = getTrackStartSec(sameTrackRef);
+      try {
+        activeDeck.audio.loop = false;
+        try {
+          if (activeDeck.audio.readyState === undefined || activeDeck.audio.readyState >= 1) {
+            activeDeck.audio.currentTime = targetStart;
+          }
+        } catch (_) {}
+        activeDeck.setLevel(targetBgmVolume());
+        const p = activeDeck.audio.play();
+        const onSameOk = () => {
+          if (!isAlive() || activeDeck.loadSeq !== seqAtReplay) return;
+          store.setState({ isPlaying: true }, 'audio:same_track_html5_loop');
+          recordTrackPlayCount(sameTrackRef);
+          suppressBrowserMediaSession();
+        };
+        const onSameFail = (err) => {
+          if (!isAlive() || activeDeck.loadSeq !== seqAtReplay) return;
+          if (err && err.name === 'NotAllowedError' && !(activeDeck.audio && activeDeck.audio.error)) {
+            store.setState({ isPlaying: false }, 'audio:html5_loop_await_unlock');
+            if (isDocHidden()) backgroundResumePending = true;
+            else {
+              silentAutoplayPending = true;
+              unlockManager.armAutoplayUnlock();
+            }
+            return;
+          }
+          playTrack(sameTrackRef, '', { forceReplay: true, inPlace: true, _forceFreshLoad: true, skipFloorRecord: true });
+        };
+        if (p && typeof p.then === 'function') p.then(onSameOk).catch(onSameFail);
+        else onSameOk();
+        return;
+      } catch (_) {}
+    }
+
+    if (nextTrack) {
+      const latest = (st.allTracksCache && st.allTracksCache.find((t) => t.id === nextTrack.id)) || nextTrack;
+      const reason =
+        st.settings.loopMode === 'single'
+          ? '单曲循环'
+          : st.settings.loopMode === 'shuffle'
+          ? '随机续播'
+          : st.settings.loopMode === 'folder'
+          ? '分类循环'
+          : '列表连播';
+      const isSameLoopTrack = Boolean(st.currentTrack && latest.id === st.currentTrack.id);
+      playTrack(latest, reason, {
+        forceReplay: true,
+        inPlace: isSameLoopTrack || isDocHidden(),
+        noCrossfade: isSameLoopTrack
+      });
+      return;
+    }
+    playNextTrack(false);
+  }
+
+  function startWebAudioOnDeck(track, audioBuffer, byteLength, resolved, reason, opts = {}) {
+    if (!isAlive()) {
+      hardSilenceAllDecks();
+      return Promise.resolve();
+    }
+    const st = store.getState();
+    const inPlace = Boolean(opts.inPlace) || isDocHidden();
+    const outgoing = activeDeck;
+    const incoming = inPlace ? activeDeck : standbyDeck;
+
+    if (!inPlace && outgoing && outgoing !== incoming) {
+      const outgoingNotAudible = Boolean(
+        outgoing.isPaused() ||
+          outgoing.waPendingAutoStart ||
+          (outgoing.mode === 'webaudio' && sharedAudioCtx && sharedAudioCtx.state !== 'running')
+      );
+      if (outgoingNotAudible) {
+        clearDeckFade(outgoing);
+        outgoing.releaseBuffer();
+      }
+    }
+    if (!inPlace) {
+      activeDeck = incoming;
+      standbyDeck = outgoing;
+    }
+
+    const prevTrackForRollback = opts._prevTrackSnap !== undefined ? opts._prevTrackSnap : st.currentTrack;
+    clearDeckFade(incoming);
+    incoming.trackGain = getTrackGainRatio(track);
+    let expectedSeq = 0;
+
+    incoming.loadWebAudioBuffer(
+      audioBuffer,
+      resolved.cacheKey || track.id,
+      getTrackStartSec(track),
+      () => {
+        if (incoming.loadSeq !== expectedSeq) return;
+        handleTrackEnded();
+      },
+      () => {
+        if (incoming.loadSeq !== expectedSeq) return;
+        emitProgressTick();
+      },
+      () => {
+        if (incoming.loadSeq !== expectedSeq) return;
+        recoverFromTrackPlayFailure(track, {
+          prevTrack: prevTrackForRollback,
+          incoming,
+          outgoing,
+          inPlace,
+          playedOk: false,
+          floorIntent: opts._floorIntent || null
+        });
+      }
+    );
+    expectedSeq = incoming.loadSeq;
+    incoming.trackId = track.id;
+    incoming.waByteLength = Number(byteLength) || 0;
+    incoming.waRawBlob = opts._rawAudioBlob || null;
+    incoming.pendingLocalCacheUpgrade = false;
+
+    wantPlaying = true;
+    watchdogLastCurTime = -1;
+    watchdogFrozenTicks = 0;
+
+    const fadeSec = inPlace || Boolean(opts.noCrossfade) || isDocHidden() ? 0 : (Number(st.settings.crossfadeSec) || 0);
+    const finalVol = targetBgmVolume();
+    incoming.setLevel(fadeSec > 0.05 ? 0 : finalVol);
+
+    if (!opts.isStepBack && prevTrackForRollback && prevTrackForRollback.id && prevTrackForRollback.id !== track.id) {
+      if (playHistoryStack[playHistoryStack.length - 1] !== prevTrackForRollback.id) {
+        playHistoryStack.push(prevTrackForRollback.id);
+        if (playHistoryStack.length > 40) playHistoryStack.shift();
+      }
+    }
+    store.setState({ currentTrack: track }, 'audio:track_selected');
+
+    return incoming.startWebAudioFromOffset(getTrackStartSec(track)).then(() => {
+      if (!isAlive()) {
+        hardSilenceAllDecks();
+        return;
+      }
+      if (incoming.loadSeq !== expectedSeq) return;
+      backgroundResumePending = false;
+      incoming.unlocked = true;
+      consecutiveLoadFailures = 0;
+      failedTrackIdsInChain.clear();
+      haltedOnMissingLocalRefKey = '';
+      chainOriginPrevTrack = track;
+      if (!isUrlOriginTrack(track) && typeof diskStore.clearLocalTrackPlayFailureReason === 'function') {
+        if (diskStore.clearLocalTrackPlayFailureReason(track)) {
+          eventBus.emit('library:local_availability_changed');
+        }
+      }
+      store.setState({ currentTrack: track, isPlaying: true }, 'audio:playing_webaudio');
+      suppressBrowserMediaSession();
+      syncWebAudioProgressInterval();
+
+      if (!resolved.fromLocalDisk && byteLength > 0) {
+        urlCacheManager.markTrackBrowserCachedBytes(track, byteLength, 100);
+      }
+      if (!opts.skipPlayCount) {
+        recordTrackPlayCount(track);
+      }
+      if (fadeSec > 0.05) {
+        fadeDeckLevel(incoming, 0, finalVol, fadeSec);
+      } else {
+        incoming.setLevel(finalVol);
+      }
+      if (!inPlace && !outgoing.isPaused()) {
+        fadeDeckLevel(outgoing, outgoing.baseFadeLevel || finalVol, 0, fadeSec, () => {
+          outgoing.releaseBuffer();
+        });
+      } else if (!inPlace) {
+        outgoing.releaseBuffer();
+      }
+      if (!opts.skipFloorRecord) {
+        if (typeof opts._commitFloorOnce === 'function') opts._commitFloorOnce(track.id);
+        else if (onRecordFloorAudio) onRecordFloorAudio(track.id);
+      }
+      if (!isUrlOriginTrack(track)) incoming.waRawBlob = null;
+      else ensureActiveUrlTrackCacheRecorded(track);
+      if (reason && store.getState().settings.showSwitchToast && !isDocHidden() && onShowMiniPill) {
+        onShowMiniPill(`♪ ${track.title}${reason ? ` · ${reason}` : ''}`);
+      }
+    }).catch((err) => {
+      if (!isAlive() || incoming.loadSeq !== expectedSeq) return;
+      if (activeDeck !== incoming) {
+        clearDeckFade(incoming);
+        incoming.releaseBuffer();
+        return;
+      }
+      const isAutoplayWait = Boolean(
+        (err && (err.isAutoplaySuspended || err.name === 'NotAllowedError')) ||
+          (sharedAudioCtx && sharedAudioCtx.state !== 'running')
+      );
+      if (isAutoplayWait) {
+        if (!inPlace && outgoing && outgoing !== incoming) {
+          clearDeckFade(outgoing);
+          outgoing.releaseBuffer();
+        }
+        if (sharedAudioCtx && sharedAudioCtx.state === 'running' && incoming.waSource) {
+          incoming.waPendingAutoStart = false;
+          incoming.waStartCtxTime = sharedAudioCtx.currentTime;
+          incoming.waPlaying = true;
+          incoming.unlocked = true;
+          incoming.setLevel(finalVol);
+          silentAutoplayPending = false;
+          store.setState({ currentTrack: track, isPlaying: true }, 'audio:wa_late_running');
+          suppressBrowserMediaSession();
+          syncWebAudioProgressInterval();
+          if (!resolved.fromLocalDisk && byteLength > 0) {
+            urlCacheManager.markTrackBrowserCachedBytes(track, byteLength, 100);
+          }
+          if (!opts.skipPlayCount) recordTrackPlayCount(track);
+          return;
+        }
+
+        if (isHtml5ZeroClickEligible()) {
+          const rawBlobForDesktop = opts._rawAudioBlob;
+          let desktopBlobUrl = '';
+          let desktopSrcUrl = '';
+          if (resolved && resolved.fromLocalDisk && resolved.src) {
+            desktopSrcUrl = resolved.src;
+          } else if (rawBlobForDesktop && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            try {
+              desktopBlobUrl = URL.createObjectURL(rawBlobForDesktop);
+              desktopSrcUrl = desktopBlobUrl;
+            } catch (_) {}
+          } else if (resolved && resolved.src) {
+            desktopSrcUrl = resolved.src;
+          }
+          if (desktopSrcUrl) {
+            const startSecVal = getTrackStartSec(track);
+            let htmlSeq = 0;
+            incoming.loadTrackSource(
+              desktopSrcUrl,
+              isHardwareSingleLoopAppropriate(track.id),
+              startSecVal,
+              () => {
+                if (incoming.loadSeq !== htmlSeq) return;
+                handleTrackEnded();
+              },
+              () => {
+                if (incoming.loadSeq !== htmlSeq) return;
+                emitProgressTick();
+              },
+              () => {
+                if (incoming.loadSeq !== htmlSeq) return;
+                recoverFromTrackPlayFailure(track, {
+                  prevTrack: prevTrackForRollback,
+                  incoming,
+                  outgoing,
+                  inPlace,
+                  playedOk: false,
+                  floorIntent: opts._floorIntent || null
+                });
+              }
+            );
+            htmlSeq = incoming.loadSeq;
+            if (desktopBlobUrl) incoming.blobUrl = desktopBlobUrl;
+            incoming.pendingWaUpgradeBuffer = audioBuffer;
+            incoming.pendingWaSrcLabel = resolved.cacheKey || track.id;
+            incoming.pendingWaTrackId = track.id;
+            incoming.trackId = track.id;
+            incoming.trackGain = getTrackGainRatio(track);
+            incoming.setLevel(!store.getState().settings.muted && finalVol > 0 ? finalVol : 0.01);
+            return incoming.playDeck().then(() => {
+              if (!isAlive()) {
+                hardSilenceAllDecks();
+                return;
+              }
+              if (incoming.loadSeq !== htmlSeq || activeDeck !== incoming) {
+                incoming.releaseBuffer();
+                return;
+              }
+              backgroundResumePending = false;
+              silentAutoplayPending = false;
+              incoming.unlocked = true;
+              consecutiveLoadFailures = 0;
+              failedTrackIdsInChain.clear();
+              haltedOnMissingLocalRefKey = '';
+              chainOriginPrevTrack = track;
+              if (!isUrlOriginTrack(track) && typeof diskStore.clearLocalTrackPlayFailureReason === 'function') {
+                if (diskStore.clearLocalTrackPlayFailureReason(track)) {
+                  eventBus.emit('library:local_availability_changed');
+                }
+              }
+              store.setState({ currentTrack: track, isPlaying: true }, 'audio:playing_html5_mei');
+              suppressBrowserMediaSession();
+              syncWebAudioProgressInterval();
+              if (!resolved.fromLocalDisk && byteLength > 0) {
+                urlCacheManager.markTrackBrowserCachedBytes(track, byteLength, 100);
+              }
+              if (!opts.skipPlayCount) recordTrackPlayCount(track);
+              incoming.setLevel(finalVol);
+              if (!opts.skipFloorRecord) {
+                if (typeof opts._commitFloorOnce === 'function') opts._commitFloorOnce(track.id);
+                else if (onRecordFloorAudio) onRecordFloorAudio(track.id);
+              }
+              if (reason && store.getState().settings.showSwitchToast && !isDocHidden() && onShowMiniPill) {
+                onShowMiniPill(`♪ ${track.title}${reason ? ` · ${reason}` : ''}`);
+              }
+            }).catch(() => {
+              if (!isAlive() || incoming.loadSeq !== htmlSeq || activeDeck !== incoming) return;
+              incoming.destroyFallbackAudio();
+              incoming.revokeUrl();
+              let rearmSeq = 0;
+              incoming.loadWebAudioBuffer(
+                audioBuffer,
+                resolved.cacheKey || track.id,
+                startSecVal,
+                () => { if (incoming.loadSeq === rearmSeq) handleTrackEnded(); },
+                () => { if (incoming.loadSeq === rearmSeq) emitProgressTick(); },
+                () => {}
+              );
+              rearmSeq = incoming.loadSeq;
+              incoming.trackId = track.id;
+              incoming.trackGain = getTrackGainRatio(track);
+              incoming.setLevel(finalVol);
+              incoming.startWebAudioFromOffset(startSecVal).catch(() => {});
+              wantPlaying = true;
+              silentAutoplayPending = true;
+              store.setState({ currentTrack: track, isPlaying: false }, 'audio:armed_await_gesture');
+              unlockManager.armAutoplayUnlock();
+            });
+          }
+        }
+
+        wantPlaying = true;
+        incoming.setLevel(finalVol);
+        silentAutoplayPending = true;
+        store.setState({ currentTrack: track, isPlaying: false }, 'audio:armed_await_gesture');
+        unlockManager.armAutoplayUnlock();
+        return;
+      }
+
+      if (!isUrlOriginTrack(track) && typeof diskStore.setLocalTrackPlayFailureReason === 'function') {
+        if (diskStore.setLocalTrackPlayFailureReason(track, '⚠️ 本地音频无法播放 · 点此更换')) {
+          eventBus.emit('library:local_availability_changed');
+        }
+      }
+      recoverFromTrackPlayFailure(track, {
+        prevTrack: prevTrackForRollback,
+        incoming,
+        outgoing,
+        inPlace,
+        playedOk: false,
+        floorIntent: opts._floorIntent || null
+      });
+    });
+  }
+
+  async function tryImmediateZeroClickHtml5Start(track, resolved, reason, opts, mySwitchToken) {
+    if (!isAlive() || mySwitchToken !== playSwitchToken) return false;
+    if (!isHtml5ZeroClickEligible()) return false;
+
+    let fastBlobUrl = '';
+    let fastSrcUrl = '';
+    const preferTypedBlob = Boolean(opts && opts._preferTypedBlob);
+
+    if (preferTypedBlob && resolved.blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        fastBlobUrl = URL.createObjectURL(resolved.blob);
+        fastSrcUrl = fastBlobUrl;
+      } catch (_) {}
+    }
+    if (!fastSrcUrl && resolved.fromLocalDisk && resolved.src) {
+      fastSrcUrl = resolved.src;
+    } else if (!fastSrcUrl && resolved.blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        fastBlobUrl = URL.createObjectURL(resolved.blob);
+        fastSrcUrl = fastBlobUrl;
+      } catch (_) {}
+    } else if (!fastSrcUrl && resolved.src) {
+      if (!isValidAudioUrl(resolved.src, false)) return false;
+      if (track.fromEmbeddedCard) {
+        try {
+          const safeCardBlob = await audioFetcher.fetchExternalAudioBlobWithFallback(
+            resolved.src,
+            track.id,
+            MAX_IMPORT_AUDIO_BYTES,
+            true
+          );
+          if (!isAlive() || mySwitchToken !== playSwitchToken) return false;
+          if (safeCardBlob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            fastBlobUrl = URL.createObjectURL(safeCardBlob);
+            fastSrcUrl = fastBlobUrl;
+          }
+        } catch (_) {
+          return false;
+        }
+      } else {
+        try {
+          const cachedPersonalBlob = await urlCacheManager.readCachedUrlAudioBlob(resolved.src);
+          if (!isAlive() || mySwitchToken !== playSwitchToken) return false;
+          if (cachedPersonalBlob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            fastBlobUrl = URL.createObjectURL(cachedPersonalBlob);
+            fastSrcUrl = fastBlobUrl;
+          } else {
+            fastSrcUrl = resolved.src;
+          }
+        } catch (_) {
+          fastSrcUrl = resolved.src;
+        }
+      }
+    }
+
+    if (!fastSrcUrl || !isAlive() || mySwitchToken !== playSwitchToken) {
+      if (fastBlobUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(fastBlobUrl); } catch (_) {}
+      }
+      return false;
+    }
+
+    const st = store.getState();
+    const inPlace = Boolean(opts && opts.inPlace) || isDocHidden();
+    const outgoing = activeDeck;
+    const incoming = inPlace ? activeDeck : standbyDeck;
+    const prevTrackForRollback = opts && opts._prevTrackSnap !== undefined ? opts._prevTrackSnap : st.currentTrack;
+
+    if (!inPlace && outgoing && outgoing !== incoming) {
+      const outgoingNotAudible = Boolean(
+        outgoing.isPaused() ||
+          outgoing.waPendingAutoStart ||
+          (outgoing.mode === 'webaudio' && sharedAudioCtx && sharedAudioCtx.state !== 'running')
+      );
+      if (outgoingNotAudible) {
+        clearDeckFade(outgoing);
+        outgoing.releaseBuffer();
+      }
+    }
+
+    const probeEl = incoming.ensureFallbackAudio();
+    if (!probeEl) {
+      if (fastBlobUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(fastBlobUrl); } catch (_) {}
+      }
+      return false;
+    }
+
+    if (!inPlace) {
+      activeDeck = incoming;
+      standbyDeck = outgoing;
+    }
+    clearDeckFade(incoming);
+
+    const startSecVal = getTrackStartSec(track);
+    const fadeSec = inPlace || Boolean(opts && opts.noCrossfade) || isDocHidden() ? 0 : (Number(st.settings.crossfadeSec) || 0);
+    const finalVol = targetBgmVolume();
+    let htmlSeq = 0;
+
+    incoming.onProgressCb = () => {
+      if (incoming.loadSeq === htmlSeq && incoming.audio) {
+        urlCacheManager.recordBrowserStreamCacheProgress(track, incoming.audio, false);
+      }
+    };
+    incoming.loadTrackSource(
+      fastSrcUrl,
+      isHardwareSingleLoopAppropriate(track.id),
+      startSecVal,
+      () => {
+        if (incoming.loadSeq !== htmlSeq) return;
+        handleTrackEnded();
+      },
+      () => {
+        if (incoming.loadSeq !== htmlSeq) return;
+        emitProgressTick();
+      },
+      () => {
+        if (incoming.loadSeq !== htmlSeq) return;
+        recoverFromTrackPlayFailure(track, {
+          prevTrack: prevTrackForRollback,
+          incoming,
+          outgoing,
+          inPlace,
+          playedOk: false
+        });
+      }
+    );
+    htmlSeq = incoming.loadSeq;
+    if (fastBlobUrl) incoming.blobUrl = fastBlobUrl;
+    incoming.trackId = track.id;
+    incoming.trackGain = getTrackGainRatio(track);
+
+    const initialProbeVol = !st.settings.muted && finalVol > 0 ? finalVol : 0.01;
+    incoming.setLevel(initialProbeVol);
+    incoming.onUnexpectedPauseCb = () => {
+      if (!isAlive() || activeDeck !== incoming || incoming.loadSeq !== htmlSeq) return;
+      if (wantPlaying && !pausedByBackground) {
+        silentAutoplayPending = true;
+        store.setState({ isPlaying: false }, 'audio:unexpected_pause');
+        unlockManager.armAutoplayUnlock();
+      }
+    };
+
+    try {
+      await incoming.playDeck();
+    } catch (firstPlayErr) {
+      // 若为启动未交互手势拦截且音频流无错误，挂载首触自动解锁接力
+      if (
+        opts &&
+        opts._isDecodeFallback &&
+        firstPlayErr &&
+        firstPlayErr.name === 'NotAllowedError' &&
+        !(incoming.audio && incoming.audio.error)
+      ) {
+        wantPlaying = true;
+        silentAutoplayPending = true;
+        incoming.setLevel(finalVol);
+        store.setState({ currentTrack: track, isPlaying: false }, 'audio:armed_await_gesture');
+        unlockManager.armAutoplayUnlock();
+        return true;
+      }
+
+      // 若带嗅探 MIME 的 Blob URL 仍失败，依次尝试剥离 ID3 后的纯净 Blob 或直接走酒馆原始 /user/files/ URL
+      let retriedOk = false;
+      const altSources = [];
+      if (
+        opts &&
+        opts._strippedTypedBlob &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+      ) {
+        try {
+          altSources.push({ url: URL.createObjectURL(opts._strippedTypedBlob), isBlob: true });
+        } catch (_) {}
+      }
+      if (preferTypedBlob && resolved.fromLocalDisk && resolved.src && fastSrcUrl !== resolved.src) {
+        altSources.push({ url: resolved.src, isBlob: false });
+      }
+
+      for (let ai = 0; ai < altSources.length && !retriedOk; ai++) {
+        const cand = altSources[ai];
+        incoming.revokeUrl();
+        fastBlobUrl = cand.isBlob ? cand.url : '';
+        fastSrcUrl = cand.url;
+        incoming.loadTrackSource(
+          fastSrcUrl,
+          isHardwareSingleLoopAppropriate(track.id),
+          startSecVal,
+          () => { if (incoming.loadSeq === htmlSeq) handleTrackEnded(); },
+          () => { if (incoming.loadSeq === htmlSeq) emitProgressTick(); },
+          () => {
+            if (incoming.loadSeq !== htmlSeq) return;
+            recoverFromTrackPlayFailure(track, {
+              prevTrack: prevTrackForRollback,
+              incoming,
+              outgoing,
+              inPlace,
+              playedOk: false
+            });
+          }
+        );
+        htmlSeq = incoming.loadSeq;
+        if (fastBlobUrl) incoming.blobUrl = fastBlobUrl;
+        incoming.trackId = track.id;
+        incoming.trackGain = getTrackGainRatio(track);
+        incoming.setLevel(initialProbeVol);
+        try {
+          await incoming.playDeck();
+          retriedOk = true;
+        } catch (retryErr) {
+          if (
+            opts &&
+            opts._isDecodeFallback &&
+            retryErr &&
+            retryErr.name === 'NotAllowedError' &&
+            !(incoming.audio && incoming.audio.error)
+          ) {
+            wantPlaying = true;
+            silentAutoplayPending = true;
+            incoming.setLevel(finalVol);
+            store.setState({ currentTrack: track, isPlaying: false }, 'audio:armed_await_gesture');
+            unlockManager.armAutoplayUnlock();
+            return true;
+          }
+          if (cand.isBlob && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+            try { URL.revokeObjectURL(cand.url); } catch (_) {}
+          }
+        }
+      }
+
+      if (!retriedOk) {
+        incoming.destroyFallbackAudio();
+        incoming.revokeUrl();
+        if (!inPlace && activeDeck === incoming) {
+          activeDeck = outgoing;
+          standbyDeck = incoming;
+        }
+        return false;
+      }
+    }
+
+    if (!isAlive() || mySwitchToken !== playSwitchToken || activeDeck !== incoming || incoming.loadSeq !== htmlSeq) {
+      incoming.releaseBuffer();
+      return true;
+    }
+
+    if (!(opts && opts.isStepBack) && prevTrackForRollback && prevTrackForRollback.id && prevTrackForRollback.id !== track.id) {
+      if (playHistoryStack[playHistoryStack.length - 1] !== prevTrackForRollback.id) {
+        playHistoryStack.push(prevTrackForRollback.id);
+        if (playHistoryStack.length > 40) playHistoryStack.shift();
+      }
+    }
+
+    wantPlaying = true;
+    watchdogLastCurTime = -1;
+    watchdogFrozenTicks = 0;
+    backgroundResumePending = false;
+    silentAutoplayPending = false;
+    incoming.unlocked = true;
+    consecutiveLoadFailures = 0;
+    failedTrackIdsInChain.clear();
+    haltedOnMissingLocalRefKey = '';
+    chainOriginPrevTrack = track;
+    if (!isUrlOriginTrack(track) && typeof diskStore.clearLocalTrackPlayFailureReason === 'function') {
+      if (diskStore.clearLocalTrackPlayFailureReason(track)) {
+        eventBus.emit('library:local_availability_changed');
+      }
+    }
+    store.setState({ currentTrack: track, isPlaying: true }, 'audio:playing_zero_click_html5');
+    suppressBrowserMediaSession();
+    syncWebAudioProgressInterval();
+
+    if (isUrlOriginTrack(track) && incoming.audio) {
+      urlCacheManager.recordBrowserStreamCacheProgress(track, incoming.audio, false);
+    }
+    if (!(opts && opts.skipPlayCount)) {
+      recordTrackPlayCount(track);
+    }
+    if (!inPlace && outgoing && outgoing !== incoming && !outgoing.isPaused() && fadeSec > 0.05) {
+      fadeDeckLevel(incoming, Math.min(finalVol, 0.08), finalVol, fadeSec);
+    } else {
+      incoming.setLevel(finalVol);
+    }
+    if (!inPlace && outgoing && outgoing !== incoming && !outgoing.isPaused()) {
+      fadeDeckLevel(outgoing, outgoing.baseFadeLevel || finalVol, 0, fadeSec, () => {
+        outgoing.releaseBuffer();
+      });
+    }
+    if (!(opts && opts.skipFloorRecord)) {
+      if (opts && typeof opts._commitFloorOnce === 'function') opts._commitFloorOnce(track.id);
+      else if (onRecordFloorAudio) onRecordFloorAudio(track.id);
+    }
+    if (reason && store.getState().settings.showSwitchToast && !isDocHidden() && onShowMiniPill) {
+      onShowMiniPill(`♪ ${track.title}${reason ? ` · ${reason}` : ''}`);
+    }
+    schedulePrewarmNextTrack();
+
+    // 后台静默预解码 Web Audio 缓冲，首次点击页面时无缝原地热升级（已知当前浏览器 WebAudio 不支持该编码时跳过重复解码）
+    if (!(opts && opts._skipWaHotUpgrade)) {
+      tryDecodeWebAudioForResolved(track, resolved).then((bgWa) => {
+      if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+      if (!bgWa || !bgWa.ok || !bgWa.audioBuffer) return;
+      if (!resolved.fromLocalDisk && bgWa.byteLength > 0) {
+        urlCacheManager.markTrackBrowserCachedBytes(track, bgWa.byteLength, 100);
+      }
+      if (activeDeck === incoming && incoming.mode === 'html5' && incoming.loadSeq === htmlSeq && incoming.trackId === track.id) {
+        incoming.pendingWaUpgradeBuffer = bgWa.audioBuffer;
+        incoming.pendingWaSrcLabel = resolved.cacheKey || track.id;
+        incoming.pendingWaTrackId = track.id;
+        if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
+          handleSharedAudioContextStateChanged('running');
+        }
+      }
+      }).catch(() => {});
+    }
+
+    return true;
+  }
+
+  const MANUAL_INSTANT_SWITCH_REASONS = new Set([
+    '手动点播',
+    '开始播放',
+    '手动切歌',
+    '随机切歌',
+    '上一首',
+    '楼层回听',
+    '导入试听',
+    '外链试听',
+    '恢复本地播放',
+    '更换本地音频',
+    '更新直链',
+    '切换全局音乐：通用',
+    '切换角色音乐',
+    '授权载入随卡配乐',
+    '载入随卡本地配乐'
+  ]);
+
+  // 仅当用户显式发起播放/点歌/切歌/回听时才解除「手动暂停锁」，
+  // 彻底阻断后台剧情导演、楼层回档、角色切换、同步轮询、可见性恢复或延迟定时器在暂停后偷偷自动起播！
+  const EXPLICIT_UNPAUSE_PLAY_REASONS = new Set([
+    '手动点播',
+    '开始播放',
+    '手动切歌',
+    '随机切歌',
+    '上一首',
+    '楼层回听',
+    '恢复本地播放',
+    '更换本地音频',
+    '更新直链'
+  ]);
+
+  const SCOPE_BINDING_PLAY_REASONS = new Set([
+    '手动点播',
+    '开始播放',
+    '外链试听',
+    '导入试听',
+    '楼层回听',
+    '剧情指令',
+    '恢复本地播放',
+    '切换角色自动播放',
+    '启动自动播放',
+    '授权载入随卡配乐',
+    '载入随卡本地配乐'
+  ]);
+
+  function syncActivePlayScopeForTrack(targetTrack, playReason) {
+    if (!targetTrack || !SCOPE_BINDING_PLAY_REASONS.has(playReason)) return;
+    const isGlobalTrack = !targetTrack.charKey || targetTrack.charKey === '__GLOBAL__';
+    const nextScope =
+      isGlobalTrack && (playReason === '手动点播' || playReason === '开始播放' || playReason === '外链试听' || playReason === '导入试听' || playReason === '楼层回听')
+        ? '__GLOBAL__'
+        : null;
+    if (store.getState().activePlayScopeKey !== nextScope) {
+      store.setState({ activePlayScopeKey: nextScope }, 'audio:sync_play_scope');
+    }
+  }
+
+  async function playTrack(trackInput, reason = '', rawOpts = {}) {
+    let track = trackInput;
+    if (!track || !isAlive()) return;
+
+    const canClearManualPause = Boolean(
+      rawOpts.manualSwitch || rawOpts.explicitUserUnpause || EXPLICIT_UNPAUSE_PLAY_REASONS.has(reason)
+    );
+    if (canClearManualPause) {
+      userManuallyPaused = false;
+      userManuallyStoppedSinceBoot = false;
+    } else if (userManuallyPaused) {
+      return;
+    }
+    syncActivePlayScopeForTrack(track, reason);
+
+    const isManualInstant = Boolean(
+      rawOpts.manualSwitch || rawOpts.noCrossfade || MANUAL_INSTANT_SWITCH_REASONS.has(reason)
+    );
+    const opts = isManualInstant
+      ? Object.assign({}, rawOpts, { inPlace: true, noCrossfade: true, manualSwitch: true })
+      : rawOpts;
+
+    const mySwitchToken = ++playSwitchToken;
+    const floorIntent = opts.skipFloorRecord
+      ? null
+      : typeof onBeginFloorIntent === 'function'
+      ? onBeginFloorIntent(opts.explicitFloorId !== undefined ? opts.explicitFloorId : null)
+      : null;
+    let floorCommittedForThisSwitch = false;
+    const commitFloorOnce = (finalTrackId) => {
+      if (floorCommittedForThisSwitch || opts.skipFloorRecord || !finalTrackId) return;
+      if (mySwitchToken !== playSwitchToken) return;
+      floorCommittedForThisSwitch = true;
+      if (floorIntent && typeof onCommitFloorIntent === 'function') {
+        Promise.resolve(onCommitFloorIntent(floorIntent, finalTrackId)).catch(() => {});
+      } else if (typeof onRecordFloorAudio === 'function') {
+        Promise.resolve(onRecordFloorAudio(finalTrackId)).catch(() => {});
+      }
+    };
+    playLoadInFlight = true;
+    try {
+      pausedByBackground = false;
+      backgroundResumePending = false;
+      const st = store.getState();
+      const isFailRecovery = Boolean(opts._isFailRecovery);
+      const prevTrackSnap = st.currentTrack;
+      if (!isFailRecovery) {
+        failedTrackIdsInChain.clear();
+        consecutiveLoadFailures = 0;
+        if (prevTrackSnap && prevTrackSnap.id !== track.id) {
+          chainOriginPrevTrack = prevTrackSnap;
+        }
+      }
+
+      const latestInCache = st.allTracksCache && st.allTracksCache.find((t) => t.id === track.id);
+      if (latestInCache && latestInCache.serverPath && !track.serverPath) {
+        track = latestInCache;
+      }
+
+      const forceReplay = Boolean(opts.forceReplay);
+      const forceFreshLoad = Boolean(opts._forceFreshLoad);
+      wantPlaying = true;
+
+      if (
+        !forceFreshLoad &&
+        (!isTrueLocalOriginalLinkTrack(track) || Boolean(getPackTavernDiskPath(track))) &&
+        !activeDeck.pendingLocalCacheUpgrade &&
+        st.currentTrack &&
+        st.currentTrack.id === track.id &&
+        activeDeck.hasLoadedSource() &&
+        !activeDeck.hasError()
+      ) {
+        if (!forceReplay && st.isPlaying && !activeDeck.isPaused()) {
+          if (isUrlOriginTrack(track)) ensureActiveUrlTrackCacheRecorded(track);
+          commitFloorOnce(track.id);
+          return;
+        }
+        try {
+          clearDeckFade(activeDeck);
+          clearDeckFade(standbyDeck);
+          standbyDeck.releaseBuffer();
+          activeDeck.trackGain = getTrackGainRatio(track);
+          activeDeck.setLevel(targetBgmVolume());
+          activeDeck.seekTo(getTrackStartSec(track));
+          await activeDeck.playDeck();
+          if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+          wantPlaying = true;
+          failedTrackIdsInChain.clear();
+          activeDeck.unlocked = true;
+          consecutiveLoadFailures = 0;
+          chainOriginPrevTrack = track;
+          if (!isUrlOriginTrack(track) && typeof diskStore.clearLocalTrackPlayFailureReason === 'function') {
+            if (diskStore.clearLocalTrackPlayFailureReason(track)) {
+              eventBus.emit('library:local_availability_changed');
+            }
+          }
+          store.setState({ currentTrack: track, isPlaying: true }, 'audio:replayed_same');
+          if (isUrlOriginTrack(track)) ensureActiveUrlTrackCacheRecorded(track);
+          suppressBrowserMediaSession();
+          syncWebAudioProgressInterval();
+          if (forceReplay && !opts.skipPlayCount) recordTrackPlayCount(track);
+          commitFloorOnce(track.id);
+          return;
+        } catch (e) {
+          if (e && e.name === 'NotAllowedError' && !activeDeck.hasError()) {
+            silentAutoplayPending = true;
+            unlockManager.armAutoplayUnlock();
+            return;
+          }
+        }
+      }
+
+      const preCtx = getOrCreateSharedAudioContext();
+      if (preCtx && preCtx.state !== 'running') {
+        tryResumeSharedAudioContext();
+        unlockManager.armAutoplayUnlock();
+      }
+      const isUserDirectTap = MANUAL_INSTANT_SWITCH_REASONS.has(reason) || Boolean(opts.manualSwitch);
+      if (isUserDirectTap) userManuallyStoppedSinceBoot = false;
+
+      // 【手动切歌零延迟秒切】用户手动点击上一首/下一首或在曲库点歌名时：立即切断旧歌余音、0ms 切换曲库高亮，不做交叉淡入淡出
+      if (isManualInstant) {
+        clearDeckFade(standbyDeck);
+        standbyDeck.releaseBuffer();
+        clearDeckFade(activeDeck);
+        if (!activeDeck.isPaused()) {
+          activeDeck.pauseDeck();
+        }
+        if (!st.currentTrack || st.currentTrack.id !== track.id) {
+          store.setState({ currentTrack: track }, 'audio:manual_switching');
+        }
+      }
+
+      const resolved = resolvePlayableSourceSync(track) || (await resolvePlayableSource(track, isUserDirectTap));
+      if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+      if (!resolved) {
+        if (!isUrlOriginTrack(track)) {
+          if (isTrueLocalOriginalLinkTrack(track)) {
+            diskStore.setLocalTrackMissing(getLocalRefKeyForTrack(track), true);
+          } else if (typeof diskStore.setLocalTrackPlayFailureReason === 'function') {
+            diskStore.setLocalTrackPlayFailureReason(track, '⚠️ 本地文件不存在 · 点此补选');
+          }
+          eventBus.emit('library:local_availability_changed');
+          if (!isDocHidden() && notify) {
+            notify(
+              `⚠️ 本地歌曲「${track.title || '未知曲目'}」无法播放（歌名已标红，可在作者模式下查看原因或补选音频）`,
+              'warning'
+            );
+          }
+        }
+        await recoverFromTrackPlayFailure(track, {
+          prevTrack: prevTrackSnap,
+          incoming: null,
+          outgoing: activeDeck,
+          inPlace: Boolean(opts.inPlace),
+          playedOk: false,
+          floorIntent
+        });
+        return;
+      }
+
+      const forwardOpts = Object.assign({}, opts, {
+        _prevTrackSnap: prevTrackSnap,
+        _floorIntent: floorIntent,
+        _commitFloorOnce: commitFloorOnce
+      });
+
+      // 快速零点击启动突击
+      if (preCtx && preCtx.state !== 'running') {
+        await new Promise((r) => setTimeout(r, 35));
+        if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+        if (preCtx.state !== 'running') {
+          const fastStarted = await tryImmediateZeroClickHtml5Start(track, resolved, reason, forwardOpts, mySwitchToken);
+          if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+          if (fastStarted) return;
+        }
+      }
+
+      const waAttempt = await tryDecodeWebAudioForResolved(track, resolved);
+      if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+      if (waAttempt.ok && waAttempt.audioBuffer) {
+        forwardOpts._rawAudioBlob = waAttempt.rawBlob || null;
+        syncBackgroundKeepAliveNode(true);
+        await startWebAudioOnDeck(track, waAttempt.audioBuffer, waAttempt.byteLength, resolved, reason, forwardOpts);
+        schedulePrewarmNextTrack();
+        return;
+      }
+
+      // 【关键跨浏览器兼容修复】当酒馆本地目录音频（如 Edge 对特殊编码 MP3/M4A/AAC/FLAC）在 WebAudio 解码失败时，
+      // 自动携真实嗅探 MIME 回退至浏览器原生 HTML5 <audio> 硬件解码器播放，绝不再因 !resolved.fromLocalDisk 硬拦截拒播！
+      if (
+        waAttempt.webAudioDecodeFailed &&
+        (resolved.fromLocalDisk || resolved.blob || waAttempt.fallbackTypedBlob || !track.fromEmbeddedCard)
+      ) {
+        const html5Resolved = Object.assign(
+          {},
+          resolved,
+          waAttempt.fallbackTypedBlob ? { blob: waAttempt.fallbackTypedBlob } : {}
+        );
+        const html5FallbackOpts = Object.assign({}, forwardOpts, {
+          _preferTypedBlob: Boolean(waAttempt.fallbackTypedBlob),
+          _strippedTypedBlob: waAttempt.strippedTypedBlob || null,
+          _skipWaHotUpgrade: true,
+          _isDecodeFallback: true
+        });
+        const localHtmlStarted = await tryImmediateZeroClickHtml5Start(
+          track,
+          html5Resolved,
+          reason,
+          html5FallbackOpts,
+          mySwitchToken
+        );
+        if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+        if (localHtmlStarted) return;
+      }
+
+      if (waAttempt.corsBlocked && resolved.src && !resolved.fromLocalDisk && !track.fromEmbeddedCard) {
+        const corsHtmlStarted = await tryImmediateZeroClickHtml5Start(track, resolved, reason, forwardOpts, mySwitchToken);
+        if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+        if (corsHtmlStarted) return;
+      }
+
+      if (!isUrlOriginTrack(track) && typeof diskStore.setLocalTrackPlayFailureReason === 'function') {
+        const reasonBadge =
+          waAttempt && (waAttempt.webAudioDecodeFailed || waAttempt.mediaInvalid)
+            ? '⚠️ 音频损坏或格式不支持 · 点此更换'
+            : '⚠️ 本地音频无法播放 · 点此更换';
+        diskStore.setLocalTrackPlayFailureReason(track, reasonBadge);
+        eventBus.emit('library:local_availability_changed');
+      }
+
+      await recoverFromTrackPlayFailure(track, {
+        prevTrack: prevTrackSnap,
+        incoming: null,
+        outgoing: activeDeck,
+        inPlace: Boolean(opts.inPlace),
+        playedOk: false,
+        floorIntent
+      });
+    } finally {
+      if (mySwitchToken === playSwitchToken) {
+        playLoadInFlight = false;
+      }
+    }
+  }
+
+  function stopPlaybackInternal(fade = false, markManualStop = true) {
+    playSwitchToken++;
+    haltedOnMissingLocalRefKey = '';
+    if (markManualStop) {
+      userManuallyPaused = true;
+      userManuallyStoppedSinceBoot = true;
+    }
+    if (prewarmNextTimer) {
+      clearTimeout(prewarmNextTimer);
+      prewarmNextTimer = null;
+    }
+    wantPlaying = false;
+    pausedByBackground = false;
+    backgroundResumePending = false;
+    silentAutoplayPending = false;
+    unlockManager.disarmAutoplayUnlock();
+    syncBackgroundKeepAliveNode(false);
+    clearDeckFade(standbyDeck);
+    standbyDeck.releaseBuffer();
+
+    const fadeSec = fade ? (Number(store.getState().settings.crossfadeSec) || 0.6) : 0;
+    const deck = activeDeck;
+    store.setState({ isPlaying: false }, 'audio:stopped');
+    syncWebAudioProgressInterval();
+    suppressBrowserMediaSession();
+
+    const finishStop = () => {
+      if (markManualStop) {
+        deck.pauseDeck();
+      } else {
+        deck.releaseBuffer();
+      }
+    };
+    if (!deck.isPaused() && fadeSec > 0.05) {
+      fadeDeckLevel(deck, deck.baseFadeLevel || targetBgmVolume(), 0, fadeSec, finishStop);
+    } else {
+      clearDeckFade(deck);
+      finishStop();
+    }
+  }
+
+  function stopPlayback(fade = false) {
+    stopPlaybackInternal(fade, true);
+  }
+
+  /**
+   * 【Bug 2 关键修复】当用户删除了当前正在播放（或当前选中）的曲目时：
+   * 绝不误设 `userManuallyStoppedSinceBoot = true`！
+   * 若当时处于播放中，自动在剩余可用歌单中平滑续播下一首；若歌单已删空则静默释放并清空 currentTrack。
+   */
+  async function handleActiveTracksDeleted(deletedTrackIds) {
+    const idSet = deletedTrackIds instanceof Set ? deletedTrackIds : new Set(deletedTrackIds || []);
+    const st = store.getState();
+    if (!st.currentTrack || !idSet.has(st.currentTrack.id)) return;
+
+    const wasActivelyPlaying = Boolean(st.isPlaying || wantPlaying || silentAutoplayPending);
+    stopPlaybackInternal(false, false);
+
+    const remainingPool = await getEffectivePoolAsync();
+    if (!isAlive()) return;
+    const nextCandidate = remainingPool.find((t) => t && !idSet.has(t.id)) || null;
+
+    if (wasActivelyPlaying && nextCandidate) {
+      await playTrack(nextCandidate, '自动续播下一首', { forceReplay: true, inPlace: true });
+    } else {
+      store.setState({ currentTrack: nextCandidate, isPlaying: false }, 'audio:deleted_active_track');
+    }
+  }
+
+  async function togglePlayPause() {
+    const st = store.getState();
+    const isCurrentlyActiveOrPending = Boolean(
+      wantPlaying ||
+        st.isPlaying ||
+        silentAutoplayPending ||
+        backgroundResumePending ||
+        playLoadInFlight ||
+        (st.currentTrack && !activeDeck.isPaused()) ||
+        (standbyDeck && !standbyDeck.isPaused())
+    );
+
+    if (isCurrentlyActiveOrPending) {
+      userManuallyPaused = true;
+      userManuallyStoppedSinceBoot = true;
+      playSwitchToken++;
+      playLoadInFlight = false;
+      haltedOnMissingLocalRefKey = '';
+      wantPlaying = false;
+      pausedByBackground = false;
+      backgroundResumePending = false;
+      silentAutoplayPending = false;
+      if (prewarmNextTimer) {
+        clearTimeout(prewarmNextTimer);
+        prewarmNextTimer = null;
+      }
+      unlockManager.disarmAutoplayUnlock();
+      syncBackgroundKeepAliveNode(false);
+      clearDeckFade(standbyDeck);
+      standbyDeck.releaseBuffer();
+      clearDeckFade(activeDeck);
+      activeDeck.pauseDeck();
+      store.setState({ isPlaying: false }, 'audio:paused');
+      syncWebAudioProgressInterval();
+      suppressBrowserMediaSession();
+      return;
+    }
+
+    userManuallyPaused = false;
+    userManuallyStoppedSinceBoot = false;
+    pausedByBackground = false;
+    backgroundResumePending = false;
+    silentAutoplayPending = false;
+    tryResumeSharedAudioContext();
+    activeDeck.unlockChannels();
+    standbyDeck.unlockChannels();
+    if (st.currentTrack && activeDeck.hasLoadedSource() && !activeDeck.hasError()) {
+      if (isTrueLocalOriginalLinkTrack(st.currentTrack) && !getPackTavernDiskPath(st.currentTrack)) {
+        const liveLocalCheck = await resolvePlayableSource(st.currentTrack, false);
+        if (!liveLocalCheck) {
+          activeDeck.releaseBuffer();
+          if (notify) {
+            notify(`⚠️ 本地歌曲「${st.currentTrack.title || '未知曲目'}」本地文件不存在，无法播放`, 'warning');
+          }
+          await recoverFromTrackPlayFailure(st.currentTrack, { prevTrack: chainOriginPrevTrack });
+          return;
+        }
+      }
+      wantPlaying = true;
+      try {
+        const dur = activeDeck.getDuration();
+        if (activeDeck.isEnded() || (dur > 0.5 && activeDeck.getCurrentTime() >= dur - 0.15)) {
+          activeDeck.seekTo(getTrackStartSec(st.currentTrack));
+        }
+        activeDeck.setLevel(targetBgmVolume());
+        await activeDeck.playDeck();
+        if (!isAlive()) {
+          hardSilenceAllDecks();
+          return;
+        }
+        activeDeck.unlocked = true;
+        store.setState({ isPlaying: true }, 'audio:resumed');
+        if (isUrlOriginTrack(st.currentTrack)) ensureActiveUrlTrackCacheRecorded(st.currentTrack);
+        syncWebAudioProgressInterval();
+        suppressBrowserMediaSession();
+        return;
+      } catch (e) {
+        if ((e && e.name === 'NotSupportedError') || activeDeck.hasError()) {
+          await recoverFromTrackPlayFailure(st.currentTrack, { prevTrack: chainOriginPrevTrack });
+          return;
+        }
+      }
+    } else if (st.currentTrack && activeDeck.hasError()) {
+      await recoverFromTrackPlayFailure(st.currentTrack, { prevTrack: chainOriginPrevTrack });
+      return;
+    }
+
+    const list = await getEffectivePoolAsync();
+    if (list.length === 0) {
+      if (onOpenEmptyLibrary) onOpenEmptyLibrary();
+      if (notify) notify('当前曲库还没有音乐，点击「本地导入」或「URL导入」添加几首吧！', 'info');
+      return;
+    }
+    failedTrackIdsInChain.clear();
+    consecutiveLoadFailures = 0;
+    const curInList = st.currentTrack ? list.find((t) => t && t.id === st.currentTrack.id) : null;
+    const def = curInList || list.find((t) => t.isDefault) || list[0];
+    await playTrack(def, '开始播放', { forceReplay: true, _forceFreshLoad: Boolean(curInList) });
+  }
+
+  async function playNextTrack(manual = true) {
+    if (!manual && userManuallyPaused) return;
+    if (manual) {
+      userManuallyPaused = false;
+      userManuallyStoppedSinceBoot = false;
+      tryResumeSharedAudioContext();
+      activeDeck.unlockChannels();
+      standbyDeck.unlockChannels();
+    }
+    const fullPool = await getEffectivePoolAsync();
+    const target = pickNextTrackFromPool(fullPool, manual, false);
+    if (!target) return;
+    const loopMode = store.getState().settings.loopMode;
+    const reason =
+      loopMode === 'shuffle'
+        ? (manual ? '随机切歌' : '随机续播')
+        : (manual ? '手动切歌' : '列表连播');
+    await playTrack(target, reason, {
+      forceReplay: true,
+      manualSwitch: Boolean(manual),
+      noCrossfade: Boolean(manual),
+      inPlace: Boolean(manual) || isDocHidden()
+    });
+  }
+
+  async function playPreviousTrack(manual = true) {
+    if (!manual && userManuallyPaused) return;
+    if (manual) {
+      userManuallyPaused = false;
+      userManuallyStoppedSinceBoot = false;
+      tryResumeSharedAudioContext();
+      activeDeck.unlockChannels();
+      standbyDeck.unlockChannels();
+    }
+    const fullPool = await getEffectivePoolAsync();
+    const target = pickNextTrackFromPool(fullPool, Boolean(manual), true);
+    if (!target) return;
+    await playTrack(target, manual ? '上一首' : '自动回退上一首', {
+      forceReplay: true,
+      isStepBack: true,
+      manualSwitch: Boolean(manual),
+      noCrossfade: Boolean(manual),
+      inPlace: Boolean(manual) || isDocHidden()
+    });
+  }
+
+  async function cycleLoopMode() {
+    const curMode = store.getState().settings.loopMode;
+    const curIdx = LOOP_MODE_ORDER.indexOf(curMode);
+    const nextMode = LOOP_MODE_ORDER[(curIdx + 1) % LOOP_MODE_ORDER.length];
+    store.updateSettings({ loopMode: nextMode }, 'audio:loop_mode');
+    activeDeck.syncHardwareLoopMode();
+    if (onSaveSettings) await onSaveSettings();
+    if (notify && LOOP_META[nextMode]) {
+      notify(`已切换为：${LOOP_META[nextMode].label}`, 'info');
+    }
+  }
+
+  function seekToRatio(ratio) {
+    const dur = activeDeck.getDuration();
+    if (!(dur > 0)) return;
+    const clampedRatio = Math.max(0, Math.min(1, Number(ratio) || 0));
+    activeDeck.seekTo(dur * clampedRatio);
+    emitProgressTick();
+  }
+
+  function applyVolumeAndMute() {
+    const vol = targetBgmVolume();
+    activeDeck.setLevel(vol);
+    standbyDeck.applyEffectiveVolume();
+  }
+
+  function markInAppFilePickerOpened() {
+    lastInAppPickerAt = Date.now();
+  }
+
+  function mountBackgroundVisibilityMonitor() {
+    if (unhookBgVisibility) return;
+    const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
+    if (!doc) return;
+
+    const clearVisTimers = () => {
+      visProbeTimers.forEach((tid) => clearTimeout(tid));
+      visProbeTimers = [];
+    };
+
+    const handleHidden = () => {
+      syncWebAudioProgressInterval();
+      if (Date.now() - lastInAppPickerAt < 2500) return;
+      const st = store.getState();
+      if (!st.settings.pauseOnBackground) {
+        if ((st.isPlaying || wantPlaying) && activeDeck && activeDeck.mode === 'webaudio') {
+          syncBackgroundKeepAliveNode(true);
+        }
+        return;
+      }
+      if ((st.isPlaying || wantPlaying) && !activeDeck.isPaused()) {
+        pausedByBackground = true;
+        syncBackgroundKeepAliveNode(false);
+        wantPlaying = false;
+        clearDeckFade(activeDeck);
+        clearDeckFade(standbyDeck);
+        activeDeck.pauseDeck();
+        standbyDeck.pauseDeck();
+        store.setState({ isPlaying: false }, 'audio:bg_paused');
+        syncWebAudioProgressInterval();
+        suppressBrowserMediaSession();
+      }
+    };
+
+    const handleVisible = () => {
+      if (doc.hidden) return;
+      syncBackgroundKeepAliveNode(false);
+      syncWebAudioProgressInterval();
+      const st = store.getState();
+      diskStore.probeAllLocalTracksAvailability(st.allTracksCache).then((changed) => {
+        if (changed && isAlive()) eventBus.emit('library:local_availability_changed');
+      }).catch(() => {});
+      clearVisTimers();
+      visProbeTimers = [650, 1800].map((delayMs) =>
+        setTimeout(() => {
+          if (isAlive() && !doc.hidden) {
+            diskStore.probeAllLocalTracksAvailability(store.getState().allTracksCache).then((changed) => {
+              if (changed && isAlive()) eventBus.emit('library:local_availability_changed');
+            }).catch(() => {});
+          }
+        }, delayMs)
+      );
+
+      if (userManuallyPaused) {
+        pausedByBackground = false;
+        backgroundResumePending = false;
+        return;
+      }
+      if (wantPlaying || pausedByBackground || backgroundResumePending || silentAutoplayPending) {
+        tryResumeSharedAudioContext();
+      }
+
+      if (
+        (backgroundResumePending || (wantPlaying && activeDeck.isPaused())) &&
+        !st.settings.pauseOnBackground &&
+        st.currentTrack &&
+        activeDeck.hasLoadedSource()
+      ) {
+        backgroundResumePending = false;
+        wantPlaying = true;
+        activeDeck.setLevel(targetBgmVolume());
+        activeDeck.playDeck().then(() => {
+          if (!isAlive()) {
+            hardSilenceAllDecks();
+            return;
+          }
+          store.setState({ isPlaying: true }, 'audio:bg_resumed');
+          syncWebAudioProgressInterval();
+          suppressBrowserMediaSession();
+        }).catch(() => {
+          silentAutoplayPending = true;
+          store.setState({ isPlaying: false }, 'audio:bg_await_unlock');
+          unlockManager.armAutoplayUnlock();
+        });
+        return;
+      }
+
+      if (!pausedByBackground) return;
+      pausedByBackground = false;
+      if (!st.settings.pauseOnBackground) return;
+      if (st.currentTrack && activeDeck.hasLoadedSource()) {
+        wantPlaying = true;
+        activeDeck.setLevel(targetBgmVolume());
+        activeDeck.playDeck().then(() => {
+          if (!isAlive()) {
+            hardSilenceAllDecks();
+            return;
+          }
+          store.setState({ isPlaying: true }, 'audio:fg_resumed');
+          syncWebAudioProgressInterval();
+          suppressBrowserMediaSession();
+        }).catch(() => {
+          store.setState({ isPlaying: false }, 'audio:fg_await_unlock');
+          unlockManager.armAutoplayUnlock();
+        });
+      }
+    };
+
+    const onVisChange = () => {
+      if (doc.hidden) handleHidden();
+      else handleVisible();
+    };
+    doc.addEventListener('visibilitychange', onVisChange);
+    unhookBgVisibility = () => {
+      clearVisTimers();
+      doc.removeEventListener('visibilitychange', onVisChange);
+    };
+  }
+
+  function mountLoopWatchdog() {
+    if (loopWatchdogTimer) clearInterval(loopWatchdogTimer);
+    loopWatchdogTimer = setInterval(() => {
+      if (!isAlive()) return;
+      unlockManager.bindIframeUnlockTargets();
+      if (onCheckSilentCharacterDrift) {
+        onCheckSilentCharacterDrift();
+      }
+
+      const st = store.getState();
+      if (userManuallyPaused) {
+        if (!activeDeck.isPaused()) activeDeck.pauseDeck();
+        if (standbyDeck && !standbyDeck.isPaused()) standbyDeck.releaseBuffer();
+        if (st.isPlaying) {
+          store.setState({ isPlaying: false }, 'audio:watchdog_respect_manual_pause');
+          syncWebAudioProgressInterval();
+        }
+        watchdogFrozenTicks = 0;
+        return;
+      }
+      if (!activeDeck || !activeDeck.hasLoadedSource()) {
+        if (!wantPlaying && st.isPlaying) {
+          store.setState({ isPlaying: false }, 'audio:watchdog_sync_stop');
+          syncWebAudioProgressInterval();
+        }
+        return;
+      }
+
+      if (
+        silentAutoplayPending &&
+        wantPlaying &&
+        !pausedByBackground &&
+        st.currentTrack &&
+        sharedAudioCtx &&
+        sharedAudioCtx.state === 'running'
+      ) {
+        silentAutoplayPending = false;
+        activeDeck.setLevel(targetBgmVolume());
+        activeDeck.playDeck().then(() => {
+          if (!isAlive()) {
+            hardSilenceAllDecks();
+            return;
+          }
+          activeDeck.unlocked = true;
+          store.setState({ isPlaying: true }, 'audio:watchdog_unlocked');
+          syncWebAudioProgressInterval();
+          suppressBrowserMediaSession();
+        }).catch(() => {
+          silentAutoplayPending = true;
+          unlockManager.armAutoplayUnlock();
+        });
+        return;
+      }
+
+      if (!wantPlaying || pausedByBackground || silentAutoplayPending || backgroundResumePending) {
+        if (activeDeck.isPaused() && st.isPlaying) {
+          store.setState({ isPlaying: false }, 'audio:watchdog_paused');
+          syncWebAudioProgressInterval();
+        }
+        watchdogFrozenTicks = 0;
+        return;
+      }
+
+      if (!st.currentTrack) return;
+
+      if (activeDeck.mode === 'webaudio') {
+        checkWebAudioLoopAndUrlCache(st);
+        if (sharedAudioCtx && (sharedAudioCtx.state === 'suspended' || sharedAudioCtx.state === 'interrupted')) {
+          tryResumeSharedAudioContext();
+        }
+        if (activeDeck.isEnded()) {
+          watchdogFrozenTicks = 0;
+          handleTrackEnded();
+          return;
+        }
+        if (activeDeck.isPaused()) {
+          watchdogFrozenTicks = 0;
+          activeDeck.setLevel(targetBgmVolume());
+          activeDeck.playDeck().then(() => {
+            if (!isAlive()) return;
+            store.setState({ isPlaying: true }, 'audio:watchdog_wa_resume');
+            syncWebAudioProgressInterval();
+          }).catch(() => {});
+        } else if (!st.isPlaying) {
+          store.setState({ isPlaying: true }, 'audio:watchdog_wa_sync');
+          syncWebAudioProgressInterval();
+        }
+        return;
+      }
+
+      const a = activeDeck.audio;
+      if (!a) return;
+      if (a.ended || (Number.isFinite(a.duration) && a.duration > 0.5 && a.currentTime >= a.duration - 0.08 && a.paused)) {
+        watchdogFrozenTicks = 0;
+        handleTrackEnded();
+        return;
+      }
+      if (a.paused) {
+        watchdogFrozenTicks = 0;
+        try {
+          activeDeck.setLevel(targetBgmVolume());
+          const wp = a.play();
+          if (wp && typeof wp.then === 'function') {
+            wp.then(() => {
+              if (!isAlive()) return;
+              store.setState({ isPlaying: true }, 'audio:watchdog_html5_resume');
+              suppressBrowserMediaSession();
+            }).catch((err) => {
+              if (!isAlive()) return;
+              if ((err && err.name === 'NotSupportedError') || a.error) {
+                recoverFromTrackPlayFailure(st.currentTrack, { prevTrack: chainOriginPrevTrack, inPlace: true });
+                return;
+              }
+              store.setState({ isPlaying: false }, 'audio:watchdog_html5_blocked');
+              if (isDocHidden()) backgroundResumePending = true;
+              else {
+                silentAutoplayPending = true;
+                unlockManager.armAutoplayUnlock();
+              }
+            });
+          }
+        } catch (_) {
+          store.setState({ isPlaying: false }, 'audio:watchdog_html5_err');
+        }
+        return;
+      }
+
+      const ct = Number(a.currentTime) || 0;
+      if (Math.abs(ct - watchdogLastCurTime) > 0.04) {
+        watchdogLastCurTime = ct;
+        watchdogFrozenTicks = 0;
+        if (!st.isPlaying) store.setState({ isPlaying: true }, 'audio:watchdog_html5_sync');
+      } else {
+        watchdogFrozenTicks++;
+        if (watchdogFrozenTicks === 2) {
+          try {
+            a.currentTime = ct > 0.2 ? ct : getTrackStartSec(st.currentTrack);
+            const np = a.play();
+            if (np && typeof np.catch === 'function') np.catch(() => {});
+          } catch (_) {}
+        } else if (watchdogFrozenTicks >= 4) {
+          watchdogFrozenTicks = 0;
+          playTrack(st.currentTrack, '', {
+            forceReplay: true,
+            inPlace: true,
+            _forceFreshLoad: true,
+            skipPlayCount: true,
+            skipFloorRecord: true
+          });
+        }
+      }
+    }, 2500);
+  }
+
+  function mount() {
+    setExternalMediaActiveChecker(() => Boolean(store.getState().isTtsSpeaking));
+    suppressBrowserMediaSession();
+    unlockManager.mountGlobalUnlockListener(
+      () => Boolean(!userManuallyPaused && (silentAutoplayPending || wantPlaying) && !pausedByBackground)
+    );
+    mountBackgroundVisibilityMonitor();
+    ttsDucking.mount();
+    mountLoopWatchdog();
+    lastObservedModalOpen = Boolean(store.getState().modalOpen);
+    if (typeof store.subscribe === 'function' && !unsubStoreModal) {
+      unsubStoreModal = store.subscribe((nextState) => {
+        const nextOpen = Boolean(nextState && nextState.modalOpen);
+        if (nextOpen !== lastObservedModalOpen) {
+          lastObservedModalOpen = nextOpen;
+          syncWebAudioProgressInterval();
+          if (nextOpen && nextState && nextState.isPlaying) {
+            emitProgressTick();
+          }
+        }
+      });
+    }
+  }
+
+  function destroy() {
+    if (isDestroyed) return;
+    isDestroyed = true;
+    playSwitchToken++;
+    if (unsubStoreModal) {
+      try { unsubStoreModal(); } catch (_) {}
+      unsubStoreModal = null;
+    }
+    if (loopWatchdogTimer) {
+      clearInterval(loopWatchdogTimer);
+      loopWatchdogTimer = null;
+    }
+    if (prewarmNextTimer) {
+      clearTimeout(prewarmNextTimer);
+      prewarmNextTimer = null;
+    }
+    if (webAudioProgressTimer) {
+      clearInterval(webAudioProgressTimer);
+      webAudioProgressTimer = null;
+    }
+    if (unhookBgVisibility) {
+      unhookBgVisibility();
+      unhookBgVisibility = null;
+    }
+    unlockManager.destroy();
+    ttsDucking.destroy();
+    hardSilenceAllDecks();
+    setExternalMediaActiveChecker(null);
+    restoreBrowserMediaSession();
+    webAudioBufferLru.clear();
+    if (sharedAudioCtx) {
+      try { sharedAudioCtx.close(); } catch (_) {}
+      sharedAudioCtx = null;
+    }
+  }
+
+  return {
+    mount,
+    destroy,
+    playTrack,
+    stopPlayback,
+    stopPlaybackInternal,
+    handleActiveTracksDeleted,
+    togglePlayPause,
+    playNextTrack,
+    playPreviousTrack,
+    cycleLoopMode,
+    seekToRatio,
+    applyVolumeAndMute,
+    evictWebAudioCacheForTrackOrUrls,
+    getMemoryStats,
+    tryResumeSharedAudioContext,
+    recomputeTtsDucking: () => ttsDucking.recomputeTtsDuckingState(),
+    bindIframeUnlockTargets: () => unlockManager.bindIframeUnlockTargets(),
+    markInAppFilePickerOpened,
+    getActiveDeck: () => activeDeck,
+    getStandbyDeck: () => standbyDeck,
+    getCurrentTime: () => (activeDeck ? activeDeck.getCurrentTime() : 0),
+    getDuration: () => (activeDeck ? activeDeck.getDuration() : 0),
+    isPlayLoadInFlight: () => playLoadInFlight,
+    isSilentAutoplayPending: () => silentAutoplayPending,
+    isWantPlaying: () => wantPlaying,
+    isUserManuallyPaused: () => userManuallyPaused,
+    hasUserManuallyStoppedSinceBoot: () => userManuallyStoppedSinceBoot,
+    setStartupCharAutoplaySettled: (val) => { startupCharAutoplaySettled = Boolean(val); }
+  };
+}
