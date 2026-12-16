@@ -6,7 +6,7 @@
  * @publicExports parseCssColorRgba, syncThemeVariablesOnUiRoot, createSillyTavernThemeWatcher
  */
 
-import { THEME_PALETTES } from './palettes.js?v=8.0.11';
+import { THEME_PALETTES } from './palettes.js?v=8.0.13';
 
 export function parseCssColorRgba(raw, docOpt = null, winOpt = null) {
   if (!raw) return null;

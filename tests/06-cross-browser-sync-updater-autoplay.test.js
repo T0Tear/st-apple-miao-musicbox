@@ -5,15 +5,15 @@ import {
   ROOT_HOST_ID,
   SERVER_LIBRARY_CATALOG_FILE,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=8.0.11';
-import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=8.0.11';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.11';
-import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=8.0.11';
-import { createHostController } from '../index.js?v=8.0.11';
+} from '../src/core/constants.js?v=8.0.13';
+import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=8.0.13';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.13';
+import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=8.0.13';
+import { createHostController } from '../index.js?v=8.0.13';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.11';
+} from './helpers/mock-browser-env.js?v=8.0.13';
 
 test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：换新浏览器后本地导入歌曲、URL 链接、自定义分类 100% 自动同步，删歌墓碑跨端生效', async () => {
   const env = installMockBrowserEnv();
@@ -237,7 +237,7 @@ test('插件更新确认机制与「立即刷新页面生效」死循环修复�
             currentCommitHash: 'aaa1111',
             remoteCommitHash: 'aaa1111',
             isUpToDate: true,
-            remoteUrl: 'https://github.com/nairufirst/st-apple-miao-musicbox'
+            remoteUrl: 'https://github.com/T0Tear/st-apple-miao-musicbox'
           })
         };
       }
@@ -248,7 +248,7 @@ test('插件更新确认机制与「立即刷新页面生效」死循环修复�
           json: async () => ({ version: localDiskManifestVersion })
         };
       }
-      if (u.startsWith('https://raw.githubusercontent.com/nairufirst/st-apple-miao-musicbox/')) {
+      if (u.startsWith('https://raw.githubusercontent.com/T0Tear/st-apple-miao-musicbox/')) {
         return {
           ok: true,
           status: 200,

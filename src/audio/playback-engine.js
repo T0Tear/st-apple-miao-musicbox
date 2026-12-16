@@ -16,19 +16,19 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=8.0.11';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=8.0.11';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.11';
+} from '../security/audio-content-validator.js?v=8.0.13';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=8.0.13';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.13';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=8.0.11';
+} from '../security/url-policy-guard.js?v=8.0.13';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -38,7 +38,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=8.0.11';
+} from '../storage/tavern-disk-store.js?v=8.0.13';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -47,9 +47,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=8.0.11';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=8.0.11';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=8.0.11';
+} from './audio-deck.js?v=8.0.13';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=8.0.13';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=8.0.13';
 
 export function createPlaybackEngine(deps) {
   const {

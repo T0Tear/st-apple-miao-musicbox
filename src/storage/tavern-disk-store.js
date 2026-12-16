@@ -14,10 +14,10 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS
-} from '../core/constants.js?v=8.0.11';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=8.0.11';
-import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=8.0.11';
-import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE } from '../security/audio-content-validator.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=8.0.13';
+import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=8.0.13';
+import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE } from '../security/audio-content-validator.js?v=8.0.13';
 
 export function stripDataUrlBase64Prefix(rawStr) {
   const s = String(rawStr || '').trim();

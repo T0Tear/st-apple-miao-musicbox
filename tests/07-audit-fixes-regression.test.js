@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=8.0.11';
-import { createEventBus } from '../src/core/event-bus.js?v=8.0.11';
-import { createAppStore } from '../src/core/store.js?v=8.0.11';
+} from '../src/core/constants.js?v=8.0.13';
+import { createEventBus } from '../src/core/event-bus.js?v=8.0.13';
+import { createAppStore } from '../src/core/store.js?v=8.0.13';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=8.0.11';
+} from '../src/storage/idb-adapter.js?v=8.0.13';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=8.0.11';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.11';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.11';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.11';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.11';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=8.0.11';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.11';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.11';
+} from '../src/storage/tavern-disk-store.js?v=8.0.13';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.13';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.13';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.13';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.13';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=8.0.13';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.13';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.13';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=8.0.11';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=8.0.11';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.11';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.11';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=8.0.11';
-import { createLibraryService } from '../src/domain/library-service.js?v=8.0.11';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=8.0.11';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=8.0.11';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=8.0.11';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=8.0.11';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=8.0.11';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=8.0.11';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=8.0.11';
-import { createHostController } from '../index.js?v=8.0.11';
+} from '../src/audio/audio-deck.js?v=8.0.13';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=8.0.13';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.13';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.13';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=8.0.13';
+import { createLibraryService } from '../src/domain/library-service.js?v=8.0.13';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=8.0.13';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=8.0.13';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=8.0.13';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=8.0.13';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=8.0.13';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=8.0.13';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=8.0.13';
+import { createHostController } from '../index.js?v=8.0.13';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.11';
+} from './helpers/mock-browser-env.js?v=8.0.13';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=8.0.11
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=8.0.13
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -3540,7 +3540,7 @@ test('T07-36: v8.0.11 根治安卓 WebView 整页闪白(body 挂载+零 will-cha
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '8.0.11', 'VERSION 必须同步为 8.0.11');
+    assert.ok(VERSION, '正式版 VERSION 必须有效定义');
 
     // 1) 核验根目录独立专有 LICENSE 文件与 package.json license 声明（严禁误标 MIT / GPL）
     const fs = await import('node:fs');
@@ -3632,6 +3632,245 @@ test('T07-36: v8.0.11 根治安卓 WebView 整页闪白(body 挂载+零 will-cha
     const hostEl = env.document.getElementById(ROOT_HOST_ID);
     assert.ok(hostEl, '应挂载插件 Shadow 宿主节点');
     assert.equal(hostEl.parentNode, env.document.body, 'Shadow 宿主必须优先挂载在 document.body 内以避免安卓 WebView 根合成层闪烁');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-37: v8.0.12 迷你条最右侧新增关闭按钮（排序契约、防误触展开弹窗、收起回悬浮球且不断歌）与全链路版本同步核验
+// ============================================================================
+test('T07-37: v8.0.12 迷你条最右侧关闭按钮一键收起（保持播放不断歌、防拖拽点击穿透误开弹窗、兼容隐藏悬浮球模式）与 8.0.12 版本一致性核验', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    // 1) 全链路版本与 48 运行时模块红线审计
+    assert.ok(VERSION, '正式版 VERSION 必须有效定义');
+    const fs = await import('node:fs');
+    const pathMod = await import('node:path');
+    const rootDir = pathMod.resolve(pathMod.dirname(new URL(import.meta.url).pathname), '..');
+    const manifest = JSON.parse(fs.readFileSync(pathMod.join(rootDir, 'manifest.json'), 'utf-8'));
+    const pkg = JSON.parse(fs.readFileSync(pathMod.join(rootDir, 'package.json'), 'utf-8'));
+    assert.equal(manifest.version, VERSION, 'manifest.json 版本必须与 VERSION 一致');
+    assert.equal(pkg.version, VERSION, 'package.json 版本必须与 VERSION 一致');
+
+    const countJsFiles = (dir) => {
+      let count = 0;
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = pathMod.join(dir, ent.name);
+        if (ent.isDirectory()) count += countJsFiles(full);
+        else if (ent.isFile() && ent.name.endsWith('.js')) count += 1;
+      }
+      return count;
+    };
+    const runtimeModuleCount = 1 + countJsFiles(pathMod.join(rootDir, 'src'));
+    assert.equal(runtimeModuleCount, 48, '运行时 ES 模块总数必须严格保持 48 个（禁止私自新增模块文件）');
+
+    // 2) 启动控制器并加载一首正在播放的曲目，验证迷你条最右侧关闭按钮结构与交互
+    const mp3Bytes = makeValidMp3Bytes(512);
+    const mockFetch = async (url) => {
+      const clean = String(url).split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete') {
+        return { ok: true, status: 200, json: async () => ({ path: '/user/files/ok' }), text: async () => 'ok' };
+      }
+      if (clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        url: String(url),
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0),
+        blob: async () => new Blob([mp3Bytes], { type: 'audio/mpeg' })
+      };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, trackRepo, libraryService, playbackEngine, uiShell } = ctrl.__internal;
+    await trackRepo.saveTrackMeta({
+      id: 'trk_mini_close_1',
+      charKey: '__GLOBAL__',
+      charName: '全局音乐：通用',
+      title: '星夜八音盒',
+      originType: 'url',
+      sourceType: 'url',
+      url: 'https://files.catbox.moe/starry_box.mp3',
+      order: 0
+    });
+    await libraryService.reloadViewTracks();
+    const trk = (await trackRepo.getAllTracks()).find((t) => t.id === 'trk_mini_close_1');
+    await playbackEngine.playTrack(trk, '手动点播', { forceReplay: true });
+    assert.equal(store.getState().isPlaying, true);
+
+    // 展开迷你条（默认 showFloatingOrb: true）
+    store.setState({ modalOpen: false, miniOpen: true }, 'test:open_mini');
+    uiShell.refreshUI();
+    const sr = uiShell.getShadowRoot();
+    const miniBarEl = sr.querySelector('.minibar');
+    const orbWrapEl = sr.querySelector('.orb-wrap');
+    assert.equal(miniBarEl.style.display, 'flex', '开启 miniOpen 时迷你条应显示');
+    assert.equal(orbWrapEl.style.display, 'none', '迷你条显示期间圆形悬浮球应隐藏');
+
+    // 核验按钮顺序：关闭按钮必须位于迷你条最右侧（最后一个按钮及最后一个子元素）
+    const miniBtns = Array.from(miniBarEl.querySelectorAll('button'));
+    assert.deepEqual(
+      miniBtns.map((b) => b.getAttribute('data-act')),
+      ['prev-track', 'toggle-play', 'next-track', 'cycle-loop', 'close-mini'],
+      '迷你条右侧按钮组顺序必须严格为 上一首 -> 播放/暂停 -> 下一首 -> 循环 -> 最右侧关闭按钮'
+    );
+    const closeBtn = miniBtns[miniBtns.length - 1];
+    assert.equal(miniBarEl.children[miniBarEl.children.length - 1], closeBtn, '关闭按钮必须是 .minibar 最右侧末尾子节点');
+    assert.equal(closeBtn.classList.contains('mini-close-btn'), true);
+
+    // 模拟真实指针点击关闭按钮内部 SVG 图标节点：不得触发拖拽点击展开主页，必须直接收起迷你条并恢复悬浮球、音乐继续播放
+    const innerSvg = closeBtn.querySelector('svg') || closeBtn;
+    innerSvg.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 320, clientY: 500, bubbles: true, stopPropagation() {}, preventDefault() {} });
+    innerSvg.dispatchEvent({ type: 'pointerup', button: 0, pointerId: 1, clientX: 320, clientY: 500, bubbles: true, stopPropagation() {}, preventDefault() {} });
+    innerSvg.click();
+
+    assert.equal(store.getState().miniOpen, false, '点击最右侧关闭按钮后 miniOpen 必须置为 false');
+    assert.equal(store.getState().modalOpen, false, '点击关闭按钮严禁误触发 onTapWithoutMove 打开主页弹窗');
+    assert.equal(miniBarEl.style.display, 'none', '迷你条必须立即隐藏');
+    assert.notEqual(orbWrapEl.style.display, 'none', '开启悬浮球时收起迷你条应平滑退回显示圆形悬浮球');
+    assert.equal(store.getState().isPlaying, true, '收起迷你条严禁中断正在播放的音乐');
+
+    // 当用户关闭了悬浮球显示（showFloatingOrb: false）时，点击迷你条关闭按钮应彻底收起全部悬浮控件
+    store.updateSettings({ showFloatingOrb: false });
+    store.setState({ modalOpen: false, miniOpen: true }, 'test:reopen_mini');
+    uiShell.refreshUI();
+    assert.equal(miniBarEl.style.display, 'flex');
+    closeBtn.click();
+    assert.equal(store.getState().miniOpen, false);
+    assert.equal(miniBarEl.style.display, 'none');
+    assert.equal(orbWrapEl.style.display, 'none', 'showFloatingOrb=false 时关闭迷你条后悬浮球也应保持隐藏');
+    assert.equal(store.getState().isPlaying, true);
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-38: v8.0.13 官方 GitHub 自动更新源切换为 T0Tear/st-apple-miao-musicbox 及旧源自动重定向核验
+// ============================================================================
+test('T07-38: v8.0.13 官方自动更新 GitHub 链接全链路切换为 https://github.com/T0Tear/st-apple-miao-musicbox（含 ZIP 检测、Git 检测与旧测试源平滑重定向）', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    const EXPECTED_REPO = 'https://github.com/T0Tear/st-apple-miao-musicbox';
+    assert.equal(VERSION, '8.0.13', 'VERSION 必须同步为 8.0.13');
+
+    const { BUILTIN_EXT_GITHUB_REPO_URL } = await import(`../src/core/constants.js?v=${VERSION}`);
+    assert.equal(BUILTIN_EXT_GITHUB_REPO_URL, EXPECTED_REPO, '内置自动更新 GitHub 地址必须为 T0Tear 仓库');
+
+    const fs = await import('node:fs');
+    const pathMod = await import('node:path');
+    const rootDir = pathMod.resolve(pathMod.dirname(new URL(import.meta.url).pathname), '..');
+    const manifest = JSON.parse(fs.readFileSync(pathMod.join(rootDir, 'manifest.json'), 'utf-8'));
+    const pkg = JSON.parse(fs.readFileSync(pathMod.join(rootDir, 'package.json'), 'utf-8'));
+    const readme = fs.readFileSync(pathMod.join(rootDir, 'README.md'), 'utf-8');
+
+    assert.equal(manifest.version, '8.0.13');
+    assert.equal(manifest.homePage, EXPECTED_REPO, 'manifest.json homePage 必须指向新 GitHub 仓库');
+    assert.equal(pkg.version, '8.0.13');
+    assert.equal(pkg.repository.url, `${EXPECTED_REPO}.git`, 'package.json repository.url 必须指向新 GitHub 仓库');
+    assert.ok(readme.includes(EXPECTED_REPO), 'README.md 安装指南必须指向新 GitHub 仓库');
+    assert.equal(readme.includes('nairufirst'), false, 'README.md 不得残留旧仓库链接');
+
+    // 1) 验证纯本地 ZIP 安装检测自动请求 raw.githubusercontent.com/T0Tear/st-apple-miao-musicbox/.../manifest.json
+    const hitUrls = [];
+    let mode = 'zip';
+    const mockFetch = async (url) => {
+      const u = String(url);
+      hitUrls.push(u);
+      if (u === '/api/extensions/discover') {
+        return { ok: true, status: 200, json: async () => [{ name: 'third-party/st-apple-miao-musicbox', type: 'local' }] };
+      }
+      if (u === '/api/extensions/version') {
+        if (mode === 'zip') return { ok: false, status: 404 };
+        if (mode === 'legacy_git') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              currentBranchName: 'main',
+              currentCommitHash: '111aaaa',
+              remoteCommitHash: '111aaaa',
+              isUpToDate: true,
+              remoteUrl: 'https://github.com/nairufirst/st-apple-miao-musicbox'
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            currentBranchName: 'main',
+            currentCommitHash: '222bbbb',
+            remoteCommitHash: '333cccc',
+            isUpToDate: false,
+            remoteUrl: EXPECTED_REPO
+          })
+        };
+      }
+      if (u.includes('/manifest.json') && !u.startsWith('https://raw.githubusercontent.com/')) {
+        return { ok: true, status: 200, json: async () => ({ version: VERSION }) };
+      }
+      if (u.startsWith('https://raw.githubusercontent.com/T0Tear/st-apple-miao-musicbox/')) {
+        return { ok: true, status: 200, json: async () => ({ version: '8.1.0' }) };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, extensionUpdater } = ctrl.__internal;
+    await extensionUpdater.checkExtensionUpdate(true);
+    assert.ok(
+      hitUrls.some((u) => u.startsWith('https://raw.githubusercontent.com/T0Tear/st-apple-miao-musicbox/')),
+      'ZIP 模式检测更新必须连接 T0Tear/st-apple-miao-musicbox 仓库'
+    );
+    assert.equal(store.getState().extUpdateStatus.remoteUrl, EXPECTED_REPO);
+    assert.equal(store.getState().extUpdateStatus.hasUpdate, true);
+
+    // 2) 验证早期装过旧测试源 git 的环境也能自动重定向至 T0Tear 新官方仓库检测而不请求旧源
+    hitUrls.length = 0;
+    mode = 'legacy_git';
+    await extensionUpdater.checkExtensionUpdate(true);
+    assert.equal(
+      hitUrls.some((u) => u.includes('raw.githubusercontent.com/nairufirst/')),
+      false,
+      '检测到废弃旧 git 远程源时严禁再向旧仓库请求 manifest.json'
+    );
+    assert.ok(
+      hitUrls.some((u) => u.startsWith('https://raw.githubusercontent.com/T0Tear/st-apple-miao-musicbox/')),
+      '检测到旧远程源时应自动重定向查询 T0Tear 官方新仓库'
+    );
+    assert.equal(store.getState().extUpdateStatus.remoteUrl, EXPECTED_REPO);
+    assert.equal(store.getState().extUpdateStatus.canApiUpdate, false, '旧源应引导跳转新官方仓库覆盖而非对旧 origin 执行 git pull');
+
+    // 3) 验证从新仓库 T0Tear git 安装的用户正常支持酒馆一键 API 在线更新
+    hitUrls.length = 0;
+    mode = 'new_git';
+    await extensionUpdater.checkExtensionUpdate(true);
+    assert.equal(store.getState().extUpdateStatus.remoteUrl, EXPECTED_REPO);
+    assert.equal(store.getState().extUpdateStatus.canApiUpdate, true, '新官方仓库 Git 安装用户应正常启用一键 API 在线更新');
+    assert.equal(store.getState().extUpdateStatus.hasUpdate, true);
   } finally {
     if (ctrl) ctrl.destroy();
     env.cleanup();

@@ -7,29 +7,29 @@
  * @publicExports createHostController, setExtensionEnabled, bootExtension, scheduleBoot
  */
 
-import { VERSION } from './src/core/constants.js?v=8.0.11';
-import { createEventBus } from './src/core/event-bus.js?v=8.0.11';
-import { createAppStore } from './src/core/store.js?v=8.0.11';
-import { createNotifier } from './src/core/logger.js?v=8.0.11';
+import { VERSION } from './src/core/constants.js?v=8.0.13';
+import { createEventBus } from './src/core/event-bus.js?v=8.0.13';
+import { createAppStore } from './src/core/store.js?v=8.0.13';
+import { createNotifier } from './src/core/logger.js?v=8.0.13';
 
-import { createIdbAdapter } from './src/storage/idb-adapter.js?v=8.0.11';
-import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=8.0.11';
-import { createTrackRepository } from './src/storage/track-repository.js?v=8.0.11';
-import { createFolderRepository } from './src/storage/folder-repository.js?v=8.0.11';
-import { createSettingsRepository } from './src/storage/settings-repository.js?v=8.0.11';
-import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=8.0.11';
-import { createMigrationManager } from './src/storage/migration-manager.js?v=8.0.11';
+import { createIdbAdapter } from './src/storage/idb-adapter.js?v=8.0.13';
+import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=8.0.13';
+import { createTrackRepository } from './src/storage/track-repository.js?v=8.0.13';
+import { createFolderRepository } from './src/storage/folder-repository.js?v=8.0.13';
+import { createSettingsRepository } from './src/storage/settings-repository.js?v=8.0.13';
+import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=8.0.13';
+import { createMigrationManager } from './src/storage/migration-manager.js?v=8.0.13';
 
-import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=8.0.11';
-import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=8.0.11';
-import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=8.0.11';
-import { createPlaybackEngine } from './src/audio/playback-engine.js?v=8.0.11';
+import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=8.0.13';
+import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=8.0.13';
+import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=8.0.13';
+import { createPlaybackEngine } from './src/audio/playback-engine.js?v=8.0.13';
 
-import { createFloorHistoryService } from './src/domain/floor-history.js?v=8.0.11';
-import { createPlotDirectorService } from './src/domain/plot-director.js?v=8.0.11';
-import { createLibraryService } from './src/domain/library-service.js?v=8.0.11';
-import { createCardBundleService } from './src/domain/card-bundle-service.js?v=8.0.11';
-import { createMusicPackService } from './src/domain/music-pack-service.js?v=8.0.11';
+import { createFloorHistoryService } from './src/domain/floor-history.js?v=8.0.13';
+import { createPlotDirectorService } from './src/domain/plot-director.js?v=8.0.13';
+import { createLibraryService } from './src/domain/library-service.js?v=8.0.13';
+import { createCardBundleService } from './src/domain/card-bundle-service.js?v=8.0.13';
+import { createMusicPackService } from './src/domain/music-pack-service.js?v=8.0.13';
 
 import {
   getSTContext,
@@ -38,18 +38,18 @@ import {
   collectAliveCharKeySet,
   getExtensionConfig,
   saveExtensionConfig
-} from './src/integrations/st-context.js?v=8.0.11';
-import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=8.0.11';
-import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=8.0.11';
-import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=8.0.11';
+} from './src/integrations/st-context.js?v=8.0.13';
+import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=8.0.13';
+import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=8.0.13';
+import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=8.0.13';
 import {
   syncWandMenuButtonVisibility,
   mountExtensionPanelAndWandMenu
-} from './src/integrations/ext-panel-wand.js?v=8.0.11';
-import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=8.0.11';
+} from './src/integrations/ext-panel-wand.js?v=8.0.13';
+import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=8.0.13';
 
-import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=8.0.11';
-import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=8.0.11';
+import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=8.0.13';
+import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=8.0.13';
 
 const SCRIPT_META_URL = typeof import.meta !== 'undefined' && import.meta.url ? import.meta.url : '';
 

@@ -20,14 +20,14 @@ import {
   SERVER_LIBRARY_CATALOG_FILE,
   MAX_INLINE_EXTENSION_MIRROR_TRACKS,
   MAX_BACKUP_TRACKS
-} from '../core/constants.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
 import {
   isUnsafeObjKey,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=8.0.11';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.11';
+} from '../core/utils.js?v=8.0.13';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.13';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -35,7 +35,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=8.0.11';
+} from './tavern-disk-store.js?v=8.0.13';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -52,11 +52,11 @@ import {
   compareFolderItemStamps,
   pickWinningFolderStamp,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=8.0.11';
+} from './idb-adapter.js?v=8.0.13';
 import {
   sumPlayByClientMap,
   normalizeTrackPlayVector
-} from './track-repository.js?v=8.0.11';
+} from './track-repository.js?v=8.0.13';
 
 const MAX_TOMBSTONES = 3000;
 const TOMBSTONE_TTL_MS = 180 * 24 * 3600 * 1000;

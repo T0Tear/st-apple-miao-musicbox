@@ -1,12 +1,12 @@
 {
   "name": "st-apple-miao-musicbox",
-  "version": "8.0.11",
-  "description": "苹果喵音乐盒 8.0.11 —— SillyTavern 零构建原生 ES Modules 背景配乐与随卡分享扩展",
+  "version": "8.0.13",
+  "description": "苹果喵音乐盒 8.0.13 —— SillyTavern 零构建原生 ES Modules 背景配乐与随卡分享扩展",
   "type": "module",
   "main": "index.js",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nairufirst/st-apple-miao-musicbox.git"
+    "url": "https://github.com/T0Tear/st-apple-miao-musicbox.git"
   },
   "scripts": {
     "test": "node --test tests/*.test.js"

@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=8.0.11';
-import { createAppStore } from '../src/core/store.js?v=8.0.11';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.11';
-import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=8.0.11';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.11';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.11';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.11';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.11';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.11';
-import { createLibraryService } from '../src/domain/library-service.js?v=8.0.11';
-import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=8.0.11';
+import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=8.0.13';
+import { createAppStore } from '../src/core/store.js?v=8.0.13';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=8.0.13';
+import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=8.0.13';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.13';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.13';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.13';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.13';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.13';
+import { createLibraryService } from '../src/domain/library-service.js?v=8.0.13';
+import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=8.0.13';
 
 function createStorageTestContext(seedStores = null) {
   const uploadedDiskFiles = new Map();

@@ -11,10 +11,15 @@ import {
   VERSION,
   BUILTIN_EXT_GITHUB_REPO_URL,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=8.0.11';
-import { compareSemverStrings } from '../core/utils.js?v=8.0.11';
-import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=8.0.11';
-import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
+import { compareSemverStrings } from '../core/utils.js?v=8.0.13';
+import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=8.0.13';
+import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=8.0.13';
+
+function isRetiredLegacyRepoUrl(rawUrl) {
+  const gh = parseGitHubOwnerRepo(rawUrl);
+  return Boolean(gh && gh.owner.toLowerCase() === 'nairufirst' && gh.repo.toLowerCase() === 'st-apple-miao-musicbox');
+}
 
 export function parseGitHubOwnerRepo(rawUrl) {
   const s = String(rawUrl || '').trim();
@@ -251,8 +256,12 @@ export function createExtensionUpdater({
         const localHash = String(gitVerData.currentCommitHash || '').slice(0, 7);
         const remoteHash = String(gitVerData.remoteCommitHash || '').slice(0, 7);
         const branch = String(gitVerData.currentBranchName || '');
-        const remoteUrl = String(gitVerData.remoteUrl || builtinRepoUrl);
-        const remoteManifestVer = await fetchRemoteManifestVersionFromGitHub(remoteUrl || builtinRepoUrl, branch);
+        const legacyOriginRetired = isRetiredLegacyRepoUrl(gitVerData.remoteUrl);
+        const remoteUrl = legacyOriginRetired ? builtinRepoUrl : String(gitVerData.remoteUrl || builtinRepoUrl);
+        const remoteManifestVer = await fetchRemoteManifestVersionFromGitHub(
+          remoteUrl || builtinRepoUrl,
+          legacyOriginRetired ? '' : branch
+        );
         if (isDestroyed) return;
 
         const commitDiffers =
@@ -279,8 +288,8 @@ export function createExtensionUpdater({
             checking: false,
             updating: false,
             checkedAt: now,
-            isGitRepo: true,
-            canApiUpdate: true,
+            isGitRepo: !legacyOriginRetired,
+            canApiUpdate: !legacyOriginRetired,
             hasUpdate: hasUpd,
             updatedNeedReload: effectiveNeedReload,
             extensionName: matchedCandidate.extensionName,

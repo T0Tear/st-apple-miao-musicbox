@@ -15,7 +15,7 @@ import {
   FOLDER_COLOR_SWATCHES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_IMPORT_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,21 +24,21 @@ import {
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport,
   formatBytes
-} from '../core/utils.js?v=8.0.11';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=8.0.11';
+} from '../core/utils.js?v=8.0.13';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=8.0.13';
 import {
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../security/url-policy-guard.js?v=8.0.11';
-import { safeImportedMime } from '../security/audio-content-validator.js?v=8.0.11';
+} from '../security/url-policy-guard.js?v=8.0.13';
+import { safeImportedMime } from '../security/audio-content-validator.js?v=8.0.13';
 import {
   stripDataUrlBase64Prefix,
   blobToBase64,
   base64ToBlob,
   getSafeCanonicalDiskPath,
   isUrlOriginTrack
-} from '../storage/tavern-disk-store.js?v=8.0.11';
+} from '../storage/tavern-disk-store.js?v=8.0.13';
 
 export function extractEmbeddedPackFromCharExtensions(extObj) {
   if (!extObj || typeof extObj !== 'object') return null;

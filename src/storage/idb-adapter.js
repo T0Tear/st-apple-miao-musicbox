@@ -12,14 +12,14 @@ import {
   DB_VERSION,
   BUILTIN_FOLDERS,
   GLOBAL_CHAR_FAV_FOLDER_ID
-} from '../core/constants.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
 import {
   isUnsafeObjKey,
   safeCssColor,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=8.0.11';
+} from '../core/utils.js?v=8.0.13';
 
 const scheduleMicrotask =
   typeof queueMicrotask === 'function'

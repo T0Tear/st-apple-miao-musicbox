@@ -1,16 +1,16 @@
 /**
  * @module src/ui/shell/mini-bar
  * @layer UI Presentation (Layer 5)
- * @responsibility 胶囊型迷你播放条构建、音波频谱状态同步与点击外部空白处自动收起回悬浮球机制（保持原有按键位置与排版 100% 不变）
+ * @responsibility 胶囊型迷你播放条构建（含最右侧一键关闭按钮）、音波频谱状态同步与点击外部空白处自动收起回悬浮球机制
  * @dependencies ../../core/constants.js, ../theme/palettes.js, ../primitives/dom.js, ../primitives/controls.js, ./floating-orb.js
  * @publicExports createMiniBarElements, syncMiniBarDom, bindMiniBarOutsideTapCollapse
  */
 
-import { LOOP_META } from '../../core/constants.js?v=8.0.11';
-import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=8.0.11';
-import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=8.0.11';
-import { createSoundWaveIcon, hasActivePendingCardConsent } from '../primitives/controls.js?v=8.0.11';
-import { placeFixedElementByRightBottom } from './floating-orb.js?v=8.0.11';
+import { LOOP_META } from '../../core/constants.js?v=8.0.13';
+import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=8.0.13';
+import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=8.0.13';
+import { createSoundWaveIcon, hasActivePendingCardConsent } from '../primitives/controls.js?v=8.0.13';
+import { placeFixedElementByRightBottom } from './floating-orb.js?v=8.0.13';
 
 export function createMiniBarElements(iconId = 'apple') {
   const dragIconEl = el(
@@ -25,7 +25,7 @@ export function createMiniBarElements(iconId = 'apple') {
     {
       className: 'mini-title',
       dataset: { role: 'mini-title' },
-      title: '轻点展开主页（点击空白处即可收起回小图标）'
+      title: '轻点展开主页（也可点最右侧关闭按钮或空白处收起）'
     },
     '苹果喵音乐盒 · 点此展开'
   );
@@ -49,6 +49,17 @@ export function createMiniBarElements(iconId = 'apple') {
     { type: 'button', className: 'btn', style: { height: '26px', minWidth: '26px', padding: '0 6px' }, dataset: { act: 'cycle-loop' }, title: '切换循环/随机模式' },
     '🔁'
   );
+  const closeBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'btn mini-close-btn',
+      style: { height: '26px', minWidth: '26px', padding: '0 6px' },
+      dataset: { act: 'close-mini' },
+      title: '关闭迷你条'
+    },
+    [svgEl(UI_ICONS.close)]
+  );
 
   const miniBarEl = el('div', { className: 'minibar', style: { display: 'none' } }, [
     dragIconEl,
@@ -57,10 +68,11 @@ export function createMiniBarElements(iconId = 'apple') {
     prevBtn,
     playBtn,
     nextBtn,
-    loopBtn
+    loopBtn,
+    closeBtn
   ]);
 
-  return { miniBarEl, dragIconEl, eqEl, titleEl, playBtn, loopBtn };
+  return { miniBarEl, dragIconEl, eqEl, titleEl, playBtn, loopBtn, closeBtn };
 }
 
 export function syncMiniBarDom({ miniBarEl, dragIconEl, titleEl, playBtn, loopBtn, hostEl, state }) {

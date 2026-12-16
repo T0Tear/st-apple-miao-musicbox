@@ -16,7 +16,7 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_BACKUP_PACK_AUDIO_BYTES,
   MAX_BACKUP_FILE_BYTES
-} from '../core/constants.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,19 +24,19 @@ import {
   sanitizeScopedFolderId,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=8.0.11';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.11';
+} from '../core/utils.js?v=8.0.13';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=8.0.13';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   validateEmbeddedPack
-} from '../security/url-policy-guard.js?v=8.0.11';
-import { safeImportedMime } from '../security/audio-content-validator.js?v=8.0.11';
+} from '../security/url-policy-guard.js?v=8.0.13';
+import { safeImportedMime } from '../security/audio-content-validator.js?v=8.0.13';
 import {
   stripDataUrlBase64Prefix,
   base64ToBlob
-} from '../storage/tavern-disk-store.js?v=8.0.11';
-import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=8.0.11';
+} from '../storage/tavern-disk-store.js?v=8.0.13';
+import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=8.0.13';
 
 const STREAM_THRESHOLD_BYTES = 32 * 1024 * 1024; // 超过 32 MB 自动启用 4 MB 流式分块 JSON 解析
 const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;

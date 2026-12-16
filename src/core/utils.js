@@ -11,7 +11,7 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from './constants.js?v=8.0.11';
+} from './constants.js?v=8.0.13';
 
 export function isUnsafeObjKey(k) {
   const s = String(k || '');

@@ -15,32 +15,32 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   GLOBAL_CHAR_FAV_FOLDER_LABEL
-} from '../../core/constants.js?v=8.0.11';
+} from '../../core/constants.js?v=8.0.13';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=8.0.11';
+} from '../../core/utils.js?v=8.0.13';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=8.0.11';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=8.0.11';
+} from '../../storage/tavern-disk-store.js?v=8.0.13';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=8.0.13';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=8.0.11';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=8.0.11';
-import { UI_ICONS } from '../theme/palettes.js?v=8.0.11';
+} from '../../domain/library-service.js?v=8.0.13';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=8.0.13';
+import { UI_ICONS } from '../theme/palettes.js?v=8.0.13';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=8.0.11';
+} from '../primitives/dom.js?v=8.0.13';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,7 +49,7 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=8.0.11';
+} from '../primitives/controls.js?v=8.0.13';
 
 const TRACK_CHUNK_SIZE = 80;
 

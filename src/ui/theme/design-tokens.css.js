@@ -148,10 +148,11 @@ export function getShadowDesignSystemStyles() {
     '.candy-toast.success { border-color: #34d399; }',
 
     /* Mini Floating Bar */
-    '.minibar { position: fixed; z-index: 99992; pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--bg); border: 1.5px solid var(--orb-border, var(--accent)); box-shadow: 0 14px 36px rgba(0,0,0,0.48); width: min(355px, 93vw); -webkit-user-select: none; user-select: none; touch-action: none; transition: border-color 0.2s, box-shadow 0.25s; }',
+    '.minibar { position: fixed; z-index: 99992; pointer-events: auto; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 999px; background: var(--bg); border: 1.5px solid var(--orb-border, var(--accent)); box-shadow: 0 14px 36px rgba(0,0,0,0.48); width: min(378px, 94vw); -webkit-user-select: none; user-select: none; touch-action: none; transition: border-color 0.2s, box-shadow 0.25s; }',
     '.minibar.playing { border-color: var(--accent); box-shadow: 0 14px 36px rgba(0,0,0,0.48), 0 0 14px var(--accent-soft); }',
     '.mini-drag { cursor: move; padding: 2px 4px; font-size: 15px; flex-shrink: 0; }',
     '.mini-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; cursor: pointer; }',
+    '@media (hover: hover) { .minibar .mini-close-btn:hover { border-color: #fb7185; color: #fb7185; } }',
 
     /* Backdrop & Glazed Music Box Modal */
     '.backdrop { position: fixed; z-index: 99993; pointer-events: auto; background: var(--backdrop); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; padding: 8px; }',

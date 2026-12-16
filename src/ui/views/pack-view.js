@@ -11,15 +11,15 @@
  * @publicExports renderPackTabDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=8.0.11';
-import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=8.0.11';
-import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=8.0.11';
-import { el } from '../primitives/dom.js?v=8.0.11';
+import { formatBytes } from '../../core/utils.js?v=8.0.13';
+import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=8.0.13';
+import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=8.0.13';
+import { el } from '../primitives/dom.js?v=8.0.13';
 import {
   createConfirmBtn,
   createSupportedUrlGuideNode,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=8.0.11';
+} from '../primitives/controls.js?v=8.0.13';
 
 export function renderPackTabDom({ state, cardBundleService }) {
   const liveChar = getCurrentCharacterInfo();

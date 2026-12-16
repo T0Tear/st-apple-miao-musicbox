@@ -11,11 +11,11 @@ import {
   BUILTIN_FOLDERS,
   LEGACY_BUILTIN_REMAP,
   PROMPT_INJECT_ID
-} from '../core/constants.js?v=8.0.11';
+} from '../core/constants.js?v=8.0.13';
 import {
   isUnsafeObjKey,
   sanitizeBuiltinOverridesMap
-} from '../core/utils.js?v=8.0.11';
+} from '../core/utils.js?v=8.0.13';
 
 export function unwrapMvuTuple(arr) {
   if (Array.isArray(arr) && arr.length === 2 && typeof arr[1] === 'string') {

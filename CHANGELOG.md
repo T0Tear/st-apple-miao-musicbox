@@ -1,5 +1,23 @@
 # CHANGELOG.md — 苹果喵音乐盒版本更新日志
 
+## [8.0.13] - 2026-12-15
+
+### 官方 GitHub 自动更新仓库源切换与旧源平滑重定向
+
+- **官方自动更新 GitHub 仓库地址切换为 `https://github.com/T0Tear/st-apple-miao-musicbox`**：
+  - 全量同步 `src/core/constants.js`（`BUILTIN_EXT_GITHUB_REPO_URL`）、`manifest.json`（`homePage`）、`package.json`（`repository.url`）与 `README.md` 在线安装指引地址。
+  - 在 `src/integrations/extension-updater.js` 中增加旧测试源平滑迁移识别：若检测到用户本地残留早期旧仓库远程源，自动切换至新官方仓库 `T0Tear/st-apple-miao-musicbox` 比对 `manifest.json` 并引导获取新版，避免卡在废弃旧源。
+- **全链路版本号与测试覆盖同步（`8.0.13` / `63/63`）**：同步全项目 `?v=8.0.13` 模块版本参数与文档，新增 `T07-38` 自动更新仓库源与旧源重定向回归测试，全套 `63/63` 自动化测试洁净室全绿通过。
+
+## [8.0.12] - 2026-12-15
+
+### 迷你悬浮播放条最右侧新增一键关闭按钮与全链路版本同步
+
+- **迷你条最右侧新增关闭按钮（`[data-act="close-mini"]`）**：
+  - 在 `src/ui/shell/mini-bar.js` 胶囊迷你播放条最右侧（循环模式按钮之后）新增 `✕` 关闭按钮，复用 `src/ui/theme/palettes.js` 的 `UI_ICONS.close` 矢量图标与 `src/ui/shell/shadow-host.js` 既有收起通道，保持 48 个运行时模块零新增文件、零全局变量。
+  - 点击关闭按钮立即收起迷你条（开启悬浮球时平滑退回圆形悬浮球，隐藏悬浮球时完全收起悬浮控件），**不中断后台正在播放的音乐**，且在叠加全屏 `<iframe srcdoc>` 前端角色卡不便点击外部空白处时仍能一键可靠收起；同时精细微调 `.minibar` 胶囊宽度与按钮间距，确保 360px 窄屏手机端曲名显示空间充裕。
+- **全链路版本号与测试覆盖同步（`8.0.12` / `62/62`）**：同步更新 `manifest.json`、`package.json`、`src/core/constants.js`、全项目 `?v=8.0.12` 模块缓存穿透参数及全部文档，新增 `T07-37` 专项自动化回归测试，全套 `62/62` 测试洁净室全绿通过。
+
 ## [8.0.11] - 2026-12-15
 
 ### 根治安卓 WebView / Via 浏览器整屏闪白与图层撕裂、新增第三方公共跨域中继隐私开关与根目录独立 `LICENSE` 协议文件
