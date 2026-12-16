@@ -19,19 +19,19 @@ import {
   MOBILE_STREAM_FALLBACK_COMPRESSED_BYTES,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.0.0';
+} from '../core/constants.js?v=1.0.1';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.0.0';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.0';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.0';
+} from '../security/audio-content-validator.js?v=1.0.1';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.1';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.1';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.0';
+} from '../security/url-policy-guard.js?v=1.0.1';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -41,7 +41,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.0';
+} from '../storage/tavern-disk-store.js?v=1.0.1';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -50,9 +50,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.0.0';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.0';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.0';
+} from './audio-deck.js?v=1.0.1';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.1';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.1';
 
 export function createPlaybackEngine(deps) {
   const {
@@ -165,6 +165,17 @@ export function createPlaybackEngine(deps) {
     } catch (_) {
       return false;
     }
+  }
+
+  function isDeckAlignedWithTrack(deck, track) {
+    return Boolean(
+      deck &&
+      track &&
+      track.id &&
+      deck.hasLoadedSource() &&
+      !deck.hasError() &&
+      deck.trackId === track.id
+    );
   }
 
   function targetBgmVolume() {
@@ -674,7 +685,7 @@ export function createPlaybackEngine(deps) {
       standbyDeck.unlockChannels();
       const st = store.getState();
       if ((silentAutoplayPending || (wantPlaying && !st.isPlaying)) && st.currentTrack && !playLoadInFlight) {
-        if (activeDeck.hasLoadedSource() && activeDeck.isPaused()) {
+        if (isDeckAlignedWithTrack(activeDeck, st.currentTrack) && activeDeck.isPaused()) {
           activeDeck.setLevel(targetBgmVolume());
           activeDeck.playDeck().then(() => {
             if (!isAlive()) {
@@ -713,7 +724,7 @@ export function createPlaybackEngine(deps) {
         removeArmedListeners();
         return;
       }
-      if (activeDeck.hasLoadedSource()) {
+      if (isDeckAlignedWithTrack(activeDeck, st.currentTrack)) {
         activeDeck.setLevel(targetBgmVolume());
         activeDeck.playDeck().then(() => {
           if (!isAlive()) {
@@ -824,7 +835,7 @@ export function createPlaybackEngine(deps) {
 
     if ((silentAutoplayPending || (wantPlaying && !st.isPlaying)) && wantPlaying && st.currentTrack) {
       silentAutoplayPending = false;
-      if (activeDeck.mode === 'webaudio' && activeDeck.waSource && activeDeck.waPendingAutoStart && sharedAudioCtx) {
+      if (activeDeck.mode === 'webaudio' && activeDeck.waSource && activeDeck.waPendingAutoStart && sharedAudioCtx && activeDeck.trackId === st.currentTrack.id) {
         activeDeck.waPendingAutoStart = false;
         activeDeck.waStartCtxTime = sharedAudioCtx.currentTime;
         activeDeck.waPlaying = true;
@@ -836,7 +847,7 @@ export function createPlaybackEngine(deps) {
         suppressBrowserMediaSession();
         return;
       }
-      if (activeDeck.hasLoadedSource()) {
+      if (isDeckAlignedWithTrack(activeDeck, st.currentTrack)) {
         activeDeck.setLevel(targetBgmVolume());
         activeDeck.playDeck().then(() => {
           if (!isAlive()) {
@@ -1350,6 +1361,9 @@ export function createPlaybackEngine(deps) {
       }
     } else if (incoming) {
       incoming.releaseBuffer();
+    } else if (!inPlace && outgoing && outgoing.isPaused() && (!failedTrack || outgoing.trackId !== failedTrack.id)) {
+      clearDeckFade(outgoing);
+      outgoing.releaseBuffer();
     }
 
     // 单曲循环严格锁歌：即使单曲瞬时失败也绝不跳到其他歌
@@ -2340,7 +2354,8 @@ export function createPlaybackEngine(deps) {
         st.currentTrack &&
         st.currentTrack.id === track.id &&
         activeDeck.hasLoadedSource() &&
-        !activeDeck.hasError()
+        !activeDeck.hasError() &&
+        activeDeck.trackId === track.id
       ) {
         if (!forceReplay && st.isPlaying && !activeDeck.isPaused()) {
           if (isUrlOriginTrack(track)) ensureActiveUrlTrackCacheRecorded(track);
@@ -2399,11 +2414,13 @@ export function createPlaybackEngine(deps) {
         clearDeckFade(standbyDeck);
         standbyDeck.releaseBuffer();
         clearDeckFade(activeDeck);
-        if (!activeDeck.isPaused()) {
+        if (activeDeck.trackId !== track.id) {
+          activeDeck.releaseBuffer();
+        } else if (!activeDeck.isPaused()) {
           activeDeck.pauseDeck();
         }
         if (!st.currentTrack || st.currentTrack.id !== track.id) {
-          store.setState({ currentTrack: track }, 'audio:manual_switching');
+          store.setState({ currentTrack: track, isPlaying: false }, 'audio:manual_switching');
         }
       }
 
@@ -2627,7 +2644,11 @@ export function createPlaybackEngine(deps) {
       clearDeckFade(standbyDeck);
       standbyDeck.releaseBuffer();
       clearDeckFade(activeDeck);
-      activeDeck.pauseDeck();
+      if (st.currentTrack && activeDeck.trackId && activeDeck.trackId !== st.currentTrack.id) {
+        activeDeck.releaseBuffer();
+      } else {
+        activeDeck.pauseDeck();
+      }
       store.setState({ isPlaying: false }, 'audio:paused');
       syncWebAudioProgressInterval();
       suppressBrowserMediaSession();
@@ -2642,7 +2663,11 @@ export function createPlaybackEngine(deps) {
     tryResumeSharedAudioContext();
     activeDeck.unlockChannels();
     standbyDeck.unlockChannels();
-    if (st.currentTrack && activeDeck.hasLoadedSource() && !activeDeck.hasError()) {
+    if (st.currentTrack && activeDeck.hasLoadedSource() && activeDeck.trackId !== st.currentTrack.id) {
+      clearDeckFade(activeDeck);
+      activeDeck.releaseBuffer();
+    }
+    if (isDeckAlignedWithTrack(activeDeck, st.currentTrack)) {
       if (isTrueLocalOriginalLinkTrack(st.currentTrack) && !getPackTavernDiskPath(st.currentTrack)) {
         const liveLocalCheck = await resolvePlayableSource(st.currentTrack, false);
         if (!liveLocalCheck) {
@@ -2841,8 +2866,7 @@ export function createPlaybackEngine(deps) {
       if (
         (backgroundResumePending || (wantPlaying && activeDeck.isPaused())) &&
         !st.settings.pauseOnBackground &&
-        st.currentTrack &&
-        activeDeck.hasLoadedSource()
+        isDeckAlignedWithTrack(activeDeck, st.currentTrack)
       ) {
         backgroundResumePending = false;
         wantPlaying = true;
@@ -2866,7 +2890,7 @@ export function createPlaybackEngine(deps) {
       if (!pausedByBackground) return;
       pausedByBackground = false;
       if (!st.settings.pauseOnBackground) return;
-      if (st.currentTrack && activeDeck.hasLoadedSource()) {
+      if (isDeckAlignedWithTrack(activeDeck, st.currentTrack)) {
         wantPlaying = true;
         activeDeck.setLevel(targetBgmVolume());
         activeDeck.playDeck().then(() => {
@@ -2961,6 +2985,17 @@ export function createPlaybackEngine(deps) {
       }
 
       if (!st.currentTrack) return;
+      if (activeDeck.trackId && activeDeck.trackId !== st.currentTrack.id) {
+        if (!playLoadInFlight) {
+          clearDeckFade(activeDeck);
+          activeDeck.releaseBuffer();
+          if (st.isPlaying) {
+            store.setState({ isPlaying: false }, 'audio:watchdog_release_misaligned');
+            syncWebAudioProgressInterval();
+          }
+        }
+        return;
+      }
 
       if (activeDeck.mode === 'webaudio') {
         checkWebAudioLoopAndUrlCache(st);

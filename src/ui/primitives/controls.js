@@ -9,12 +9,12 @@
  *   triggerLocalAudioOrPackPicker, withAsyncActionLock
  */
 
-import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.0.0';
+import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.0.1';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   getTrustedPlatformGuideGroups
-} from '../../security/platform-whitelist.js?v=1.0.0';
-import { el } from './dom.js?v=1.0.0';
+} from '../../security/platform-whitelist.js?v=1.0.1';
+import { el } from './dom.js?v=1.0.1';
 
 export function createSoundWaveIcon(isPlaying, extraClass = '') {
   const cls = `am-eq-bars${isPlaying ? ' playing' : ''}${extraClass ? ` ${extraClass}` : ''}`;

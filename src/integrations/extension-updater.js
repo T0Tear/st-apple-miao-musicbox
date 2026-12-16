@@ -11,10 +11,10 @@ import {
   VERSION,
   BUILTIN_EXT_GITHUB_REPO_URL,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=1.0.0';
-import { compareSemverStrings } from '../core/utils.js?v=1.0.0';
-import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.0.0';
-import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.0.0';
+} from '../core/constants.js?v=1.0.1';
+import { compareSemverStrings } from '../core/utils.js?v=1.0.1';
+import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.0.1';
+import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.0.1';
 
 function isRetiredLegacyRepoUrl(rawUrl) {
   const gh = parseGitHubOwnerRepo(rawUrl);
@@ -327,12 +327,10 @@ export function createExtensionUpdater({
             remoteUrl,
             statusType: hasUpd ? 'update_available' : effectiveNeedReload ? 'updated' : 'up_to_date',
             message: hasUpd
-              ? `🎉 检测到新版本${remoteManifestVer ? ` v${remoteManifestVer}` : ''}（当前运行 v${VERSION}${
-                  remoteHash ? ` · 最新提交 ${remoteHash}` : ''
-                }）。不会自动强制更新，你可点击下方按钮自行确认是否更新。`
+              ? `🎉 检测到新版本${remoteManifestVer ? ` v${remoteManifestVer}` : ''}（当前运行 v${VERSION}）。不会自动强制更新，你可点击下方按钮自行确认是否更新。`
               : effectiveNeedReload
               ? `✅ 本地插件文件已升级至${verShow ? ` v${verShow}` : '最新版'}（当前网页内存仍为 v${VERSION}），请点击下方「清理缓存并刷新生效」加载新版！`
-              : `✅ 当前已是最新版本 v${VERSION}${localHash ? `（${localHash}）` : ''}`
+              : `✅ 当前已是最新版本 v${VERSION}`
           }
         }, 'updater:git_result');
 
@@ -375,7 +373,7 @@ export function createExtensionUpdater({
               ? `🎉 检测到新版本 v${remoteVer}（当前运行 v${VERSION}）！你可点击下方按钮确认前往官方 GitHub 获取最新版，也可通过酒馆「扩展 -> 安装扩展」覆盖升级。`
               : effectiveNeedReload
               ? `✅ 本地磁盘已安装新版 v${localDiskManifestVer}（当前内存仍为 v${VERSION}），点击下方按钮清理模块缓存并刷新即可生效！`
-              : `✅ 当前已是最新版本 v${VERSION}（已与官方仓库 v${remoteVer} 比对一致）`
+              : `✅ 当前已是最新版本 v${VERSION}`
           }
         }, 'updater:zip_result');
 
@@ -527,8 +525,6 @@ export function createExtensionUpdater({
         ? `v${postUpdateLocalVer}`
         : latestCur.remoteVersion
         ? `v${latestCur.remoteVersion}`
-        : newShortHash
-        ? `提交 ${newShortHash}`
         : '最新版本';
 
       store.setState({

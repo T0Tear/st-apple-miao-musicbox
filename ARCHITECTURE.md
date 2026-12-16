@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — 苹果喵音乐盒 v1.0.0 软件架构与多 AI 协作契约
+# ARCHITECTURE.md — 苹果喵音乐盒 v1.0.1 软件架构与多 AI 协作契约
 
 > **致后续接手的 AI 助手（Claude / Gemini / ChatGPT 等）**：
 > 在修改本项目任何代码之前，请务必完整阅读本文档。本项目由非程序员项目主理人通过多 AI 接力维护，**架构清晰度、历史数据 100% 向后兼容、零构建原生运行（Zero-Build Native ES Modules）以及 96 项既有功能零删减** 是不可逾越的最高工程红线。

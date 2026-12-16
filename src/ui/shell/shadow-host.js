@@ -24,7 +24,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.0.0';
+} from '../../core/constants.js?v=1.0.1';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -32,48 +32,48 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.0.0';
+} from '../../core/utils.js?v=1.0.1';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.0';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.0';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.0';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.0';
+} from '../../storage/tavern-disk-store.js?v=1.0.1';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.1';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.1';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.1';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.0.0';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.0';
+} from '../../integrations/st-context.js?v=1.0.1';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.1';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.0.0';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.0';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.0';
+} from '../theme/theme-sync.js?v=1.0.1';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.1';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.1';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.0.0';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.0';
+} from '../primitives/controls.js?v=1.0.1';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.1';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.0.0';
+} from './floating-orb.js?v=1.0.1';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.0.0';
+} from './mini-bar.js?v=1.0.1';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -81,12 +81,12 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.0.0';
+} from './modal-chrome.js?v=1.0.1';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace
-} from '../views/library-view.js?v=1.0.0';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.0';
+} from '../views/library-view.js?v=1.0.1';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.1';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -95,8 +95,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.0.0';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.0.0';
+} from '../views/cache-view.js?v=1.0.1';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.0.1';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -1027,8 +1027,6 @@ export function createShadowUiShell({
         const updSnap = st.extUpdateStatus || {};
         const targetLbl = updSnap.remoteVersion
           ? `v${updSnap.remoteVersion}`
-          : updSnap.remoteCommit
-          ? `提交 ${updSnap.remoteCommit}`
           : '最新版本';
         store.setState({
           activeSubModal: {
@@ -1710,7 +1708,8 @@ export function createShadowUiShell({
           st.currentTrack.id === trk.id &&
           activeDeck &&
           activeDeck.hasLoadedSource() &&
-          !activeDeck.hasError()
+          !activeDeck.hasError() &&
+          activeDeck.trackId === trk.id
         ) {
           await playbackEngine.togglePlayPause();
         } else {

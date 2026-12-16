@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.0.0';
+} from '../../core/constants.js?v=1.0.1';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.0.0';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.0';
+} from '../../core/utils.js?v=1.0.1';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.1';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.0.0';
-import { el, svgEl } from '../primitives/dom.js?v=1.0.0';
+} from '../theme/palettes.js?v=1.0.1';
+import { el, svgEl } from '../primitives/dom.js?v=1.0.1';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.0.0';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.0';
+} from '../primitives/controls.js?v=1.0.1';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.1';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -237,7 +237,7 @@ function renderUserManualFoldNode(state) {
                 }
               },
               [
-                el('div', { style: { fontWeight: '700', color: 'var(--active-pill-fg, var(--accent-fg))' } }, '💌 创作者自述（by 苹果&喵喵）'),
+                el('div', { style: { fontWeight: '700', color: 'var(--active-pill-fg, var(--accent-fg))' } }, '💌 创作者自述（by 苹果糖&喵喵）'),
                 el('div', null, '因为希望玩卡时能听到作者精选的歌，沉浸式体验故事，所以我们制作了这个插件。'),
                 el('div', null, '如果每位作者都通过本插件为角色卡植入了歌曲，那么玩家换卡即可自动播放专属配乐，真正实现背景音乐无缝衔接的“多卡一键通”。'),
                 el('div', { style: { marginTop: '2px', paddingTop: '5px', borderTop: '1px dashed var(--border)', display: 'flex', flexDirection: 'column', gap: '3px' } }, [
@@ -365,12 +365,12 @@ function renderDisclaimerFoldNode(state) {
                   fontWeight: '700'
                 }
               },
-              '原创版权声明：本插件由「苹果 & 喵喵」原创开发并免费发布。未经原作者事前明确授权，严禁任何形式的二传、二改、拆解换皮，严禁一切直接或间接的商业变现行为。'
+              '原创版权声明：本插件由「苹果糖 & 喵喵」原创开发并免费发布。未经原作者事前明确授权，严禁任何形式的二传、二改、拆解换皮，严禁一切直接或间接的商业变现行为。'
             ),
             el('div', null, [
               '1. ',
               el('b', { style: { color: 'var(--fg)' } }, '软件著作权、非商业使用许可与写卡分享边界'),
-              '：《苹果喵音乐盒》的全部源代码、界面视觉设计、交互架构、原创矢量图标及配套文档均归原作者（苹果 & 喵喵）所有，受著作权法与相关法律法规保护，仅授权个人用户在非商业性质的 SillyTavern 娱乐与交流中免费使用。',
+              '：《苹果喵音乐盒》的全部源代码、界面视觉设计、交互架构、原创矢量图标及配套文档均归原作者（苹果糖 & 喵喵）所有，受著作权法与相关法律法规保护，仅授权个人用户在非商业性质的 SillyTavern 娱乐与交流中免费使用。',
               '我们欢迎角色卡创作者使用本插件内置的「随卡打包」或「独立音乐包（.bgmpack.json）」功能，在',
               el('b', { style: { color: 'var(--fg)' } }, '完全免费、非商业'),
               '的前提下向玩家分享配乐角色卡或歌单包（须注明配合官方原版插件使用，不得将本插件安装包本体捆绑二次分发）。',

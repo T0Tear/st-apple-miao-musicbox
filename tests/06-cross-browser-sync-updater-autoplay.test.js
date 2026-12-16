@@ -5,15 +5,15 @@ import {
   ROOT_HOST_ID,
   SERVER_LIBRARY_CATALOG_FILE,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.0.0';
-import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=1.0.0';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.0.0';
-import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=1.0.0';
-import { createHostController } from '../index.js?v=1.0.0';
+} from '../src/core/constants.js?v=1.0.1';
+import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=1.0.1';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.0.1';
+import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=1.0.1';
+import { createHostController } from '../index.js?v=1.0.1';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.0.0';
+} from './helpers/mock-browser-env.js?v=1.0.1';
 
 test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：模拟换新浏览器后本地导入歌曲、URL 链接、自定义分类与删歌墓碑跨端同步收敛', async () => {
   const env = installMockBrowserEnv();
@@ -1273,12 +1273,12 @@ test('v8.0.3 六项修复全面验收：删全局缓存后免刷新复听即时�
     const hostEl = env.document.getElementById(ROOT_HOST_ID);
     const sr = hostEl.shadowRoot;
 
-    // 1) 检查设置页：创作者自述（by 苹果&喵喵） & 默认 15 天文案
+    // 1) 检查设置页：创作者自述（by 苹果糖&喵喵） & 默认 15 天文案
     ctrl.openModal('plot');
     store.setState({ expandedSettingSecs: { ext_update: true, ext_user_manual: true, playback: true } });
     uiShell.refreshUI({ forceFullBody: true });
     const settingsBodyText = sr.querySelector('[data-region="body"]').textContent;
-    assert.equal(settingsBodyText.includes('💌 创作者自述（by 苹果&喵喵）'), true, '创作者自述后必须带有（by 苹果&喵喵）');
+    assert.equal(settingsBodyText.includes('💌 创作者自述（by 苹果糖&喵喵）'), true, '创作者自述后必须带有（by 苹果糖&喵喵）');
     assert.equal(settingsBodyText.includes('默认 15 天'), true, '设置页 URL 缓存清理天数说明应为默认 15 天');
 
     // 2) 去曲库 -> 全局音乐：先播放第 1 首 URL 歌，验证已写入缓存

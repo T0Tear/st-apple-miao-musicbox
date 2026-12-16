@@ -805,6 +805,7 @@ export function createAudioDeck(opts = {}) {
       this.waLoopBaseSec = 0;
       this.waCompletedLoops = 0;
       this.mode = 'none';
+      this.trackId = null;
       this.onEndedCb = null;
       this.onTimeCb = null;
       this.onProgressCb = null;

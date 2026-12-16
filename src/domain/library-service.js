@@ -17,7 +17,7 @@ import {
   GLOBAL_CHAR_FAV_FOLDER_LABEL,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES
-} from '../core/constants.js?v=1.0.0';
+} from '../core/constants.js?v=1.0.1';
 import {
   isUnsafeObjKey,
   sanitizeScopedFolderId,
@@ -31,13 +31,13 @@ import {
   formatBytes,
   compareTextByInitialAndPinyin,
   getTrackCollectOrAddTimestamp
-} from '../core/utils.js?v=1.0.0';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.0';
+} from '../core/utils.js?v=1.0.1';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.1';
 import {
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.0';
+} from '../security/url-policy-guard.js?v=1.0.1';
 import {
   readBlobAsArrayBuffer,
   getSafeCanonicalDiskFileName,
@@ -48,12 +48,12 @@ import {
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.0';
+} from '../storage/tavern-disk-store.js?v=1.0.1';
 import {
   buildFolderContentSignature,
   getFoldersVisibleForScope
-} from '../storage/folder-repository.js?v=1.0.0';
-import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.0.0';
+} from '../storage/folder-repository.js?v=1.0.1';
+import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.0.1';
 
 /**
  * 【Bug 5 关键修复】统一解析当前曲库操作的作用域目标：

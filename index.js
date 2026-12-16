@@ -7,29 +7,29 @@
  * @publicExports createHostController, setExtensionEnabled, bootExtension, scheduleBoot
  */
 
-import { VERSION } from './src/core/constants.js?v=1.0.0';
-import { createEventBus } from './src/core/event-bus.js?v=1.0.0';
-import { createAppStore } from './src/core/store.js?v=1.0.0';
-import { createNotifier } from './src/core/logger.js?v=1.0.0';
+import { VERSION } from './src/core/constants.js?v=1.0.1';
+import { createEventBus } from './src/core/event-bus.js?v=1.0.1';
+import { createAppStore } from './src/core/store.js?v=1.0.1';
+import { createNotifier } from './src/core/logger.js?v=1.0.1';
 
-import { createIdbAdapter } from './src/storage/idb-adapter.js?v=1.0.0';
-import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=1.0.0';
-import { createTrackRepository } from './src/storage/track-repository.js?v=1.0.0';
-import { createFolderRepository } from './src/storage/folder-repository.js?v=1.0.0';
-import { createSettingsRepository } from './src/storage/settings-repository.js?v=1.0.0';
-import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=1.0.0';
-import { createMigrationManager } from './src/storage/migration-manager.js?v=1.0.0';
+import { createIdbAdapter } from './src/storage/idb-adapter.js?v=1.0.1';
+import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=1.0.1';
+import { createTrackRepository } from './src/storage/track-repository.js?v=1.0.1';
+import { createFolderRepository } from './src/storage/folder-repository.js?v=1.0.1';
+import { createSettingsRepository } from './src/storage/settings-repository.js?v=1.0.1';
+import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=1.0.1';
+import { createMigrationManager } from './src/storage/migration-manager.js?v=1.0.1';
 
-import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=1.0.0';
-import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=1.0.0';
-import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=1.0.0';
-import { createPlaybackEngine } from './src/audio/playback-engine.js?v=1.0.0';
+import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=1.0.1';
+import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=1.0.1';
+import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=1.0.1';
+import { createPlaybackEngine } from './src/audio/playback-engine.js?v=1.0.1';
 
-import { createFloorHistoryService } from './src/domain/floor-history.js?v=1.0.0';
-import { createPlotDirectorService } from './src/domain/plot-director.js?v=1.0.0';
-import { createLibraryService } from './src/domain/library-service.js?v=1.0.0';
-import { createCardBundleService } from './src/domain/card-bundle-service.js?v=1.0.0';
-import { createMusicPackService } from './src/domain/music-pack-service.js?v=1.0.0';
+import { createFloorHistoryService } from './src/domain/floor-history.js?v=1.0.1';
+import { createPlotDirectorService } from './src/domain/plot-director.js?v=1.0.1';
+import { createLibraryService } from './src/domain/library-service.js?v=1.0.1';
+import { createCardBundleService } from './src/domain/card-bundle-service.js?v=1.0.1';
+import { createMusicPackService } from './src/domain/music-pack-service.js?v=1.0.1';
 
 import {
   getSTContext,
@@ -38,18 +38,18 @@ import {
   collectAliveCharKeySet,
   getExtensionConfig,
   saveExtensionConfig
-} from './src/integrations/st-context.js?v=1.0.0';
-import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=1.0.0';
-import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=1.0.0';
-import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=1.0.0';
+} from './src/integrations/st-context.js?v=1.0.1';
+import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=1.0.1';
+import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=1.0.1';
+import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=1.0.1';
 import {
   syncWandMenuButtonVisibility,
   mountExtensionPanelAndWandMenu
-} from './src/integrations/ext-panel-wand.js?v=1.0.0';
-import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=1.0.0';
+} from './src/integrations/ext-panel-wand.js?v=1.0.1';
+import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=1.0.1';
 
-import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=1.0.0';
-import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=1.0.0';
+import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=1.0.1';
+import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=1.0.1';
 
 const SCRIPT_META_URL = typeof import.meta !== 'undefined' && import.meta.url ? import.meta.url : '';
 
