@@ -6,7 +6,7 @@
  * @dependencies ../../core/constants.js, ../../core/utils.js, ../../storage/tavern-disk-store.js,
  *   ../../storage/folder-repository.js, ../../domain/library-service.js, ../../integrations/st-context.js,
  *   ../theme/palettes.js, ../primitives/dom.js, ../primitives/controls.js
- * @publicExports filterTracksByFolderAndSearch, getTrackSearchableCharNames, renderLibraryTabDom, patchLibraryTrackListInPlace
+ * @publicExports filterTracksByFolderAndSearch, getTrackSearchableCharNames, createUrlLoadingPillNode, syncUrlLoadingPillsInDom, renderLibraryTabDom, patchLibraryTrackListInPlace
  */
 
 import {
@@ -15,32 +15,32 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   GLOBAL_CHAR_FAV_FOLDER_LABEL
-} from '../../core/constants.js?v=1.0.4';
+} from '../../core/constants.js?v=1.0.5';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=1.0.4';
+} from '../../core/utils.js?v=1.0.5';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.4';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.4';
+} from '../../storage/tavern-disk-store.js?v=1.0.5';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.5';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=1.0.4';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.0.4';
-import { UI_ICONS } from '../theme/palettes.js?v=1.0.4';
+} from '../../domain/library-service.js?v=1.0.5';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.0.5';
+import { UI_ICONS } from '../theme/palettes.js?v=1.0.5';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=1.0.4';
+} from '../primitives/dom.js?v=1.0.5';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,9 +49,69 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.0.4';
+} from '../primitives/controls.js?v=1.0.5';
 
 const TRACK_CHUNK_SIZE = 80;
+
+export function createUrlLoadingPillNode(trackId, rawPct) {
+  const pct = Math.max(1, Math.min(100, Math.round(Number(rawPct) || 1)));
+  return el(
+    'span',
+    {
+      className: 'tag-pill url-loading-pill',
+      dataset: { role: 'url-loading-pill', trackId: String(trackId || '') },
+      title: `正在加载外链音频（${pct}%），加载完成后自动消失`
+    },
+    `⏳ 加载中 ${pct}%`
+  );
+}
+
+export function syncUrlLoadingPillsInDom(rootEl, progressMap) {
+  if (!rootEl) return;
+  const map = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  const existingPills = rootEl.querySelectorAll('[data-role="url-loading-pill"]');
+  const handledIds = new Set();
+  for (let i = 0; i < existingPills.length; i++) {
+    const pill = existingPills[i];
+    const tid = pill.getAttribute('data-track-id') || '';
+    const rawPct = tid ? Number(map[tid]) || 0 : 0;
+    if (!tid || rawPct <= 0) {
+      pill.remove();
+    } else {
+      const pct = Math.max(1, Math.min(100, Math.round(rawPct)));
+      const nextTxt = `⏳ 加载中 ${pct}%`;
+      if (pill.textContent !== nextTxt) {
+        pill.textContent = nextTxt;
+      }
+      pill.setAttribute('title', `正在加载外链音频（${pct}%），加载完成后自动消失`);
+      handledIds.add(tid);
+    }
+  }
+
+  const activeIds = Object.keys(map);
+  if (activeIds.length === 0) return;
+  let cardsCache = null;
+  for (let j = 0; j < activeIds.length; j++) {
+    const tid = activeIds[j];
+    if (handledIds.has(tid)) continue;
+    const rawPct = Number(map[tid]) || 0;
+    if (rawPct <= 0) continue;
+    if (!cardsCache) cardsCache = rootEl.querySelectorAll('[data-track-card]');
+    for (let ci = 0; ci < cardsCache.length; ci++) {
+      const card = cardsCache[ci];
+      if (card.getAttribute('data-track-card') !== tid) continue;
+      const titleRow = card.querySelector('[data-role="track-title-row"]');
+      if (!titleRow) continue;
+      const newPill = createUrlLoadingPillNode(tid, rawPct);
+      const titleSpan = titleRow.querySelector('.ttitle');
+      if (titleSpan && typeof titleSpan.insertAdjacentElement === 'function') {
+        titleSpan.insertAdjacentElement('afterend', newPill);
+      } else {
+        titleRow.appendChild(newPill);
+      }
+    }
+  }
+}
 
 export function getTrackSearchableCharNames(t) {
   if (!t) return '';
@@ -780,6 +840,13 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
       ? el('span', { className: 'tag-pill' }, `已听 ${playCntVal} 次`)
       : null;
 
+  const rawUrlLoadPct =
+    state.urlLoadingProgress && isUrlOriginTrack(t)
+      ? Number(state.urlLoadingProgress[t.id]) || 0
+      : 0;
+  const urlLoadingBadge =
+    rawUrlLoadPct > 0 ? createUrlLoadingPillNode(t.id, rawUrlLoadPct) : null;
+
   // 只在作者模式下的歌名旁边用标签显示具体不可播放原因（普通模式下仅歌名字体变红提示，不显示原因标签）
   const authorTitleReasonBadge =
     state.authorMode && isLocalUnplayable
@@ -810,14 +877,17 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
         el('div', { className: 'track-main-row', dataset: { act: 'play-track', id: t.id } }, [
           el('div', { className: 'track-left' }, [
             leftPlayPillNode,
-            el(
-              'span',
-              {
-                className: titleCls,
-                title: isLocalUnplayable ? '该本地歌曲当前无法播放（开启作者模式可查看具体原因或补选音频）' : ''
-              },
-              `${t.isDefault ? '⭐ ' : ''}${t.title || '未命名曲目'}`
-            )
+            el('div', { className: 'track-title-row', dataset: { role: 'track-title-row' } }, [
+              el(
+                'span',
+                {
+                  className: titleCls,
+                  title: isLocalUnplayable ? '该本地歌曲当前无法播放（开启作者模式可查看具体原因或补选音频）' : ''
+                },
+                `${t.isDefault ? '⭐ ' : ''}${t.title || '未命名曲目'}`
+              ),
+              urlLoadingBadge
+            ])
           ]),
           el('div', { className: 'tbadges tbadges-right', dataset: { role: 'track-sub-badges' } }, [
             originCardBadge,
@@ -981,8 +1051,9 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
         el('div', { className: 'track-left' }, [
           leftPlayPillNode,
           el('div', { className: 'track-meta' }, [
-            el('div', { className: 'track-title-row' }, [
+            el('div', { className: 'track-title-row', dataset: { role: 'track-title-row' } }, [
               el('span', { className: titleCls }, t.title || '未命名曲目'),
+              urlLoadingBadge,
               authorTitleReasonBadge
             ]),
             el('div', { className: 'tbadges', dataset: { role: 'track-sub-badges' } }, [

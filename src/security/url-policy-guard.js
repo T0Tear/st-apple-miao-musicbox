@@ -2,7 +2,7 @@
  * @module src/security/url-policy-guard
  * @layer Security (Layer 2A)
  * @responsibility 三大场景（个人自用导入 / 作者角色卡打包 / 玩家角色卡解包）差异化 URL 安全策略引擎与私有签名防外泄探测
- * @dependencies ../core/constants.js, ./url-normalizer.js, ./platform-whitelist.js
+ * @dependencies ../core/constants.js, ./url-normalizer.js, ./platform-whitelist.js, ./audio-content-validator.js
  * @publicExports FORBIDDEN_HTTP_PORTS, FORBIDDEN_INTERNAL_HOST_SUFFIXES, SENSITIVE_URL_QUERY_KEYS,
  *   hasSensitiveUrlCredentialsOrSignature, inspectPublicHttpUrlSecurity, detectWebpageOrNonAudioUrlReason,
  *   isPublicHttpUrl, isSafeSameOriginAudioPath, isValidAudioUrl, buildTrustedPlatformHttpsUpgradeCandidate,
@@ -15,10 +15,10 @@ import {
   MAX_IMPORT_PACK_AUDIO_BYTES,
   MAX_BACKUP_TRACKS,
   MAX_BACKUP_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.0.4';
-import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.0.4';
-import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.0.4';
-import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.0.4';
+} from '../core/constants.js?v=1.0.5';
+import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.0.5';
+import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.0.5';
+import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.0.5';
 
 // 70+ 高危非 HTTP 与内网服务端口（即使在个人自用模式也严禁连接）
 export const FORBIDDEN_HTTP_PORTS = new Set([

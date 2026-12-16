@@ -6,7 +6,7 @@
  * @publicExports createAppStore, createInitialAppState
  */
 
-import { buildFactoryDefaultSettings } from './constants.js?v=1.0.4';
+import { buildFactoryDefaultSettings } from './constants.js?v=1.0.5';
 
 export function createInitialAppState(initialCharInfo) {
   return {
@@ -49,6 +49,7 @@ export function createInitialAppState(initialCharInfo) {
     editingTrackId: null,
     editUrlTipOpenId: null,
     downloadingTrackId: null,
+    urlLoadingProgress: {},        // 外链音频实时加载进度映射 { [trackId]: 1..100 }（加载完毕后自动消失）
     urlDrawerOpen: false,
     urlGuideOpen: false,
     urlNewFolderOpen: false,

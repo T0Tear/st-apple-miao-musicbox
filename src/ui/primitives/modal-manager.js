@@ -3,14 +3,15 @@
  * @layer UI Presentation (Layer 5)
  * @responsibility 统一子弹窗渲染器（纯安全 DOM 构建）：插件版本手动确认更新弹窗、出厂重置确认、角色卡导出格式选择、
  *   作者随卡打包预检结果汇总、本地音乐体积内嵌确认、缓存页「删除本地导入」双轮高危确认弹窗
- * @dependencies ../../core/utils.js, ../theme/palettes.js, ./dom.js, ./controls.js
+ * @dependencies ../../core/constants.js, ../../core/utils.js, ../theme/palettes.js, ./dom.js, ./controls.js
  * @publicExports syncSubModalDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=1.0.4';
-import { UI_ICONS } from '../theme/palettes.js?v=1.0.4';
-import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.0.4';
-import { createSupportedUrlGuideNode } from './controls.js?v=1.0.4';
+import { VERSION } from '../../core/constants.js?v=1.0.5';
+import { formatBytes } from '../../core/utils.js?v=1.0.5';
+import { UI_ICONS } from '../theme/palettes.js?v=1.0.5';
+import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.0.5';
+import { createSupportedUrlGuideNode } from './controls.js?v=1.0.5';
 
 function buildCloseHeaderBtn() {
   return el(
@@ -26,7 +27,7 @@ function buildCloseHeaderBtn() {
 }
 
 function renderExtUpdateConfirmCard(subModal) {
-  const curVer = String((subModal && subModal.currentVersion) || '8.0.0');
+  const curVer = String((subModal && subModal.currentVersion) || VERSION);
   const targetVer = String((subModal && subModal.targetVersionLabel) || '最新版本');
   const canApi = Boolean(subModal && subModal.canApiUpdate);
 

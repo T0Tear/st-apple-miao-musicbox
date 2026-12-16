@@ -1,7 +1,7 @@
 /**
  * @module src/ui/shell/modal-chrome
  * @layer UI Presentation (Layer 5)
- * @responsibility 主窗口头部外壳（Topbar `苹果喵 8.0.0`、更新小红点、快捷缩放/窗口尺寸抽屉、
+ * @responsibility 主窗口头部外壳（Topbar `苹果喵 1.0.5`、更新小红点、快捷缩放/窗口尺寸抽屉、
  *   参考包通栏无框底色播放栏：最左旋转黑胶唱片 + 完整歌名 + 精致紧凑圆形按键组，展开后仅显示角色名或全局音乐）
  * @dependencies ../../core/constants.js, ../../core/utils.js,
  *   ../theme/palettes.js, ../primitives/dom.js, ../primitives/controls.js, ./floating-orb.js
@@ -13,16 +13,16 @@ import {
   VERSION,
   EXT_TOPBAR_SHORT_NAME,
   LOOP_META
-} from '../../core/constants.js?v=1.0.4';
-import { formatTime } from '../../core/utils.js?v=1.0.4';
-import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.0.4';
-import { el, svgEl } from '../primitives/dom.js?v=1.0.4';
+} from '../../core/constants.js?v=1.0.5';
+import { formatTime } from '../../core/utils.js?v=1.0.5';
+import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.0.5';
+import { el, svgEl } from '../primitives/dom.js?v=1.0.5';
 import {
   createSoundWaveIcon,
   createCustomSlider,
   updateCustomSliderDom
-} from '../primitives/controls.js?v=1.0.4';
-import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.0.4';
+} from '../primitives/controls.js?v=1.0.5';
+import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.0.5';
 
 export function shouldShowExtUpdateRedDot(state) {
   return Boolean(

@@ -3,8 +3,9 @@
  * @layer Audio Engine (Layer 3A)
  * @responsibility 双通道交叉淡入淡出播放引擎、零点击自播、WebAudio 热升级、4 种循环模式、单曲循环锁歌、预热缓冲、失败自动回退与看门狗
  *   （含 Bug 1 trackId 双重核验修复 & Bug 2 删除正在播放歌曲平滑续播下一首且不误锁自播修复）
- * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ../security/url-policy-guard.js,
- *   ../storage/tavern-disk-store.js, ./audio-deck.js, ./autoplay-unlock.js, ./tts-ducking.js
+ * @dependencies ../core/constants.js, ../core/logger.js, ../core/utils.js, ../security/url-normalizer.js,
+ *   ../security/url-policy-guard.js, ../security/audio-content-validator.js, ../storage/tavern-disk-store.js,
+ *   ./audio-deck.js, ./autoplay-unlock.js, ./tts-ducking.js
  * @publicExports createPlaybackEngine
  */
 
@@ -19,20 +20,20 @@ import {
   MOBILE_STREAM_FALLBACK_COMPRESSED_BYTES,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.0.4';
+} from '../core/constants.js?v=1.0.5';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.0.4';
-import { isFatalSecurityFetchError } from '../core/logger.js?v=1.0.4';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.4';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.4';
+} from '../security/audio-content-validator.js?v=1.0.5';
+import { isFatalSecurityFetchError } from '../core/logger.js?v=1.0.5';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.5';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.4';
+} from '../security/url-policy-guard.js?v=1.0.5';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -42,7 +43,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.4';
+} from '../storage/tavern-disk-store.js?v=1.0.5';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -51,9 +52,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.0.4';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.4';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.4';
+} from './audio-deck.js?v=1.0.5';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.5';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.5';
 
 export function createPlaybackEngine(deps) {
   const {
@@ -145,8 +146,364 @@ export function createPlaybackEngine(deps) {
   const failedTrackIdsInChain = new Set();
   // 当前会话已确认「禁止跨域 fetch 但支持浏览器原生 <audio> 直连流式播放」的个人外链集合，后续复播 0ms 直达流式免除重复等待
   const sessionCorsStreamOnlyUrls = new Set();
+  let activePlayLoadingTrackId = '';
+  const activeUrlLoadSessions = new Map();
   const playHistoryStack = [];
   const lastPlayCountRecordedAt = Object.create(null);
+
+  function collectTrackIdsMatchingNormUrl(normU, primaryTrackId = '') {
+    const ids = new Set();
+    if (primaryTrackId) ids.add(primaryTrackId);
+    if (normU && store) {
+      const st = store.getState();
+      const scan = (arr) => {
+        if (!Array.isArray(arr)) return;
+        for (let i = 0; i < arr.length; i++) {
+          const item = arr[i];
+          if (item && item.id && isUrlOriginTrack(item)) {
+            if (normalizeAudioUrl(item.url || item.originalUrl || '') === normU) {
+              ids.add(item.id);
+            }
+          }
+        }
+      };
+      scan(st.allTracksCache);
+      scan(st.tracks);
+    }
+    return Array.from(ids);
+  }
+
+  function flushUrlLoadProgressToStore(normU, primaryTrackId, pctOrNull) {
+    if (isDestroyed || !store) return;
+    const ids = collectTrackIdsMatchingNormUrl(normU, primaryTrackId);
+    if (ids.length === 0) return;
+    const curMap = store.getState().urlLoadingProgress || {};
+    let changed = false;
+    const nextMap = Object.assign({}, curMap);
+    for (let i = 0; i < ids.length; i++) {
+      const tid = ids[i];
+      if (pctOrNull === null || pctOrNull <= 0) {
+        if (Object.prototype.hasOwnProperty.call(nextMap, tid)) {
+          delete nextMap[tid];
+          changed = true;
+        }
+      } else {
+        const cleanPct = Math.max(1, Math.min(100, Math.round(pctOrNull)));
+        if (nextMap[tid] !== cleanPct) {
+          nextMap[tid] = cleanPct;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      store.setState({ urlLoadingProgress: nextMap }, 'audio:url_load_progress');
+    }
+  }
+
+  function clearSessionTimers(sess) {
+    if (!sess) return;
+    if (sess.trickleTimer) {
+      clearInterval(sess.trickleTimer);
+      sess.trickleTimer = null;
+    }
+    if (sess.pendingFlushTimer) {
+      clearTimeout(sess.pendingFlushTimer);
+      sess.pendingFlushTimer = null;
+    }
+    if (sess.pendingFlushTimer) {
+      clearTimeout(sess.pendingFlushTimer);
+      sess.pendingFlushTimer = null;
+    }
+    if (sess.hideTimer) {
+      clearTimeout(sess.hideTimer);
+      sess.hideTimer = null;
+    }
+  }
+
+  function ensureActiveUrlLoadSession(track, ownerTag, forceVisibleStart = false) {
+    if (!track || !isUrlOriginTrack(track) || isDestroyed) return null;
+    const normU = normalizeAudioUrl(track.url || track.originalUrl || '');
+    if (!normU) return null;
+
+    let sess = activeUrlLoadSessions.get(normU);
+    if (sess && sess.completed) {
+      clearSessionTimers(sess);
+      activeUrlLoadSessions.delete(normU);
+      sess = null;
+    }
+    if (!sess) {
+      const alreadyWarm = Boolean(
+        webAudioBufferLru.has(`url:${normU}`) || isBrowserCachedUrlTrack(track)
+      );
+      sess = {
+        normUrl: normU,
+        primaryTrackId: track.id,
+        owners: new Set(),
+        visible: false,
+        completed: false,
+        pct: 0,
+        lastFlushedPct: 0,
+        lastFlushAt: 0,
+        trickleTimer: null,
+        pendingFlushTimer: null,
+        hideTimer: null,
+        cancelSilentProbe: null
+      };
+      activeUrlLoadSessions.set(normU, sess);
+      if (forceVisibleStart || !alreadyWarm) {
+        activateUrlLoadSessionVisibility(sess);
+      }
+    } else if (track.id) {
+      sess.primaryTrackId = track.id;
+      if (forceVisibleStart && !sess.visible) {
+        activateUrlLoadSessionVisibility(sess);
+      } else if (sess.visible && sess.pct > 0) {
+        flushUrlLoadProgressToStore(sess.normUrl, sess.primaryTrackId, sess.pct);
+      }
+    }
+    if (ownerTag) sess.owners.add(ownerTag);
+    return sess;
+  }
+
+  function activateUrlLoadSessionVisibility(sess) {
+    if (!sess || sess.visible || sess.completed || isDestroyed) return;
+    sess.visible = true;
+    sess.pct = Math.max(1, sess.pct || 1);
+    sess.lastFlushedPct = sess.pct;
+    sess.lastFlushAt = Date.now();
+    flushUrlLoadProgressToStore(sess.normUrl, sess.primaryTrackId, sess.pct);
+    if (!sess.trickleTimer) {
+      sess.trickleTimer = setInterval(() => {
+        if (isDestroyed || sess.completed || !sess.visible) {
+          if (sess.trickleTimer) {
+            clearInterval(sess.trickleTimer);
+            sess.trickleTimer = null;
+          }
+          return;
+        }
+        if (sess.pct < 85) {
+          const step = sess.pct < 30 ? 3 : sess.pct < 60 ? 2 : 1;
+          const next = Math.min(85, sess.pct + step);
+          if (next > sess.pct) {
+            sess.pct = next;
+            sess.lastFlushAt = Date.now();
+            flushUrlLoadProgressToStore(sess.normUrl, sess.primaryTrackId, sess.pct);
+          }
+        }
+      }, 220);
+    }
+  }
+
+  function reportUrlTrackLoadProgress(track, rawPct, forceFlush = false) {
+    if (!track || !isUrlOriginTrack(track) || isDestroyed) return;
+    const normU = normalizeAudioUrl(track.url || track.originalUrl || '');
+    if (!normU) return;
+    const sess = activeUrlLoadSessions.get(normU) || ensureActiveUrlLoadSession(track, '', true);
+    if (!sess || sess.completed) return;
+    if (!sess.visible) {
+      activateUrlLoadSessionVisibility(sess);
+    }
+    const clamped = Math.max(1, Math.min(99, Math.round(Number(rawPct) || 1)));
+    if (clamped <= sess.pct && !forceFlush) return;
+    sess.pct = Math.max(sess.pct, clamped);
+    const now = Date.now();
+    const bigStep = sess.pct - (sess.lastFlushedPct || 0) >= 10;
+    if (forceFlush || bigStep || now - sess.lastFlushAt >= 65) {
+      if (sess.pendingFlushTimer) {
+        clearTimeout(sess.pendingFlushTimer);
+        sess.pendingFlushTimer = null;
+      }
+      sess.lastFlushAt = now;
+      sess.lastFlushedPct = sess.pct;
+      flushUrlLoadProgressToStore(sess.normUrl, track.id || sess.primaryTrackId, sess.pct);
+    } else if (!sess.pendingFlushTimer) {
+      const waitMs = Math.max(16, 65 - (now - sess.lastFlushAt));
+      sess.pendingFlushTimer = setTimeout(() => {
+        sess.pendingFlushTimer = null;
+        if (isDestroyed || sess.completed || !sess.visible) return;
+        sess.lastFlushAt = Date.now();
+        sess.lastFlushedPct = sess.pct;
+        flushUrlLoadProgressToStore(sess.normUrl, sess.primaryTrackId, sess.pct);
+      }, waitMs);
+    }
+  }
+
+  function releaseUrlTrackLoadSession(track, ownerTag, ok) {
+    if (!track || !isUrlOriginTrack(track)) return;
+    const normU = normalizeAudioUrl(track.url || track.originalUrl || '');
+    if (!normU) return;
+    const sess = activeUrlLoadSessions.get(normU);
+    if (!sess) return;
+
+    if (ownerTag) sess.owners.delete(ownerTag);
+    // 若主动播放已加载成功（100%），立即完成并收起标签；若仅单个 owner 退出但后台预加载仍在继续，则交由剩余 owner 收尾
+    if (!ok && sess.owners.size > 0 && !isDestroyed) {
+      return;
+    }
+
+    sess.owners.clear();
+    sess.completed = true;
+    if (sess.trickleTimer) {
+      clearInterval(sess.trickleTimer);
+      sess.trickleTimer = null;
+    }
+    if (sess.cancelSilentProbe) {
+      const cancelFn = sess.cancelSilentProbe;
+      sess.cancelSilentProbe = null;
+      try { cancelFn(); } catch (_) {}
+    }
+
+    if (!sess.visible || isDestroyed) {
+      clearSessionTimers(sess);
+      activeUrlLoadSessions.delete(normU);
+      if (!isDestroyed) {
+        flushUrlLoadProgressToStore(normU, track.id || sess.primaryTrackId, null);
+      }
+      return;
+    }
+
+    if (ok) {
+      sess.pct = 100;
+      flushUrlLoadProgressToStore(normU, track.id || sess.primaryTrackId, 100);
+      sess.hideTimer = setTimeout(() => {
+        sess.hideTimer = null;
+        if (activeUrlLoadSessions.get(normU) === sess) {
+          activeUrlLoadSessions.delete(normU);
+        }
+        if (!isDestroyed) {
+          flushUrlLoadProgressToStore(normU, track.id || sess.primaryTrackId, null);
+        }
+      }, 180);
+    } else {
+      clearSessionTimers(sess);
+      activeUrlLoadSessions.delete(normU);
+      flushUrlLoadProgressToStore(normU, track.id || sess.primaryTrackId, null);
+    }
+  }
+
+  async function prefetchSingleImportedUrlTrack(track) {
+    if (!track || !isUrlOriginTrack(track) || isBrowserCachedUrlTrack(track) || !isAlive()) return false;
+    const normU = normalizeAudioUrl(track.url || track.originalUrl || '');
+    if (!normU || !isValidAudioUrl(normU, false)) return false;
+    if (activePlayLoadingTrackId === track.id) return false;
+
+    const sess = ensureActiveUrlLoadSession(track, 'prefetch', true);
+    if (!sess) return false;
+
+    let ok = false;
+    try {
+      const blob = await audioFetcher.fetchExternalAudioBlobWithFallback(
+        normU,
+        track.id,
+        MAX_IMPORT_AUDIO_BYTES,
+        Boolean(track.fromEmbeddedCard),
+        (pct) => reportUrlTrackLoadProgress(track, pct)
+      );
+      if (!isAlive()) return false;
+      if (blob && blob.size >= 128) {
+        reportUrlTrackLoadProgress(track, 95, true);
+        await urlCacheManager.markTrackBrowserCachedBytes(track, blob.size, 100);
+        ok = true;
+        return true;
+      }
+    } catch (fetchErr) {
+      if (!isAlive()) return false;
+      if (
+        fetchErr &&
+        !isFatalSecurityFetchError(fetchErr) &&
+        !fetchErr.hardNonPlayable &&
+        fetchErr.corsBlocked &&
+        !track.fromEmbeddedCard
+      ) {
+        if (sessionCorsStreamOnlyUrls.size >= 200) {
+          const oldestKey = sessionCorsStreamOnlyUrls.values().next().value;
+          if (oldestKey) sessionCorsStreamOnlyUrls.delete(oldestKey);
+        }
+        sessionCorsStreamOnlyUrls.add(normU);
+        reportUrlTrackLoadProgress(track, 62, true);
+
+        const AudioClass =
+          typeof customAudioCtor === 'function'
+            ? customAudioCtor
+            : typeof globalThis.window !== 'undefined' && typeof globalThis.window.Audio === 'function'
+            ? globalThis.window.Audio
+            : null;
+        if (AudioClass && activePlayLoadingTrackId !== track.id) {
+          ok = await new Promise((resolve) => {
+            let settled = false;
+            let probeTimer = null;
+            let probeAudio = null;
+            const finishProbe = (resVal) => {
+              if (settled) return;
+              settled = true;
+              if (sess.cancelSilentProbe) sess.cancelSilentProbe = null;
+              if (probeTimer) {
+                clearTimeout(probeTimer);
+                probeTimer = null;
+              }
+              if (probeAudio) {
+                try {
+                  probeAudio.onloadedmetadata = null;
+                  probeAudio.oncanplay = null;
+                  probeAudio.oncanplaythrough = null;
+                  probeAudio.onerror = null;
+                  probeAudio.pause();
+                  probeAudio.removeAttribute('src');
+                  if (typeof probeAudio.load === 'function') probeAudio.load();
+                } catch (_) {}
+                probeAudio = null;
+              }
+              resolve(resVal);
+            };
+            sess.cancelSilentProbe = () => finishProbe(true);
+            try {
+              probeAudio = new AudioClass();
+              probeAudio.preload = 'auto';
+              probeAudio.muted = true;
+              probeAudio.volume = 0;
+              probeAudio.referrerPolicy = 'no-referrer';
+              probeAudio.onloadedmetadata = () => {
+                reportUrlTrackLoadProgress(track, 82, true);
+              };
+              probeAudio.oncanplay = () => {
+                reportUrlTrackLoadProgress(track, 96, true);
+                finishProbe(true);
+              };
+              probeAudio.oncanplaythrough = () => {
+                finishProbe(true);
+              };
+              probeAudio.onerror = () => {
+                sessionCorsStreamOnlyUrls.delete(normU);
+                finishProbe(false);
+              };
+              probeTimer = setTimeout(() => finishProbe(true), 1600);
+              probeAudio.src = normU;
+              if (typeof probeAudio.load === 'function') probeAudio.load();
+            } catch (_) {
+              finishProbe(true);
+            }
+          });
+        } else {
+          ok = true;
+        }
+        return ok;
+      }
+    } finally {
+      releaseUrlTrackLoadSession(track, 'prefetch', ok && isAlive());
+    }
+    return false;
+  }
+
+  async function prefetchImportedUrlTracks(tracksList) {
+    if (!Array.isArray(tracksList) || tracksList.length === 0 || !isAlive()) return;
+    const candidates = tracksList
+      .filter((t) => t && isUrlOriginTrack(t) && !isBrowserCachedUrlTrack(t))
+      .slice(0, 3);
+    for (let i = 0; i < candidates.length; i++) {
+      if (!isAlive()) break;
+      await prefetchSingleImportedUrlTrack(candidates[i]);
+    }
+  }
 
   function isAlive() {
     return !isDestroyed;
@@ -481,7 +838,11 @@ export function createPlaybackEngine(deps) {
       urlsList.forEach((u) => {
         if (!u) return;
         const nu = normalizeAudioUrl(u);
-        if (nu) normPurgedSet.add(nu);
+        sessionCorsStreamOnlyUrls.delete(u);
+        if (nu) {
+          normPurgedSet.add(nu);
+          sessionCorsStreamOnlyUrls.delete(nu);
+        }
         webAudioBufferLru.delete(`url:${u}`);
         webAudioBufferLru.delete(`disk:${u}`);
         if (nu && nu !== u) {
@@ -491,13 +852,21 @@ export function createPlaybackEngine(deps) {
       });
     }
 
-    // 若被清理缓存的曲目正处于暂停态驻留在声卡内存中，同步释放旧内存缓冲，确保下次回曲库点击播放时完整重走加载与缓存登记！
+    // 若被清理缓存的曲目正处于暂停态驻留在声卡内存中，同步释放旧内存缓冲；若正在播放则标记下次重载，确保修改直链或清缓存后绝不复用旧缓冲！
     const st = store.getState();
     const findTrkById = (id) =>
       id
         ? (st.allTracksCache || []).find((t) => t && t.id === id) ||
           (st.currentTrack && st.currentTrack.id === id ? st.currentTrack : null)
         : null;
+
+    if (trackId) {
+      const evictedTrk = findTrkById(trackId);
+      if (evictedTrk && isUrlOriginTrack(evictedTrk)) {
+        const evNorm = normalizeAudioUrl(evictedTrk.url || evictedTrk.originalUrl || '');
+        if (evNorm) sessionCorsStreamOnlyUrls.delete(evNorm);
+      }
+    }
 
     const deckMatchesEvicted = (d) => {
       if (!d || !d.trackId) return false;
@@ -516,9 +885,13 @@ export function createPlaybackEngine(deps) {
       clearDeckFade(standbyDeck);
       standbyDeck.releaseBuffer();
     }
-    if (activeDeck && activeDeck.isPaused() && deckMatchesEvicted(activeDeck)) {
-      clearDeckFade(activeDeck);
-      activeDeck.releaseBuffer();
+    if (activeDeck && deckMatchesEvicted(activeDeck)) {
+      if (activeDeck.isPaused()) {
+        clearDeckFade(activeDeck);
+        activeDeck.releaseBuffer();
+      } else {
+        activeDeck.pendingLocalCacheUpgrade = true;
+      }
     }
   }
 
@@ -967,7 +1340,7 @@ export function createPlaybackEngine(deps) {
     };
   }
 
-  async function tryDecodeWebAudioForResolved(track, resolved) {
+  async function tryDecodeWebAudioForResolved(track, resolved, reportLoadProgress = null) {
     const ctx = getOrCreateSharedAudioContext();
     if (!ctx || typeof ctx.decodeAudioData !== 'function') {
       return { ok: false, corsBlocked: true };
@@ -1035,7 +1408,8 @@ export function createPlaybackEngine(deps) {
             resolved.src,
             track ? track.id : '',
             MAX_IMPORT_AUDIO_BYTES,
-            Boolean(track && track.fromEmbeddedCard)
+            Boolean(track && track.fromEmbeddedCard),
+            reportLoadProgress
           );
           if (!fetchedBlob) return { ok: false, mediaInvalid: true };
           arrayBuf = await readBlobAsArrayBuffer(fetchedBlob);
@@ -1103,6 +1477,9 @@ export function createPlaybackEngine(deps) {
 
       let decoded = null;
       let strippedBuf = null;
+      if (reportLoadProgress) {
+        try { reportLoadProgress(93); } catch (_) {}
+      }
       try {
         decoded = await runCtxDecodeOnce(arrayBuf);
       } catch (firstDecodeErr) {
@@ -1150,6 +1527,9 @@ export function createPlaybackEngine(deps) {
           };
         }
         return { ok: false, mediaInvalid: true };
+      }
+      if (reportLoadProgress) {
+        try { reportLoadProgress(98); } catch (_) {}
       }
       const rawBlob =
         !resolved.fromLocalDisk && isUrlOriginTrack(track) && arrayBuf && typeof Blob === 'function'
@@ -1952,7 +2332,8 @@ export function createPlaybackEngine(deps) {
             resolved.src,
             track.id,
             MAX_IMPORT_AUDIO_BYTES,
-            true
+            true,
+            opts && typeof opts._reportUrlProgress === 'function' ? opts._reportUrlProgress : null
           );
           if (!isAlive() || mySwitchToken !== playSwitchToken) return false;
           if (safeCardBlob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
@@ -2022,8 +2403,14 @@ export function createPlaybackEngine(deps) {
     const finalVol = targetBgmVolume();
     let htmlSeq = 0;
 
+    const reportHtmlLoadPct =
+      opts && typeof opts._reportUrlProgress === 'function' ? opts._reportUrlProgress : null;
+    if (reportHtmlLoadPct && !fastBlobUrl) {
+      reportHtmlLoadPct(68);
+    }
     incoming.onProgressCb = () => {
       if (incoming.loadSeq === htmlSeq && incoming.audio) {
+        if (reportHtmlLoadPct) reportHtmlLoadPct(88);
         urlCacheManager.recordBrowserStreamCacheProgress(track, incoming.audio, false);
       }
     };
@@ -2316,6 +2703,17 @@ export function createPlaybackEngine(deps) {
     }
     syncActivePlayScopeForTrack(track, reason);
 
+    // 若同一首曲目已在全速加载途中（且非修改直链/替换本地音频的 _forceFreshLoad 强制重载），幂等复用当前加载流程，绝不自相打断或重置进度
+    if (
+      !rawOpts._forceFreshLoad &&
+      playLoadInFlight &&
+      activePlayLoadingTrackId &&
+      track.id &&
+      activePlayLoadingTrackId === track.id
+    ) {
+      return;
+    }
+
     const isManualInstant = Boolean(
       rawOpts.manualSwitch || rawOpts.noCrossfade || MANUAL_INSTANT_SWITCH_REASONS.has(reason)
     );
@@ -2341,6 +2739,8 @@ export function createPlaybackEngine(deps) {
       }
     };
     playLoadInFlight = true;
+    let urlLoadOwned = false;
+    let urlLoadSettledOk = false;
     try {
       pausedByBackground = false;
       backgroundResumePending = false;
@@ -2418,6 +2818,19 @@ export function createPlaybackEngine(deps) {
         }
       }
 
+      activePlayLoadingTrackId = track.id || '';
+      if (isUrlOriginTrack(track)) {
+        const normPlayUrl = normalizeAudioUrl(track.url || track.originalUrl || '');
+        const existingSess = normPlayUrl ? activeUrlLoadSessions.get(normPlayUrl) : null;
+        if (existingSess && existingSess.cancelSilentProbe) {
+          const stopProbe = existingSess.cancelSilentProbe;
+          existingSess.cancelSilentProbe = null;
+          try { stopProbe(); } catch (_) {}
+        }
+        urlLoadOwned = true;
+        ensureActiveUrlLoadSession(track, 'play', false);
+      }
+
       const preCtx = getOrCreateSharedAudioContext();
       if (preCtx && preCtx.state !== 'running') {
         tryResumeSharedAudioContext();
@@ -2469,10 +2882,18 @@ export function createPlaybackEngine(deps) {
         return;
       }
 
+      const reportPlayUrlProgress = urlLoadOwned
+        ? (pct) => {
+            if (isAlive() && mySwitchToken === playSwitchToken) {
+              reportUrlTrackLoadProgress(track, pct);
+            }
+          }
+        : null;
       const forwardOpts = Object.assign({}, opts, {
         _prevTrackSnap: prevTrackSnap,
         _floorIntent: floorIntent,
-        _commitFloorOnce: commitFloorOnce
+        _commitFloorOnce: commitFloorOnce,
+        _reportUrlProgress: reportPlayUrlProgress
       });
 
       const isPersonalExternalStreamUrl = Boolean(
@@ -2489,7 +2910,10 @@ export function createPlaybackEngine(deps) {
         if (preCtx.state !== 'running') {
           const fastStarted = await tryImmediateZeroClickHtml5Start(track, resolved, reason, forwardOpts, mySwitchToken);
           if (!isAlive() || mySwitchToken !== playSwitchToken) return;
-          if (fastStarted) return;
+          if (fastStarted) {
+            urlLoadSettledOk = true;
+            return;
+          }
         }
       }
 
@@ -2507,16 +2931,20 @@ export function createPlaybackEngine(deps) {
           mySwitchToken
         );
         if (!isAlive() || mySwitchToken !== playSwitchToken) return;
-        if (directHtmlStarted) return;
+        if (directHtmlStarted) {
+          urlLoadSettledOk = true;
+          return;
+        }
         sessionCorsStreamOnlyUrls.delete(resolved.src);
       }
 
-      const waAttempt = await tryDecodeWebAudioForResolved(track, resolved);
+      const waAttempt = await tryDecodeWebAudioForResolved(track, resolved, reportPlayUrlProgress);
       if (!isAlive() || mySwitchToken !== playSwitchToken) return;
       if (waAttempt.ok && waAttempt.audioBuffer) {
         forwardOpts._rawAudioBlob = waAttempt.rawBlob || null;
         syncBackgroundKeepAliveNode(true);
         await startWebAudioOnDeck(track, waAttempt.audioBuffer, waAttempt.byteLength, resolved, reason, forwardOpts);
+        urlLoadSettledOk = true;
         schedulePrewarmNextTrack();
         return;
       }
@@ -2546,7 +2974,10 @@ export function createPlaybackEngine(deps) {
           mySwitchToken
         );
         if (!isAlive() || mySwitchToken !== playSwitchToken) return;
-        if (localHtmlStarted) return;
+        if (localHtmlStarted) {
+          urlLoadSettledOk = true;
+          return;
+        }
       }
 
       if (waAttempt.corsBlocked && isPersonalExternalStreamUrl) {
@@ -2568,6 +2999,7 @@ export function createPlaybackEngine(deps) {
             if (oldestKey) sessionCorsStreamOnlyUrls.delete(oldestKey);
           }
           sessionCorsStreamOnlyUrls.add(resolved.src);
+          urlLoadSettledOk = true;
           return;
         }
       }
@@ -2590,8 +3022,16 @@ export function createPlaybackEngine(deps) {
         floorIntent
       });
     } finally {
+      if (urlLoadOwned) {
+        releaseUrlTrackLoadSession(
+          track,
+          'play',
+          Boolean(urlLoadSettledOk && isAlive() && mySwitchToken === playSwitchToken)
+        );
+      }
       if (mySwitchToken === playSwitchToken) {
         playLoadInFlight = false;
+        activePlayLoadingTrackId = '';
       }
     }
   }
@@ -3192,6 +3632,15 @@ export function createPlaybackEngine(deps) {
     setExternalMediaActiveChecker(null);
     restoreBrowserMediaSession();
     webAudioBufferLru.clear();
+    sessionCorsStreamOnlyUrls.clear();
+    activePlayLoadingTrackId = '';
+    activeUrlLoadSessions.forEach((sess) => {
+      clearSessionTimers(sess);
+      if (sess.cancelSilentProbe) {
+        try { sess.cancelSilentProbe(); } catch (_) {}
+      }
+    });
+    activeUrlLoadSessions.clear();
     if (sharedAudioCtx) {
       try { sharedAudioCtx.close(); } catch (_) {}
       sharedAudioCtx = null;
@@ -3222,6 +3671,11 @@ export function createPlaybackEngine(deps) {
     getCurrentTime: () => (activeDeck ? activeDeck.getCurrentTime() : 0),
     getDuration: () => (activeDeck ? activeDeck.getDuration() : 0),
     isPlayLoadInFlight: () => playLoadInFlight,
+    isTrackActivelyLoadingForPlay: (trackId) =>
+      Boolean(playLoadInFlight && activePlayLoadingTrackId && trackId && activePlayLoadingTrackId === trackId),
+    getTrackUrlLoadProgress: (trackId) =>
+      Number((store && store.getState().urlLoadingProgress && store.getState().urlLoadingProgress[trackId]) || 0),
+    prefetchImportedUrlTracks,
     isSilentAutoplayPending: () => silentAutoplayPending,
     isWantPlaying: () => wantPlaying,
     isUserManuallyPaused: () => userManuallyPaused,

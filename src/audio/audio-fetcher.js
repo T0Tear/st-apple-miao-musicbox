@@ -6,21 +6,21 @@
  * @publicExports createAudioFetcher
  */
 
-import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.0.4';
-import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.0.4';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.0.4';
+import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.0.5';
+import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.0.5';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.0.5';
 import {
   inspectPublicHttpUrlSecurity,
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   hasSensitiveUrlCredentialsOrSignature
-} from '../security/url-policy-guard.js?v=1.0.4';
+} from '../security/url-policy-guard.js?v=1.0.5';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   readResponseArrayBufferWithCap,
   looksLikeValidAudioArrayBuffer
-} from '../security/audio-content-validator.js?v=1.0.4';
+} from '../security/audio-content-validator.js?v=1.0.5';
 
 export function createAudioFetcher(opts = {}) {
   const store = opts.store || null;
@@ -36,6 +36,7 @@ export function createAudioFetcher(opts = {}) {
   }
 
   const activeControllers = new Set();
+  const inFlightUrlFetches = new Map();
 
   async function fetchWithTimeout(url, fetchOpts = {}, timeoutMs = 15000) {
     if (!fetchFn) throw new Error('当前运行环境不支持 fetch');
@@ -86,7 +87,13 @@ export function createAudioFetcher(opts = {}) {
    * - Stage 2：酒馆本地同源 `/proxy/`
    * - Stage 3：公开 HTTPS CORS 中继 —— 【安全与流量硬约束】私有签名链接严禁进入；每分支独立全流超时且任一有效音频胜出后立即 abort 其余慢分支！
    */
-  async function fetchExternalAudioBlobWithFallback(normUrl, _trackId = '', maxBytes = MAX_IMPORT_AUDIO_BYTES, requireTrustedCardHost = false) {
+  async function fetchExternalAudioBlobWithFallback(
+    normUrl,
+    _trackId = '',
+    maxBytes = MAX_IMPORT_AUDIO_BYTES,
+    requireTrustedCardHost = false,
+    onProgress = null
+  ) {
     if (!isValidAudioUrl(normUrl, false)) {
       const baseSec = inspectPublicHttpUrlSecurity(normUrl, { requireHttps443: false, rejectWebpages: true });
       throw makeSecurityBlockError(baseSec.reason || '不允许访问非公网、网页或非 HTTP(S) 音频地址');
@@ -105,6 +112,45 @@ export function createAudioFetcher(opts = {}) {
       const cachedBlob = await urlCacheManager.readCachedUrlAudioBlob(normUrl);
       if (cachedBlob) return cachedBlob;
     }
+
+    const dedupKey = `${normUrl}::${requireTrustedCardHost ? 'card' : 'user'}::${Number(maxBytes) || 0}`;
+    const existingFlight = inFlightUrlFetches.get(dedupKey);
+    if (existingFlight) {
+      if (typeof onProgress === 'function') {
+        existingFlight.listeners.add(onProgress);
+        if (existingFlight.lastPct > 0) {
+          try { onProgress(existingFlight.lastPct); } catch (_) {}
+        }
+      }
+      return existingFlight.promise;
+    }
+
+    const flightEntry = {
+      lastPct: 0,
+      listeners: new Set(),
+      promise: null
+    };
+    if (typeof onProgress === 'function') {
+      flightEntry.listeners.add(onProgress);
+    }
+    const emitNetworkPct = (rawPct) => {
+      const clamped = Math.max(1, Math.min(90, Math.round(Number(rawPct) || 1)));
+      if (clamped <= flightEntry.lastPct) return;
+      flightEntry.lastPct = clamped;
+      flightEntry.listeners.forEach((fn) => {
+        try { fn(clamped); } catch (_) {}
+      });
+    };
+    const calcStageBytePct = (minP, maxP, loadedBytes, totalBytes) => {
+      const span = Math.max(1, maxP - minP);
+      if (totalBytes > 0) {
+        return minP + Math.round(Math.min(1, loadedBytes / totalBytes) * span);
+      }
+      return minP + Math.round(span * (1 - Math.exp(-Math.max(0, loadedBytes) / (3.6 * 1024 * 1024))));
+    };
+
+    const runNetworkFetchStages = async () => {
+      emitNetworkPct(1);
 
     const validateFinalTargetUrl = (finalUrl) => {
       if (!finalUrl) return;
@@ -136,7 +182,7 @@ export function createAudioFetcher(opts = {}) {
       }
     };
 
-    const extractValidatedBlob = async (resp, checkRedirectHost) => {
+    const extractValidatedBlob = async (resp, checkRedirectHost, stageMinPct = 8, stageMaxPct = 88) => {
       if (!resp || !resp.ok) return null;
       if (resp.type === 'opaque' || resp.type === 'opaqueredirect') return null;
       if (checkRedirectHost && resp.url) {
@@ -152,9 +198,13 @@ export function createAudioFetcher(opts = {}) {
       if (ctype && REJECTED_NON_AUDIO_MIME_RE.test(ctype)) return null;
       const clen = Number(resp.headers && resp.headers.get && resp.headers.get('content-length')) || 0;
       if (maxBytes && clen > maxBytes) throw new Error('too_large');
-      const ab = await readResponseArrayBufferWithCap(resp, maxBytes);
+      emitNetworkPct(stageMinPct);
+      const ab = await readResponseArrayBufferWithCap(resp, maxBytes, (loadedBytes) => {
+        emitNetworkPct(calcStageBytePct(stageMinPct, stageMaxPct, loadedBytes, clen));
+      });
       if (!ab || ab.byteLength < 128) return null;
       if (!looksLikeValidAudioArrayBuffer(ab)) return null;
+      emitNetworkPct(Math.max(stageMaxPct, 90));
       const cleanMime =
         (/^audio\//i.test(ctype) ? ctype.split(';')[0].trim() : '') ||
         `audio/${guessExtFromMimeOrName('', normUrl) === 'ogg' ? 'ogg' : 'mpeg'}`;
@@ -163,6 +213,7 @@ export function createAudioFetcher(opts = {}) {
 
     // Stage 1: 无凭证直连拉取
     let explicitNotFound = false;
+    emitNetworkPct(3);
     try {
       const resp = await fetchWithTimeout(
         normUrl,
@@ -172,7 +223,7 @@ export function createAudioFetcher(opts = {}) {
       if (resp && (resp.status === 404 || resp.status === 410)) {
         explicitNotFound = true;
       } else {
-        const b1 = await extractValidatedBlob(resp, true);
+        const b1 = await extractValidatedBlob(resp, true, 8, 88);
         if (b1) {
           if (urlCacheManager) await urlCacheManager.writeCachedUrlAudioBlob(normUrl, b1, b1.type);
           return b1;
@@ -192,13 +243,14 @@ export function createAudioFetcher(opts = {}) {
     }
 
     // Stage 2: 酒馆本地同源 /proxy/
+    emitNetworkPct(14);
     try {
       const pResp = await fetchWithTimeout(
         `/proxy/${encodeURIComponent(normUrl)}`,
         { redirect: 'follow', credentials: 'same-origin' },
         20000
       );
-      const b2 = await extractValidatedBlob(pResp, false);
+      const b2 = await extractValidatedBlob(pResp, false, 18, 88);
       if (b2) {
         if (urlCacheManager) await urlCacheManager.writeCachedUrlAudioBlob(normUrl, b2, b2.type);
         return b2;
@@ -286,7 +338,7 @@ export function createAudioFetcher(opts = {}) {
             throw new Error('relay_aborted');
           }
           // 必须完整通过 HTTP 2xx + 音频二进制魔数校验，绝不允许 403/502 或 HTML 错误页抢赢竞速
-          const rb = await extractValidatedBlob(rResp, false);
+          const rb = await extractValidatedBlob(rResp, false, 28, 88);
           if (!rb) throw new Error('relay_invalid_audio');
           return rb;
         })();
@@ -335,6 +387,7 @@ export function createAudioFetcher(opts = {}) {
       }
     };
 
+    emitNetworkPct(24);
     try {
       let relayBlob = null;
       if (typeof Promise.any === 'function') {
@@ -365,6 +418,16 @@ export function createAudioFetcher(opts = {}) {
     const finalCorsErr = new Error('外链源站开启了防盗链或跨域限制');
     finalCorsErr.corsBlocked = true;
     throw finalCorsErr;
+    };
+
+    flightEntry.promise = runNetworkFetchStages().finally(() => {
+      if (inFlightUrlFetches.get(dedupKey) === flightEntry) {
+        inFlightUrlFetches.delete(dedupKey);
+      }
+      flightEntry.listeners.clear();
+    });
+    inFlightUrlFetches.set(dedupKey, flightEntry);
+    return flightEntry.promise;
   }
 
   /**
@@ -490,6 +553,7 @@ export function createAudioFetcher(opts = {}) {
       try { c.abort(); } catch (_) {}
     });
     activeControllers.clear();
+    inFlightUrlFetches.clear();
   }
 
   return {

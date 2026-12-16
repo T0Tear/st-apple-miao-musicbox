@@ -4,7 +4,7 @@
  * @responsibility 曲库核心业务编排：有效播放池与多模式排序、本地/外链批量导入（含 Bug 5 inspectCharOverride 目标作用域修复）、
  *   收藏至全局、单曲直链下载、单曲/分类/本地导入批量清理、孤儿角色歌单重绑定
  * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ../security/url-policy-guard.js,
- *   ../storage/tavern-disk-store.js, ../storage/folder-repository.js
+ *   ../storage/tavern-disk-store.js, ../storage/folder-repository.js, ../storage/track-repository.js
  * @publicExports resolveActiveTargetScope, sortTracksListByMode, parseBatchUrlInput, createLibraryService
  */
 
@@ -17,7 +17,7 @@ import {
   GLOBAL_CHAR_FAV_FOLDER_LABEL,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES
-} from '../core/constants.js?v=1.0.4';
+} from '../core/constants.js?v=1.0.5';
 import {
   isUnsafeObjKey,
   sanitizeScopedFolderId,
@@ -31,13 +31,13 @@ import {
   formatBytes,
   compareTextByInitialAndPinyin,
   getTrackCollectOrAddTimestamp
-} from '../core/utils.js?v=1.0.4';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.4';
+} from '../core/utils.js?v=1.0.5';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
 import {
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.4';
+} from '../security/url-policy-guard.js?v=1.0.5';
 import {
   readBlobAsArrayBuffer,
   getSafeCanonicalDiskFileName,
@@ -48,12 +48,12 @@ import {
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.4';
+} from '../storage/tavern-disk-store.js?v=1.0.5';
 import {
   buildFolderContentSignature,
   getFoldersVisibleForScope
-} from '../storage/folder-repository.js?v=1.0.4';
-import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.0.4';
+} from '../storage/folder-repository.js?v=1.0.5';
+import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.0.5';
 
 /**
  * 【Bug 5 关键修复】统一解析当前曲库操作的作用域目标：
@@ -244,6 +244,7 @@ export function createLibraryService({
   onPlayTrack,
   onHandleActiveTracksDeleted,
   onEvictMemoryBuffer,
+  onPrefetchUrlTracks,
   onImportJsonMusicPackFile,
   fetchFn: customFetchFn
 }) {
@@ -696,7 +697,7 @@ export function createLibraryService({
     return true;
   }
 
-  async function addExternalUrlTracks(rawText, singleTitle = '', defaultMood = 'auto') {
+  async function addExternalUrlTracks(rawText, singleTitle = '', defaultMood = 'auto', opts = {}) {
     const st = store.getState();
     const target = resolveActiveTargetScope(st);
     const bindKey = target.key;
@@ -718,6 +719,7 @@ export function createLibraryService({
     }
 
     const baseAddedTs = Date.now();
+    const newlyCreatedTracks = [];
     await trackRepo.mutateTracksAtomic(({ upsertTrack }) => {
       for (let i = 0; i < parsed.length; i++) {
         const item = parsed[i];
@@ -726,7 +728,7 @@ export function createLibraryService({
         const meta = {
           id: trackId,
           layer: 'bgm',
-        originType: 'url',
+          originType: 'url',
           originalUrl: item.url,
           sourceType: 'url',
           serverFileName: '',
@@ -748,6 +750,7 @@ export function createLibraryService({
           playCount: 0
         };
         upsertTrack(meta, 'LOCAL_USER_CREATED');
+        newlyCreatedTracks.push(meta);
       }
     });
 
@@ -769,9 +772,22 @@ export function createLibraryService({
     if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
 
     if (notify) notify(`成功添加 ${parsed.length} 首外链音乐（听第一遍自动缓存，第二遍起免流量）`, 'success');
+    const fromUiImport = Boolean(opts && opts.fromUiImport);
     if (!store.getState().isPlaying && pool.length > 0 && onPlayTrack) {
       const def = pool.find((t) => t.isDefault) || pool[0];
-      await onPlayTrack(def, '外链试听');
+      if (fromUiImport) {
+        Promise.resolve(onPlayTrack(def, '外链试听')).catch(() => {});
+        if (onPrefetchUrlTracks) {
+          const restNew = newlyCreatedTracks.filter((t) => !def || t.id !== def.id);
+          if (restNew.length > 0) {
+            Promise.resolve(onPrefetchUrlTracks(restNew)).catch(() => {});
+          }
+        }
+      } else {
+        await onPlayTrack(def, '外链试听');
+      }
+    } else if (fromUiImport && onPrefetchUrlTracks && newlyCreatedTracks.length > 0) {
+      Promise.resolve(onPrefetchUrlTracks(newlyCreatedTracks)).catch(() => {});
     }
     return parsed.length;
   }
@@ -907,6 +923,7 @@ export function createLibraryService({
     }
 
     let updated = null;
+    let evictedUrlPair = null;
     await trackRepo.updateTrackMeta(trackId, (rec) => {
       if (typeof patch.title === 'string' && patch.title.trim()) {
         rec.title = patch.title.trim().slice(0, 160);
@@ -942,11 +959,14 @@ export function createLibraryService({
           rec.browserCached = false;
           rec.browserCacheBytes = 0;
           rec.browserCachePct = 0;
-          if (onEvictMemoryBuffer) onEvictMemoryBuffer(trackId, [oldU, cleanUrl]);
+          evictedUrlPair = [oldU, cleanUrl];
         }
       }
       updated = rec;
     });
+    if (evictedUrlPair && onEvictMemoryBuffer) {
+      onEvictMemoryBuffer(trackId, evictedUrlPair);
+    }
 
     store.setState({ editingTrackId: null, editUrlTipOpenId: null }, 'library:track_saved');
     if (updated && store.getState().currentTrack && store.getState().currentTrack.id === trackId) {

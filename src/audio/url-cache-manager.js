@@ -1,15 +1,15 @@
 /**
  * @module src/audio/url-cache-manager
  * @layer Audio Engine (Layer 3A)
- * @responsibility URL 音频浏览器离线缓存（`urlcache::`）读写、按天过期清理（默认 30 天）、容量上限 LRU 淘汰（默认 200 MB）与流式缓冲进度记录
+ * @responsibility URL 音频浏览器离线缓存（`urlcache::`）读写、按天过期清理（默认 15 天）、容量上限 LRU 淘汰（默认 200 MB）与流式缓冲进度记录
  * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ../storage/tavern-disk-store.js
  * @publicExports createUrlCacheManager
  */
 
-import { URL_AUDIO_CACHE_PREFIX } from '../core/constants.js?v=1.0.4';
-import { clampSettingNumber, formatBytes, estimateAudioBytesPerSec } from '../core/utils.js?v=1.0.4';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.4';
-import { isUrlOriginTrack, isBrowserCachedUrlTrack } from '../storage/tavern-disk-store.js?v=1.0.4';
+import { URL_AUDIO_CACHE_PREFIX } from '../core/constants.js?v=1.0.5';
+import { clampSettingNumber, formatBytes, estimateAudioBytesPerSec } from '../core/utils.js?v=1.0.5';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
+import { isUrlOriginTrack, isBrowserCachedUrlTrack } from '../storage/tavern-disk-store.js?v=1.0.5';
 
 function measureResourcePerfBytes(normUrl, currentSrc) {
   try {
@@ -56,6 +56,9 @@ export function createUrlCacheManager({ idb, trackRepo, store, notify, onEvictMe
   async function purgeBrowserCacheForUrls(urlsList) {
     if (!Array.isArray(urlsList) || urlsList.length === 0) return;
     const unique = Array.from(new Set(urlsList.map((u) => normalizeAudioUrl(u)).filter(Boolean)));
+    if (unique.length > 0 && onEvictMemoryBuffer) {
+      try { onEvictMemoryBuffer('', unique); } catch (_) {}
+    }
     const stNow = store ? store.getState() : null;
     if (stNow && Array.isArray(stNow.allTracksCache)) {
       const urlSet = new Set(unique);
@@ -345,7 +348,7 @@ export function createUrlCacheManager({ idb, trackRepo, store, notify, onEvictMe
   }
 
   /**
-   * 按闲置天数自动清理长期未播放的 URL 缓存（默认 30 天），并联动执行容量上限检查
+   * 按闲置天数自动清理长期未播放的 URL 缓存（默认 15 天），并联动执行容量上限检查
    */
   async function autoPurgeExpiredUrlBrowserCaches(showToastOnPurge = false, onTracksUpdated = null) {
     if (autoPurgeLock) return 0;

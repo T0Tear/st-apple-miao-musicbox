@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.0.4';
-import { createEventBus } from '../src/core/event-bus.js?v=1.0.4';
-import { createAppStore } from '../src/core/store.js?v=1.0.4';
+} from '../src/core/constants.js?v=1.0.5';
+import { createEventBus } from '../src/core/event-bus.js?v=1.0.5';
+import { createAppStore } from '../src/core/store.js?v=1.0.5';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.0.4';
+} from '../src/storage/idb-adapter.js?v=1.0.5';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.0.4';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.4';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.4';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.4';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.4';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.4';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.4';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.4';
+} from '../src/storage/tavern-disk-store.js?v=1.0.5';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.5';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.5';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.5';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.5';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.5';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.5';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.5';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.0.4';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.4';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.4';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.4';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.4';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.0.4';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.4';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.4';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.4';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.4';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.4';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.4';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.4';
-import { createHostController } from '../index.js?v=1.0.4';
+} from '../src/audio/audio-deck.js?v=1.0.5';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.5';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.5';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.5';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.5';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.0.5';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.5';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.5';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.5';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.5';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.5';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.5';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.5';
+import { createHostController } from '../index.js?v=1.0.5';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.0.4';
+} from './helpers/mock-browser-env.js?v=1.0.5';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.4
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.5
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -4028,7 +4028,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.0.4');
+  assert.equal(VERSION, '1.0.5');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4246,7 +4246,7 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.0.4');
+  assert.equal(VERSION, '1.0.5');
   assert.equal(manifestRaw.version, VERSION);
   assert.equal(pkgRaw.version, VERSION);
 
@@ -4469,7 +4469,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.0.4');
+    assert.equal(VERSION, '1.0.5');
     const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
     // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
     const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
@@ -4686,6 +4686,305 @@ test('T07-45: v1.0.4 URL 导入成功后再次点开导入抽屉曲名与链接�
     assert.ok(reopenedTitleInput && reopenedUrlTextarea, '再次点开 URL 导入抽屉应正常渲染输入框');
     assert.equal(reopenedTitleInput.value, '', '再次点开 URL 导入抽屉时，歌曲名输入框必须为空');
     assert.equal(reopenedUrlTextarea.value, '', '再次点开 URL 导入抽屉时，URL 链接输入框必须为空');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-46: v1.0.5 全量自检 4 项修复回归（播放中编辑更换 URL 立即加载新音频 + 流式会话记忆联动清理 + 弹窗兜底常量与 48 模块 @dependencies 100% 对齐）
+// ============================================================================
+test('T07-46: v1.0.5 作者模式下修改正在播放歌曲的 URL 立即加载新音频而非重播旧缓冲，且清缓存联动重置流式记忆、48 模块头部依赖声明 100% 完整', async () => {
+  // 1) 校验全仓 48 个运行时模块的 @dependencies 注释声明无任何遗漏，且无残留 8.0.0 硬编码兜底
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const runtimeFiles = [path.join(repoRoot, 'index.js')];
+  const walkSrc = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkSrc(full);
+      else if (ent.isFile() && ent.name.endsWith('.js')) runtimeFiles.push(full);
+    }
+  };
+  walkSrc(path.join(repoRoot, 'src'));
+  assert.equal(runtimeFiles.length, 48);
+
+  for (const file of runtimeFiles) {
+    const rel = path.relative(repoRoot, file).replace(/\\/g, '/');
+    const txt = fs.readFileSync(file, 'utf-8');
+    assert.equal(txt.includes('8.0.0'), false, `${rel} 不应再残留旧版 8.0.0 字面量`);
+    const hdMatch = txt.match(/\/\*\*([\s\S]*?)\*\//);
+    const hd = hdMatch ? hdMatch[1] : '';
+    const impRe = /\bfrom\s+['"]([^'"]+)['"]/g;
+    let m;
+    while ((m = impRe.exec(txt)) !== null) {
+      const cleanImp = m[1].split('?')[0];
+      const base = path.basename(cleanImp);
+      assert.ok(
+        hd.includes(cleanImp) || hd.includes(base) || hd.includes('/*') || hd.includes('/**'),
+        `${rel} 头部 @dependencies 必须完整声明依赖 ${cleanImp}`
+      );
+    }
+  }
+
+  // 2) 验证修改正在播放中的 URL 歌曲链接后，立即发起新链接拉取并播放新音频，而非重播旧缓冲
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    const mp3Old = makeValidMp3Bytes(512);
+    const mp3New = makeValidMp3Bytes(768);
+    const fetchedAudioUrls = [];
+    let streamSiteNowAllowsCors = false;
+    let streamSiteFetchCount = 0;
+
+    const mockFetch = async (url) => {
+      const u = String(url);
+      const clean = u.split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      if (u.includes('song_old.mp3')) {
+        fetchedAudioUrls.push('old');
+        return {
+          ok: true,
+          status: 200,
+          url: u,
+          headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Old.byteLength)) },
+          arrayBuffer: async () => mp3Old.buffer.slice(0)
+        };
+      }
+      if (u.includes('song_new.mp3')) {
+        fetchedAudioUrls.push('new');
+        return {
+          ok: true,
+          status: 200,
+          url: u,
+          headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3New.byteLength)) },
+          arrayBuffer: async () => mp3New.buffer.slice(0)
+        };
+      }
+      if (u.includes('cors-flip.example.org') || u.includes(encodeURIComponent('cors-flip.example.org'))) {
+        streamSiteFetchCount++;
+        if (streamSiteNowAllowsCors && u.startsWith('https://cors-flip.example.org/')) {
+          return {
+            ok: true,
+            status: 200,
+            url: u,
+            headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3New.byteLength)) },
+            arrayBuffer: async () => mp3New.buffer.slice(0)
+          };
+        }
+        return { ok: false, status: 403, headers: { get: () => 'text/html' } };
+      }
+      return { ok: false, status: 404 };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, libraryService, playbackEngine, urlCacheManager, uiShell } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    await libraryService.addExternalUrlTracks('https://files.catbox.moe/song_old.mp3', '可编辑直链曲', 'default');
+    const trk = store.getState().tracks[0];
+    assert.ok(trk);
+
+    await playbackEngine.playTrack(trk, '手动点播', { forceReplay: true });
+    assert.equal(store.getState().isPlaying, true);
+    assert.equal(fetchedAudioUrls.includes('old'), true);
+
+    // 打开曲库 -> 开启作者模式 -> 点编辑 -> 修改为新 URL song_new.mp3 -> 点保存设置
+    ctrl.openModal('library');
+    store.setState({ authorMode: true, editingTrackId: trk.id });
+    uiShell.refreshUI({ forceFullBody: true });
+    const sr = uiShell.getShadowRoot();
+
+    const editUrlInput = sr.querySelector(`[data-edit-box="${trk.id}"] [data-field="url"]`);
+    assert.ok(editUrlInput, '作者模式编辑框应包含 URL 输入栏');
+    editUrlInput.value = 'https://files.catbox.moe/song_new.mp3';
+
+    sr.querySelector(`[data-act="save-edit"][data-id="${trk.id}"]`).click();
+    await new Promise((r) => setTimeout(r, 90));
+
+    assert.equal(fetchedAudioUrls.includes('new'), true, '修改正在播放曲目的 URL 并保存后，必须立即拉取新 URL 而非重播旧缓冲');
+    assert.equal(store.getState().currentTrack?.url, 'https://files.catbox.moe/song_new.mp3');
+    assert.equal(store.getState().isPlaying, true);
+
+    // 3) 验证 sessionCorsStreamOnlyUrls 在清理缓存后同步重置：先触发一次跨域回退流式，再清缓存并放开 CORS，重播应重新走 fetch 离线缓存
+    await libraryService.addExternalUrlTracks('https://cors-flip.example.org/live.mp3', '跨域翻转测试曲', 'default');
+    const flipTrk = store.getState().tracks.find((t) => t.url.includes('cors-flip.example.org'));
+    await playbackEngine.playTrack(flipTrk, '手动点播', { forceReplay: true });
+    assert.equal(playbackEngine.getActiveDeck().mode, 'html5');
+
+    const countBeforePurge = streamSiteFetchCount;
+    await urlCacheManager.purgeBrowserCacheForUrls([flipTrk.url]);
+    streamSiteNowAllowsCors = true;
+
+    await playbackEngine.playTrack(flipTrk, '手动点播', { forceReplay: true, _forceFreshLoad: true });
+    assert.ok(streamSiteFetchCount > countBeforePurge, '清理该曲浏览器缓存后应同步移除流式直连跳过标记，重新尝试拉取缓存');
+
+    // 4) 验证更新确认子弹窗在未显式传 currentVersion 时兜底为当前 VERSION (1.0.5)
+    store.setState({ activeSubModal: { type: 'ext_update_confirm', targetVersionLabel: 'v1.0.6', canApiUpdate: true } });
+    uiShell.refreshUI();
+    const modalCard = sr.querySelector('[data-role="ext-update-confirm-modal"]');
+    assert.ok(modalCard && modalCard.textContent.includes(`v${VERSION}`), '更新确认弹窗缺省版本号应兜底为当前 VERSION');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-47: v1.0.5 曲库 URL 外链歌曲实时加载进度小标签（1% -> ... -> 100% -> 自动消失）及加载中反复点击防中断保护
+// ============================================================================
+test('T07-47: v1.0.5 URL 歌曲导入或加载播放时歌名旁实时显示 1%~100% 进度小标签、加载完自动消失，且加载期间反复点击歌名绝不中断重下', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    const mp3Bytes = makeValidMp3Bytes(4096);
+    let slowSongFetchCalls = 0;
+    let releaseChunk2 = null;
+    let releaseChunk3 = null;
+
+    const makeChunkedResponse = (u) => {
+      const c1 = mp3Bytes.slice(0, 1024);
+      const c2 = mp3Bytes.slice(1024, 2800);
+      const c3 = mp3Bytes.slice(2800);
+      let stepIdx = 0;
+      return {
+        ok: true,
+        status: 200,
+        url: u,
+        headers: {
+          get: (k) => {
+            const low = k.toLowerCase();
+            if (low === 'content-type') return 'audio/mpeg';
+            if (low === 'content-length') return String(mp3Bytes.byteLength);
+            return null;
+          }
+        },
+        body: {
+          getReader() {
+            return {
+              async read() {
+                stepIdx++;
+                if (stepIdx === 1) return { done: false, value: c1 };
+                if (stepIdx === 2) {
+                  await new Promise((r) => { releaseChunk2 = r; });
+                  return { done: false, value: c2 };
+                }
+                if (stepIdx === 3) {
+                  await new Promise((r) => { releaseChunk3 = r; });
+                  return { done: false, value: c3 };
+                }
+                return { done: true, value: undefined };
+              },
+              releaseLock() {},
+              async cancel() {}
+            };
+          }
+        },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+      };
+    };
+
+    const mockFetch = async (url) => {
+      const u = String(url);
+      const clean = u.split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      if (u.includes('slow_progress_song.mp3')) {
+        slowSongFetchCalls++;
+        return makeChunkedResponse(u);
+      }
+      return { ok: false, status: 404 };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, playbackEngine, uiShell } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+    ctrl.openModal('library');
+    const sr = uiShell.getShadowRoot();
+
+    // 1) 在曲库点开「URL导入」，填入慢速分段流式 URL 并点击确认导入
+    sr.querySelector('[data-act="open-url-drawer"]').click();
+    const titleInp = sr.querySelector('[data-role="url-draft-title"]');
+    const textInp = sr.querySelector('[data-role="url-draft-text"]');
+    titleInp.value = '慢速流式进度曲';
+    titleInp.dispatchEvent({ type: 'input', bubbles: true });
+    textInp.value = 'https://files.catbox.moe/slow_progress_song.mp3';
+    textInp.dispatchEvent({ type: 'input', bubbles: true });
+
+    const observedPcts = [];
+    const unsubWatch = store.subscribe((st, _prev, tag) => {
+      if (tag === 'audio:url_load_progress') {
+        const vals = Object.values(st.urlLoadingProgress || {});
+        if (vals.length > 0) observedPcts.push(vals[0]);
+      }
+    });
+
+    sr.querySelector('[data-act="confirm-add-url"]').click();
+    await new Promise((r) => setTimeout(r, 35));
+
+    // 导入抽屉应 0ms 立即关闭，且歌名右侧立即出现「⏳ 加载中 XX%」小标签！
+    assert.equal(store.getState().urlDrawerOpen, false, '确认导入后抽屉应立即关闭，无需卡死等待下载完成');
+    const importedTrk = store.getState().tracks[0];
+    assert.ok(importedTrk, '新导入曲目应立即出现在曲库列表中');
+
+    let pillEl = sr.querySelector(`[data-track-card="${importedTrk.id}"] [data-role="url-loading-pill"]`);
+    assert.ok(pillEl, '歌曲正在加载时，歌名右侧必须渲染 [data-role="url-loading-pill"] 进度小标签');
+    assert.match(pillEl.textContent, /^⏳ 加载中 \d+%$/, '小标签文案应实时显示百分比');
+    const firstPct = playbackEngine.getTrackUrlLoadProgress(importedTrk.id);
+    assert.ok(firstPct >= 1 && firstPct < 90, `初始分段加载进度应处于 1%~89% 之间，实际=${firstPct}%`);
+
+    // 2) 用户在加载期间焦虑地连续点击歌名 3 次 -> 绝不能打断重下（fetch 次数恒为 1，进度不倒退）
+    const mainRow = sr.querySelector(`[data-track-card="${importedTrk.id}"] .track-main-row`);
+    assert.ok(mainRow);
+    mainRow.click();
+    mainRow.click();
+    mainRow.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(slowSongFetchCalls, 1, '加载期间反复点击歌名绝不能中断或重启网络下载');
+
+    // 3) 放行第二段音频分块 -> 歌名旁小标签百分比实时递增
+    assert.ok(typeof releaseChunk2 === 'function');
+    releaseChunk2();
+    await new Promise((r) => setTimeout(r, 85));
+
+    pillEl = sr.querySelector(`[data-track-card="${importedTrk.id}"] [data-role="url-loading-pill"]`);
+    assert.ok(pillEl, '尚未彻底加载完时进度小标签继续保持显示');
+    const midPct = playbackEngine.getTrackUrlLoadProgress(importedTrk.id);
+    assert.ok(midPct > firstPct, `收到更多音频字节后进度百分比应单调递增: ${firstPct}% -> ${midPct}%`);
+
+    // 4) 放行最后一段分块完成解码起播 -> 进度先抵达 100%，随后小标签自动彻底消失！
+    assert.ok(typeof releaseChunk3 === 'function');
+    releaseChunk3();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(observedPcts.includes(100), true, '加载完成瞬间应推进至 100%');
+    assert.equal(store.getState().isPlaying, true, '加载完成后应自动正常播放');
+
+    // 等待 180ms 消隐动画窗口结束，标签彻底从 DOM 消失
+    await new Promise((r) => setTimeout(r, 230));
+    unsubWatch();
+    const pillAfterDone = sr.querySelector(`[data-track-card="${importedTrk.id}"] [data-role="url-loading-pill"]`);
+    assert.equal(pillAfterDone, null, '歌曲彻底加载完成后，歌名旁的进度小标签必须自动消失');
+    assert.deepEqual(store.getState().urlLoadingProgress, {}, 'store 中的加载进度表应清空无残留');
+    for (let i = 1; i < observedPcts.length; i++) {
+      assert.ok(observedPcts[i] >= observedPcts[i - 1], `进度百分比必须严格单调不倒退: ${observedPcts.join(' -> ')}`);
+    }
   } finally {
     if (ctrl) ctrl.destroy();
     env.cleanup();

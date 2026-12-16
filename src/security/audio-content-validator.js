@@ -18,7 +18,8 @@ export function safeImportedMime(mime) {
 /**
  * 流式限量读取 HTTP 响应二进制，一旦累计字节超出 maxBytes 立即取消底层流，防止超大响应打爆移动端内存
  */
-export async function readResponseArrayBufferWithCap(resp, maxBytes) {
+export async function readResponseArrayBufferWithCap(resp, maxBytes, onBytesProgress = null) {
+  const reportBytes = typeof onBytesProgress === 'function' ? onBytesProgress : null;
   if (resp && resp.body && typeof resp.body.getReader === 'function') {
     const reader = resp.body.getReader();
     const chunks = [];
@@ -34,6 +35,9 @@ export async function readResponseArrayBufferWithCap(resp, maxBytes) {
           throw new Error('too_large');
         }
         chunks.push(val);
+        if (reportBytes) {
+          try { reportBytes(total); } catch (_) {}
+        }
       }
     } finally {
       try { reader.releaseLock(); } catch (_) {}
@@ -49,6 +53,9 @@ export async function readResponseArrayBufferWithCap(resp, maxBytes) {
   const ab = await resp.arrayBuffer();
   if (ab && maxBytes && ab.byteLength > maxBytes) {
     throw new Error('too_large');
+  }
+  if (ab && reportBytes) {
+    try { reportBytes(ab.byteLength); } catch (_) {}
   }
   return ab;
 }

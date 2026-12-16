@@ -11,7 +11,7 @@ import {
   EXT_MODULE_NAME,
   LEGACY_EXT_MODULE_NAME,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=1.0.4';
+} from '../core/constants.js?v=1.0.5';
 
 export function getSTContext() {
   try {

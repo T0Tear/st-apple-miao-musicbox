@@ -3,8 +3,9 @@
  * @layer UI Presentation (Layer 5)
  * @responsibility Hermetic Shadow DOM 宿主控制器：挂载 `#st-bgm-studio-shadow-host` 到 `<html>`（零 `<audio>` DOM 节点）、
  *   细粒度按区域增量刷新（绝不打断聚焦输入或销毁打开的作者编辑框）、Android `visualViewport` 软键盘避让、委托事件分发与防连点锁
- * @dependencies ../../core/constants.js, ../../core/utils.js, ../../storage/tavern-disk-store.js,
- *   ../../storage/folder-repository.js, ../../domain/library-service.js, ../../integrations/st-context.js,
+ * @dependencies ../../core/constants.js, ../../core/utils.js, ../../security/url-normalizer.js,
+ *   ../../storage/tavern-disk-store.js, ../../storage/folder-repository.js, ../../storage/settings-repository.js,
+ *   ../../domain/library-service.js, ../../integrations/st-context.js,
  *   ../theme/palettes.js, ../theme/theme-sync.js, ../theme/design-tokens.css.js,
  *   ../primitives/dom.js, ../primitives/controls.js, ../primitives/modal-manager.js,
  *   ./floating-orb.js, ./mini-bar.js, ./modal-chrome.js,
@@ -24,7 +25,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.0.4';
+} from '../../core/constants.js?v=1.0.5';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -32,48 +33,49 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.0.4';
+} from '../../core/utils.js?v=1.0.5';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.0.5';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.4';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.4';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.4';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.4';
+} from '../../storage/tavern-disk-store.js?v=1.0.5';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.5';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.5';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.5';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.0.4';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.4';
+} from '../../integrations/st-context.js?v=1.0.5';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.5';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.0.4';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.4';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.4';
+} from '../theme/theme-sync.js?v=1.0.5';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.5';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.5';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.0.4';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.4';
+} from '../primitives/controls.js?v=1.0.5';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.5';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.0.4';
+} from './floating-orb.js?v=1.0.5';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.0.4';
+} from './mini-bar.js?v=1.0.5';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -81,12 +83,13 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.0.4';
+} from './modal-chrome.js?v=1.0.5';
 import {
   renderLibraryTabDom,
-  patchLibraryTrackListInPlace
-} from '../views/library-view.js?v=1.0.4';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.4';
+  patchLibraryTrackListInPlace,
+  syncUrlLoadingPillsInDom
+} from '../views/library-view.js?v=1.0.5';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.5';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -95,8 +98,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.0.4';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.0.4';
+} from '../views/cache-view.js?v=1.0.5';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.0.5';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -169,6 +172,7 @@ export function createShadowUiShell({
   let lastFloatingTapSummonAt = 0;
   let lastMiniOpenedAt = 0;
   let lastInAppPickerAt = 0;
+  let lastLoadingTapHintAt = 0;
   let lastRenderedTabKey = '';
   let lastRenderedScrollKey = '';
   let isRestoringBodyScroll = false;
@@ -1528,7 +1532,7 @@ export function createShadowUiShell({
         await withAsyncActionLock(asyncLocks, 'add-url', async () => {
           captureOpenDraftInputs();
           const cur = store.getState();
-          const addedCount = await libraryService.addExternalUrlTracks(cur.urlDraftText, cur.urlDraftTitle, cur.urlDraftMood);
+          const addedCount = await libraryService.addExternalUrlTracks(cur.urlDraftText, cur.urlDraftTitle, cur.urlDraftMood, { fromUiImport: true });
           if (addedCount > 0) {
             const uTitle = uiRoot.querySelector('[data-role="url-draft-title"]');
             if (uTitle) uTitle.value = '';
@@ -1707,6 +1711,24 @@ export function createShadowUiShell({
           (st.allTracksCache || []).find((t) => t.id === id);
         if (!trk) return;
         if (
+          typeof playbackEngine.isTrackActivelyLoadingForPlay === 'function' &&
+          playbackEngine.isTrackActivelyLoadingForPlay(trk.id)
+        ) {
+          const nowTs = Date.now();
+          if (nowTs - lastLoadingTapHintAt > 1200) {
+            lastLoadingTapHintAt = nowTs;
+            const curPct =
+              typeof playbackEngine.getTrackUrlLoadProgress === 'function'
+                ? playbackEngine.getTrackUrlLoadProgress(trk.id)
+                : 0;
+            notify(
+              `⏳「${trk.title || '该歌曲'}」正在加载中${curPct > 0 ? `（${curPct}%）` : ''}，加载完成后将立即播放`,
+              'info'
+            );
+          }
+          return;
+        }
+        if (
           st.currentTrack &&
           st.currentTrack.id === trk.id &&
           activeDeck &&
@@ -1777,8 +1799,17 @@ export function createShadowUiShell({
                 activeDeck.applyEffectiveVolume();
               }
               const newUrl = latest.currentTrack.url || latest.currentTrack.originalUrl || '';
-              if (urlInp && isUrlOriginTrack(trk) && prevUrl !== newUrl && latest.isPlaying) {
-                await playbackEngine.playTrack(latest.currentTrack, '更新直链', { forceReplay: true, inPlace: true });
+              if (
+                urlInp &&
+                isUrlOriginTrack(trk) &&
+                normalizeAudioUrl(prevUrl) !== normalizeAudioUrl(newUrl) &&
+                latest.isPlaying
+              ) {
+                await playbackEngine.playTrack(latest.currentTrack, '更新直链', {
+                  forceReplay: true,
+                  inPlace: true,
+                  _forceFreshLoad: true
+                });
               }
             }
             refreshUI({ forceFullBody: true });
@@ -2318,6 +2349,12 @@ export function createShadowUiShell({
         actionTag === 'ui:edit_url_tip_dom' ||
         actionTag === 'tts_duck_factor'
       ) {
+        return;
+      }
+      if (actionTag === 'audio:url_load_progress') {
+        if (nextState.modalOpen && nextState.activeTab === 'library') {
+          syncUrlLoadingPillsInDom(uiRoot, nextState.urlLoadingProgress);
+        }
         return;
       }
       if (PROGRESS_ONLY_TAGS.has(actionTag)) {

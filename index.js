@@ -7,29 +7,29 @@
  * @publicExports createHostController, setExtensionEnabled, bootExtension, scheduleBoot
  */
 
-import { VERSION } from './src/core/constants.js?v=1.0.4';
-import { createEventBus } from './src/core/event-bus.js?v=1.0.4';
-import { createAppStore } from './src/core/store.js?v=1.0.4';
-import { createNotifier } from './src/core/logger.js?v=1.0.4';
+import { VERSION } from './src/core/constants.js?v=1.0.5';
+import { createEventBus } from './src/core/event-bus.js?v=1.0.5';
+import { createAppStore } from './src/core/store.js?v=1.0.5';
+import { createNotifier } from './src/core/logger.js?v=1.0.5';
 
-import { createIdbAdapter } from './src/storage/idb-adapter.js?v=1.0.4';
-import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=1.0.4';
-import { createTrackRepository } from './src/storage/track-repository.js?v=1.0.4';
-import { createFolderRepository } from './src/storage/folder-repository.js?v=1.0.4';
-import { createSettingsRepository } from './src/storage/settings-repository.js?v=1.0.4';
-import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=1.0.4';
-import { createMigrationManager } from './src/storage/migration-manager.js?v=1.0.4';
+import { createIdbAdapter } from './src/storage/idb-adapter.js?v=1.0.5';
+import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=1.0.5';
+import { createTrackRepository } from './src/storage/track-repository.js?v=1.0.5';
+import { createFolderRepository } from './src/storage/folder-repository.js?v=1.0.5';
+import { createSettingsRepository } from './src/storage/settings-repository.js?v=1.0.5';
+import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=1.0.5';
+import { createMigrationManager } from './src/storage/migration-manager.js?v=1.0.5';
 
-import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=1.0.4';
-import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=1.0.4';
-import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=1.0.4';
-import { createPlaybackEngine } from './src/audio/playback-engine.js?v=1.0.4';
+import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=1.0.5';
+import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=1.0.5';
+import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=1.0.5';
+import { createPlaybackEngine } from './src/audio/playback-engine.js?v=1.0.5';
 
-import { createFloorHistoryService } from './src/domain/floor-history.js?v=1.0.4';
-import { createPlotDirectorService } from './src/domain/plot-director.js?v=1.0.4';
-import { createLibraryService } from './src/domain/library-service.js?v=1.0.4';
-import { createCardBundleService } from './src/domain/card-bundle-service.js?v=1.0.4';
-import { createMusicPackService } from './src/domain/music-pack-service.js?v=1.0.4';
+import { createFloorHistoryService } from './src/domain/floor-history.js?v=1.0.5';
+import { createPlotDirectorService } from './src/domain/plot-director.js?v=1.0.5';
+import { createLibraryService } from './src/domain/library-service.js?v=1.0.5';
+import { createCardBundleService } from './src/domain/card-bundle-service.js?v=1.0.5';
+import { createMusicPackService } from './src/domain/music-pack-service.js?v=1.0.5';
 
 import {
   getSTContext,
@@ -38,18 +38,18 @@ import {
   collectAliveCharKeySet,
   getExtensionConfig,
   saveExtensionConfig
-} from './src/integrations/st-context.js?v=1.0.4';
-import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=1.0.4';
-import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=1.0.4';
-import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=1.0.4';
+} from './src/integrations/st-context.js?v=1.0.5';
+import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=1.0.5';
+import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=1.0.5';
+import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=1.0.5';
 import {
   syncWandMenuButtonVisibility,
   mountExtensionPanelAndWandMenu
-} from './src/integrations/ext-panel-wand.js?v=1.0.4';
-import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=1.0.4';
+} from './src/integrations/ext-panel-wand.js?v=1.0.5';
+import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=1.0.5';
 
-import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=1.0.4';
-import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=1.0.4';
+import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=1.0.5';
+import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=1.0.5';
 
 const SCRIPT_META_URL = typeof import.meta !== 'undefined' && import.meta.url ? import.meta.url : '';
 
@@ -196,6 +196,7 @@ export function createHostController(envOverrides = {}) {
     onPlayTrack: (track, reason, opts) => playbackEngineRef.playTrack(track, reason, opts),
     onHandleActiveTracksDeleted: (deletedIdsSet) => playbackEngineRef.handleActiveTracksDeleted(deletedIdsSet),
     onEvictMemoryBuffer: (trackId, urls) => playbackEngineRef.evictWebAudioCacheForTrackOrUrls(trackId, urls),
+    onPrefetchUrlTracks: (tracks) => playbackEngineRef.prefetchImportedUrlTracks(tracks),
     onImportJsonMusicPackFile: (file, mode) => musicPackServiceRef.importMusicPackFile(file, mode),
     fetchFn: envOverrides.fetchFn
   });
@@ -561,6 +562,8 @@ export function createHostController(envOverrides = {}) {
 // ==================== SillyTavern 原生宿主自启动引导器 ====================
 let activeController = null;
 let extBooted = false;
+let bootScheduled = false;
+let appReadyBound = false;
 const topNotifier = createNotifier();
 
 export async function setExtensionEnabled(nextEnabled) {
@@ -641,15 +644,18 @@ export async function bootExtension() {
 }
 
 export function scheduleBoot() {
+  if (bootScheduled) return;
   const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
   const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
   if (!doc || !win) return;
+  bootScheduled = true;
 
   let bootRetryAttempts = 0;
   const tryBootWithRetry = () => {
     if (extBooted) return;
     const ctx = getSTContext();
-    if (ctx && ctx.eventSource && typeof ctx.eventSource.on === 'function') {
+    if (!appReadyBound && ctx && ctx.eventSource && typeof ctx.eventSource.on === 'function') {
+      appReadyBound = true;
       const tEv = Object.assign({}, ctx.eventTypes || {}, ctx.event_types || {});
       const appReadyEvt = tEv.APP_READY || 'app_ready';
       ctx.eventSource.on(appReadyEvt, () => {
@@ -667,7 +673,7 @@ export function scheduleBoot() {
     tryBootWithRetry();
   } else {
     tryBootWithRetry();
-    doc.addEventListener('DOMContentLoaded', tryBootWithRetry);
+    doc.addEventListener('DOMContentLoaded', tryBootWithRetry, { once: true });
   }
   setTimeout(tryBootWithRetry, 500);
 
