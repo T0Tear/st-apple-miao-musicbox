@@ -6,7 +6,7 @@
  * @publicExports makeSecurityBlockError, isFatalSecurityFetchError, createNotifier
  */
 
-import { escapeHtml } from './utils.js?v=1.0.3';
+import { escapeHtml } from './utils.js?v=1.0.4';
 
 export function makeSecurityBlockError(msg) {
   const err = new Error(String(msg || '安全策略拦截'));

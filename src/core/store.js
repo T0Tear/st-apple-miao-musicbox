@@ -6,7 +6,7 @@
  * @publicExports createAppStore, createInitialAppState
  */
 
-import { buildFactoryDefaultSettings } from './constants.js?v=1.0.3';
+import { buildFactoryDefaultSettings } from './constants.js?v=1.0.4';
 
 export function createInitialAppState(initialCharInfo) {
   return {

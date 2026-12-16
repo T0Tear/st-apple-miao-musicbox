@@ -7,9 +7,9 @@
  *   bindFloatingDrag, createFloatingOrbElements, syncFloatingOrbDom, showOrbSwitchPill
  */
 
-import { getUserAppIconSvg } from '../theme/palettes.js?v=1.0.3';
-import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.3';
-import { hasActivePendingCardConsent } from '../primitives/controls.js?v=1.0.3';
+import { getUserAppIconSvg } from '../theme/palettes.js?v=1.0.4';
+import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.4';
+import { hasActivePendingCardConsent } from '../primitives/controls.js?v=1.0.4';
 
 function dist2D(dx, dy) {
   return typeof Math.hypot === 'function' ? Math.hypot(dx, dy) : Math.sqrt(dx * dx + dy * dy);

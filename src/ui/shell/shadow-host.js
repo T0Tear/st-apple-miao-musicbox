@@ -24,7 +24,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.0.3';
+} from '../../core/constants.js?v=1.0.4';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -32,48 +32,48 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.0.3';
+} from '../../core/utils.js?v=1.0.4';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.3';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.3';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.3';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.3';
+} from '../../storage/tavern-disk-store.js?v=1.0.4';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.4';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.4';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.4';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.0.3';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.3';
+} from '../../integrations/st-context.js?v=1.0.4';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.4';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.0.3';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.3';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.3';
+} from '../theme/theme-sync.js?v=1.0.4';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.4';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.4';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.0.3';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.3';
+} from '../primitives/controls.js?v=1.0.4';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.4';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.0.3';
+} from './floating-orb.js?v=1.0.4';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.0.3';
+} from './mini-bar.js?v=1.0.4';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -81,12 +81,12 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.0.3';
+} from './modal-chrome.js?v=1.0.4';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace
-} from '../views/library-view.js?v=1.0.3';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.3';
+} from '../views/library-view.js?v=1.0.4';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.4';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -95,8 +95,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.0.3';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.0.3';
+} from '../views/cache-view.js?v=1.0.4';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.0.4';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -442,26 +442,31 @@ export function createShadowUiShell({
       patch.cacheGlobalSearch = cGlbSearch.value;
       hasPatch = true;
     }
-    if (store.getState().modalOpen) {
-      const fLbl = uiRoot.querySelector('[data-role="f-label"]');
-      if (fLbl && fLbl.value !== store.getState().folderDraftLabel) {
-        patch.folderDraftLabel = fLbl.value;
-        hasPatch = true;
+    const curDraftSt = store.getState();
+    if (curDraftSt.modalOpen) {
+      if (curDraftSt.folderDrawerOpen || (curDraftSt.urlDrawerOpen && curDraftSt.urlNewFolderOpen)) {
+        const fLbl = uiRoot.querySelector('[data-role="f-label"]');
+        if (fLbl && fLbl.value !== curDraftSt.folderDraftLabel) {
+          patch.folderDraftLabel = fLbl.value;
+          hasPatch = true;
+        }
+        const fKw = uiRoot.querySelector('[data-role="f-keywords"]');
+        if (fKw && fKw.value !== curDraftSt.folderDraftKeywords) {
+          patch.folderDraftKeywords = fKw.value;
+          hasPatch = true;
+        }
       }
-      const fKw = uiRoot.querySelector('[data-role="f-keywords"]');
-      if (fKw && fKw.value !== store.getState().folderDraftKeywords) {
-        patch.folderDraftKeywords = fKw.value;
-        hasPatch = true;
-      }
-      const uTitle = uiRoot.querySelector('[data-role="url-draft-title"]');
-      if (uTitle && uTitle.value !== store.getState().urlDraftTitle) {
-        patch.urlDraftTitle = uTitle.value;
-        hasPatch = true;
-      }
-      const uText = uiRoot.querySelector('[data-role="url-draft-text"]');
-      if (uText && uText.value !== store.getState().urlDraftText) {
-        patch.urlDraftText = uText.value;
-        hasPatch = true;
+      if (curDraftSt.urlDrawerOpen) {
+        const uTitle = uiRoot.querySelector('[data-role="url-draft-title"]');
+        if (uTitle && uTitle.value !== curDraftSt.urlDraftTitle) {
+          patch.urlDraftTitle = uTitle.value;
+          hasPatch = true;
+        }
+        const uText = uiRoot.querySelector('[data-role="url-draft-text"]');
+        if (uText && uText.value !== curDraftSt.urlDraftText) {
+          patch.urlDraftText = uText.value;
+          hasPatch = true;
+        }
       }
     }
     if (hasPatch) {
@@ -1286,7 +1291,7 @@ export function createShadowUiShell({
       } else if (act === 'save-url-new-folder') {
         captureOpenDraftInputs();
         await libraryService.saveCustomOrEditedFolder(true);
-        refreshUI({ forceFullBody: true });
+        refreshUI({ skipDraftCapture: true, forceFullBody: true });
       } else if (act === 'pick-swatch') {
         captureOpenDraftInputs();
         store.setState({ folderDraftColor: actEl.getAttribute('data-color') || '#a78bfa' }, 'ui:pick_swatch');
@@ -1294,7 +1299,7 @@ export function createShadowUiShell({
       } else if (act === 'save-folder') {
         captureOpenDraftInputs();
         await libraryService.saveCustomOrEditedFolder(false);
-        refreshUI({ forceFullBody: true });
+        refreshUI({ skipDraftCapture: true, forceFullBody: true });
       } else if (act === 'del-folder') {
         if (Date.now() - st.confirmingAt < 180) return;
         store.setState({ confirmingKey: '' }, 'ui:del_folder');
@@ -1523,8 +1528,14 @@ export function createShadowUiShell({
         await withAsyncActionLock(asyncLocks, 'add-url', async () => {
           captureOpenDraftInputs();
           const cur = store.getState();
-          await libraryService.addExternalUrlTracks(cur.urlDraftText, cur.urlDraftTitle, cur.urlDraftMood);
-          refreshUI({ forceFullBody: true });
+          const addedCount = await libraryService.addExternalUrlTracks(cur.urlDraftText, cur.urlDraftTitle, cur.urlDraftMood);
+          if (addedCount > 0) {
+            const uTitle = uiRoot.querySelector('[data-role="url-draft-title"]');
+            if (uTitle) uTitle.value = '';
+            const uText = uiRoot.querySelector('[data-role="url-draft-text"]');
+            if (uText) uText.value = '';
+          }
+          refreshUI({ skipDraftCapture: addedCount > 0, forceFullBody: true });
         });
       } else if (act === 'import-audio') {
         lastInAppPickerAt = Date.now();

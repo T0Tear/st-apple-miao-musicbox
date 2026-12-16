@@ -13,16 +13,16 @@ import {
   VERSION,
   EXT_TOPBAR_SHORT_NAME,
   LOOP_META
-} from '../../core/constants.js?v=1.0.3';
-import { formatTime } from '../../core/utils.js?v=1.0.3';
-import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.0.3';
-import { el, svgEl } from '../primitives/dom.js?v=1.0.3';
+} from '../../core/constants.js?v=1.0.4';
+import { formatTime } from '../../core/utils.js?v=1.0.4';
+import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.0.4';
+import { el, svgEl } from '../primitives/dom.js?v=1.0.4';
 import {
   createSoundWaveIcon,
   createCustomSlider,
   updateCustomSliderDom
-} from '../primitives/controls.js?v=1.0.3';
-import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.0.3';
+} from '../primitives/controls.js?v=1.0.4';
+import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.0.4';
 
 export function shouldShowExtUpdateRedDot(state) {
   return Boolean(

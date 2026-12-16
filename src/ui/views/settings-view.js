@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.0.3';
+} from '../../core/constants.js?v=1.0.4';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.0.3';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.3';
+} from '../../core/utils.js?v=1.0.4';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.4';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.0.3';
-import { el, svgEl } from '../primitives/dom.js?v=1.0.3';
+} from '../theme/palettes.js?v=1.0.4';
+import { el, svgEl } from '../primitives/dom.js?v=1.0.4';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.0.3';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.3';
+} from '../primitives/controls.js?v=1.0.4';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.4';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);

@@ -6,14 +6,14 @@
  * @publicExports createStEventsBridge
  */
 
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.3';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.4';
 import {
   isSafeSameOriginAudioPath,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.3';
-import { isUrlOriginTrack } from '../storage/tavern-disk-store.js?v=1.0.3';
-import { getSTContext, getCurrentCharacterInfo } from './st-context.js?v=1.0.3';
+} from '../security/url-policy-guard.js?v=1.0.4';
+import { isUrlOriginTrack } from '../storage/tavern-disk-store.js?v=1.0.4';
+import { getSTContext, getCurrentCharacterInfo } from './st-context.js?v=1.0.4';
 
 export function createStEventsBridge({
   store,

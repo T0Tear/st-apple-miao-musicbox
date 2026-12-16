@@ -7,10 +7,10 @@
  * @publicExports syncSubModalDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=1.0.3';
-import { UI_ICONS } from '../theme/palettes.js?v=1.0.3';
-import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.0.3';
-import { createSupportedUrlGuideNode } from './controls.js?v=1.0.3';
+import { formatBytes } from '../../core/utils.js?v=1.0.4';
+import { UI_ICONS } from '../theme/palettes.js?v=1.0.4';
+import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.0.4';
+import { createSupportedUrlGuideNode } from './controls.js?v=1.0.4';
 
 function buildCloseHeaderBtn() {
   return el(

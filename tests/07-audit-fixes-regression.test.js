@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.0.3';
-import { createEventBus } from '../src/core/event-bus.js?v=1.0.3';
-import { createAppStore } from '../src/core/store.js?v=1.0.3';
+} from '../src/core/constants.js?v=1.0.4';
+import { createEventBus } from '../src/core/event-bus.js?v=1.0.4';
+import { createAppStore } from '../src/core/store.js?v=1.0.4';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.0.3';
+} from '../src/storage/idb-adapter.js?v=1.0.4';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.0.3';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.3';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.3';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.3';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.3';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.3';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.3';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.3';
+} from '../src/storage/tavern-disk-store.js?v=1.0.4';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.4';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.4';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.4';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.4';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.4';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.4';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.4';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.0.3';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.3';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.3';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.3';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.3';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.0.3';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.3';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.3';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.3';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.3';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.3';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.3';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.3';
-import { createHostController } from '../index.js?v=1.0.3';
+} from '../src/audio/audio-deck.js?v=1.0.4';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.4';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.4';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.4';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.4';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.0.4';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.4';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.4';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.4';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.4';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.4';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.4';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.4';
+import { createHostController } from '../index.js?v=1.0.4';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.0.3';
+} from './helpers/mock-browser-env.js?v=1.0.4';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.3
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.4
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -4028,7 +4028,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.0.3');
+  assert.equal(VERSION, '1.0.4');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4052,7 +4052,7 @@ test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解
         updatedNeedReload: false,
         extensionName: 'st-apple-miao-musicbox',
         isGlobal: false,
-        remoteVersion: '1.0.4',
+        remoteVersion: '1.0.5',
         remoteUrl: 'https://github.com/T0Tear/st-apple-miao-musicbox',
         statusType: 'update_available',
         message: '发现新版'
@@ -4246,7 +4246,7 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.0.3');
+  assert.equal(VERSION, '1.0.4');
   assert.equal(manifestRaw.version, VERSION);
   assert.equal(pkgRaw.version, VERSION);
 
@@ -4332,11 +4332,11 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
     // 模拟远端有新提交且版本号升为 1.0.2：可正常检出更新，且提示文案同样不暴露远端哈希
     remoteHash = '98f7a12bcdef0';
     isUpToDate = false;
-    remoteManifestVersion = '1.0.4';
+    remoteManifestVersion = '1.0.5';
     await updater.checkExtensionUpdate(true);
     const stHasUpd = store.getState().extUpdateStatus;
     assert.equal(stHasUpd.hasUpdate, true);
-    assert.equal(stHasUpd.message.includes('v1.0.4'), true);
+    assert.equal(stHasUpd.message.includes('v1.0.5'), true);
     assert.equal(stHasUpd.message.includes('98f7a12'), false, '新版本提示文案同样隐藏提交哈希');
   } finally {
     env.cleanup();
@@ -4469,7 +4469,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.0.3');
+    assert.equal(VERSION, '1.0.4');
     const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
     // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
     const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
@@ -4556,6 +4556,136 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
       false,
       '移除手动开关后，带私有签名/Token 的链接依然严禁发往任何第三方公共中继'
     );
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-45: v1.0.4 URL 导入成功后重新打开导入栏必须清空上次曲名与链接（失败时保留草稿），且全量 48 模块严格遵守六层单向依赖架构
+// ============================================================================
+test('T07-45: v1.0.4 URL 导入成功后再次点开导入抽屉曲名与链接栏均已清空，且全项目 48 模块严格符合 ARCHITECTURE.md 六层单向层级顺序', async () => {
+  // 1) 严格核验 ARCHITECTURE.md 六层单向依赖图（高层仅可导入同层无环或更底层模块，绝无反向跨层导入、零第三方依赖、48 运行时模块）
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
+  assert.equal(Boolean(pkgRaw.dependencies && Object.keys(pkgRaw.dependencies).length), false, '运行时必须保持零第三方 npm 依赖');
+
+  const getLayerRank = (relPath) => {
+    const norm = relPath.replace(/\\/g, '/');
+    if (norm === 'index.js') return 8;                    // Layer 6: Composition Root
+    if (norm.startsWith('src/ui/')) return 7;             // Layer 5: UI Presentation
+    if (norm.startsWith('src/integrations/')) return 6;   // Layer 4: Host Integrations
+    if (norm.startsWith('src/domain/')) return 5;         // Layer 3B: Domain Services
+    if (norm.startsWith('src/audio/')) return 4;          // Layer 3A: Audio Engine
+    if (norm.startsWith('src/storage/')) return 3;        // Layer 2B: Storage
+    if (norm.startsWith('src/security/')) return 2;       // Layer 2A: Security
+    if (norm.startsWith('src/core/')) return 1;           // Layer 1: Core
+    throw new Error(`未知架构层级文件: ${norm}`);
+  };
+
+  const runtimeFiles = [path.join(repoRoot, 'index.js')];
+  const collectSrc = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) collectSrc(full);
+      else if (ent.isFile() && ent.name.endsWith('.js')) runtimeFiles.push(full);
+    }
+  };
+  collectSrc(path.join(repoRoot, 'src'));
+  assert.equal(runtimeFiles.length, 48, '运行时 ES 模块总数必须严格保持 48 个');
+
+  for (const file of runtimeFiles) {
+    const relFrom = path.relative(repoRoot, file).replace(/\\/g, '/');
+    const rankFrom = getLayerRank(relFrom);
+    const code = fs.readFileSync(file, 'utf-8');
+    const importRe = /\bfrom\s+['"]([^'"]+)['"]/g;
+    let m;
+    while ((m = importRe.exec(code)) !== null) {
+      const rawSpec = m[1];
+      assert.ok(rawSpec.startsWith('.'), `${relFrom} 禁止导入非相对路径第三方包: ${rawSpec}`);
+      const cleanSpec = rawSpec.split('?')[0];
+      assert.ok(cleanSpec.endsWith('.js'), `${relFrom} 导入必须显式携带 .js 扩展名: ${rawSpec}`);
+      const resolvedTarget = path.resolve(path.dirname(file), cleanSpec);
+      const relTo = path.relative(repoRoot, resolvedTarget).replace(/\\/g, '/');
+      const rankTo = getLayerRank(relTo);
+      assert.ok(
+        rankFrom >= rankTo,
+        `检测到违反 ARCHITECTURE.md 六层单向依赖的反向跨层导入: ${relFrom} (rank ${rankFrom}) -> ${relTo} (rank ${rankTo})`
+      );
+    }
+  }
+
+  // 2) 真实 UI 交互验证：打开曲库「URL导入」-> 填写歌名与链接 -> 点击确认导入 -> 导入成功自动收起 -> 再次点击「URL导入」时歌名与链接栏均必须为空！
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    const mp3Bytes = makeValidMp3Bytes(512);
+    const mockFetch = async (url) => {
+      const clean = String(url).split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        url: String(url),
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0),
+        blob: async () => new Blob([mp3Bytes], { type: 'audio/mpeg' })
+      };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, uiShell } = ctrl.__internal;
+    ctrl.openModal('library');
+    const sr = uiShell.getShadowRoot();
+
+    // 2a) 先打开 URL 导入抽屉，填入无效文本点击确认导入 -> 导入失败时应保留已填内容方便用户修改
+    sr.querySelector('[data-act="open-url-drawer"]').click();
+    let titleInput = sr.querySelector('[data-role="url-draft-title"]');
+    let urlTextarea = sr.querySelector('[data-role="url-draft-text"]');
+    assert.ok(titleInput && urlTextarea, '应渲染 URL 导入曲名框与链接框');
+
+    titleInput.value = '填错链接的歌';
+    titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    urlTextarea.value = 'not_a_valid_url_at_all';
+    urlTextarea.dispatchEvent({ type: 'input', bubbles: true });
+
+    sr.querySelector('[data-act="confirm-add-url"]').click();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(store.getState().urlDrawerOpen, true, '链接无效导入未成功时抽屉保持展开');
+    assert.equal(sr.querySelector('[data-role="url-draft-title"]').value, '填错链接的歌', '导入未成功时保留用户已填曲名');
+
+    // 2b) 修正为合法 URL 并点击确认导入 -> 导入成功后收起抽屉，再次点开「URL导入」时，歌名和链接栏必须彻底清空！
+    titleInput = sr.querySelector('[data-role="url-draft-title"]');
+    urlTextarea = sr.querySelector('[data-role="url-draft-text"]');
+    titleInput.value = '星夜圆舞曲';
+    titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    urlTextarea.value = 'https://files.catbox.moe/starlight_waltz.mp3';
+    urlTextarea.dispatchEvent({ type: 'input', bubbles: true });
+
+    sr.querySelector('[data-act="confirm-add-url"]').click();
+    await new Promise((r) => setTimeout(r, 50));
+
+    assert.equal(store.getState().urlDrawerOpen, false, '导入成功后自动关闭 URL 导入抽屉');
+    assert.equal(store.getState().urlDraftTitle, '', '导入成功后 store 中的 urlDraftTitle 必须清空，绝不能被旧 DOM 反向覆写');
+    assert.equal(store.getState().urlDraftText, '', '导入成功后 store 中的 urlDraftText 必须清空，绝不能被旧 DOM 反向覆写');
+
+    // 用户再次点开「URL导入」按钮
+    sr.querySelector('[data-act="open-url-drawer"]').click();
+    const reopenedTitleInput = sr.querySelector('[data-role="url-draft-title"]');
+    const reopenedUrlTextarea = sr.querySelector('[data-role="url-draft-text"]');
+    assert.ok(reopenedTitleInput && reopenedUrlTextarea, '再次点开 URL 导入抽屉应正常渲染输入框');
+    assert.equal(reopenedTitleInput.value, '', '再次点开 URL 导入抽屉时，歌曲名输入框必须为空');
+    assert.equal(reopenedUrlTextarea.value, '', '再次点开 URL 导入抽屉时，URL 链接输入框必须为空');
   } finally {
     if (ctrl) ctrl.destroy();
     env.cleanup();
