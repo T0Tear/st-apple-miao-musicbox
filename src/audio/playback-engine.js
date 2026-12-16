@@ -19,19 +19,20 @@ import {
   MOBILE_STREAM_FALLBACK_COMPRESSED_BYTES,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.0.1';
+} from '../core/constants.js?v=1.0.3';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.0.1';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.1';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.1';
+} from '../security/audio-content-validator.js?v=1.0.3';
+import { isFatalSecurityFetchError } from '../core/logger.js?v=1.0.3';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.3';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.3';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.1';
+} from '../security/url-policy-guard.js?v=1.0.3';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -41,7 +42,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.1';
+} from '../storage/tavern-disk-store.js?v=1.0.3';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -50,9 +51,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.0.1';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.1';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.1';
+} from './audio-deck.js?v=1.0.3';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.3';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.3';
 
 export function createPlaybackEngine(deps) {
   const {
@@ -114,7 +115,6 @@ export function createPlaybackEngine(deps) {
   let watchdogFrozenTicks = 0;
   let lastInAppPickerAt = 0;
   let decodeMutexChain = Promise.resolve();
-  let lastRelayHintNotifiedAt = 0;
 
   const webAudioBufferLru = new Map();
 
@@ -143,6 +143,8 @@ export function createPlaybackEngine(deps) {
     return run;
   }
   const failedTrackIdsInChain = new Set();
+  // 当前会话已确认「禁止跨域 fetch 但支持浏览器原生 <audio> 直连流式播放」的个人外链集合，后续复播 0ms 直达流式免除重复等待
+  const sessionCorsStreamOnlyUrls = new Set();
   const playHistoryStack = [];
   const lastPlayCountRecordedAt = Object.create(null);
 
@@ -856,6 +858,9 @@ export function createPlaybackEngine(deps) {
           }
           activeDeck.unlocked = true;
           unlockManager.disarmAutoplayUnlock();
+          if (sharedAudioCtx && sharedAudioCtx.state === 'running' && typeof unlockManager.syncAudioContextRunningState === 'function') {
+            unlockManager.syncAudioContextRunningState('running', false);
+          }
           store.setState({ isPlaying: true }, 'audio:deck_resumed');
           syncWebAudioProgressInterval();
           suppressBrowserMediaSession();
@@ -1037,8 +1042,19 @@ export function createPlaybackEngine(deps) {
           byteLen = arrayBuf ? arrayBuf.byteLength : 0;
           if (byteLen < 128) return { ok: false, mediaInvalid: true };
         } catch (fetchErr) {
-          if (fetchErr && fetchErr.relayDisabledHint) {
-            return { ok: false, corsBlocked: true, relayDisabledHint: true };
+          if (fetchErr && fetchErr.message === 'too_large') {
+            return { ok: false, webAudioDecodeFailed: true, oversizedStreamOnly: true };
+          }
+          if (
+            fetchErr &&
+            !isFatalSecurityFetchError(fetchErr) &&
+            !fetchErr.hardNonPlayable &&
+            fetchErr.corsBlocked
+          ) {
+            return {
+              ok: false,
+              corsBlocked: true
+            };
           }
           return { ok: false, mediaInvalid: true };
         }
@@ -2025,6 +2041,7 @@ export function createPlaybackEngine(deps) {
       },
       () => {
         if (incoming.loadSeq !== htmlSeq) return;
+        if (fastSrcUrl) sessionCorsStreamOnlyUrls.delete(fastSrcUrl);
         recoverFromTrackPlayFailure(track, {
           prevTrack: prevTrackForRollback,
           incoming,
@@ -2458,6 +2475,13 @@ export function createPlaybackEngine(deps) {
         _commitFloorOnce: commitFloorOnce
       });
 
+      const isPersonalExternalStreamUrl = Boolean(
+        resolved && resolved.src && !resolved.fromLocalDisk && !track.fromEmbeddedCard
+      );
+      if (isUserDirectTap && isPersonalExternalStreamUrl) {
+        activeDeck.ensureFallbackAudio();
+      }
+
       // 快速零点击启动突击
       if (preCtx && preCtx.state !== 'running') {
         await new Promise((r) => setTimeout(r, 35));
@@ -2467,6 +2491,24 @@ export function createPlaybackEngine(deps) {
           if (!isAlive() || mySwitchToken !== playSwitchToken) return;
           if (fastStarted) return;
         }
+      }
+
+      // 若本会话已确认该个人外链源站禁止跨域 fetch 但支持原生 <audio> 流式直连，0ms 直达原生流式避免重复等待中继超时
+      if (isPersonalExternalStreamUrl && sessionCorsStreamOnlyUrls.has(resolved.src)) {
+        const directStreamOpts = Object.assign({}, forwardOpts, {
+          _skipWaHotUpgrade: true,
+          _isDecodeFallback: true
+        });
+        const directHtmlStarted = await tryImmediateZeroClickHtml5Start(
+          track,
+          resolved,
+          reason,
+          directStreamOpts,
+          mySwitchToken
+        );
+        if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+        if (directHtmlStarted) return;
+        sessionCorsStreamOnlyUrls.delete(resolved.src);
       }
 
       const waAttempt = await tryDecodeWebAudioForResolved(track, resolved);
@@ -2507,17 +2549,27 @@ export function createPlaybackEngine(deps) {
         if (localHtmlStarted) return;
       }
 
-      if (waAttempt.corsBlocked && resolved.src && !resolved.fromLocalDisk && !track.fromEmbeddedCard) {
-        const corsHtmlStarted = await tryImmediateZeroClickHtml5Start(track, resolved, reason, forwardOpts, mySwitchToken);
+      if (waAttempt.corsBlocked && isPersonalExternalStreamUrl) {
+        const corsFallbackOpts = Object.assign({}, forwardOpts, {
+          _skipWaHotUpgrade: true,
+          _isDecodeFallback: true
+        });
+        const corsHtmlStarted = await tryImmediateZeroClickHtml5Start(
+          track,
+          resolved,
+          reason,
+          corsFallbackOpts,
+          mySwitchToken
+        );
         if (!isAlive() || mySwitchToken !== playSwitchToken) return;
-        if (corsHtmlStarted) return;
-        if (waAttempt.relayDisabledHint && notify && Date.now() - lastRelayHintNotifiedAt > 12000) {
-          lastRelayHintNotifiedAt = Date.now();
-          notify('⚠️ 该外链源站限制跨域直连，如需播放可在「⚙️ 设置 → ▶️ 播放与缓存设置」开启第三方公共跨域中继', 'warning');
+        if (corsHtmlStarted) {
+          if (sessionCorsStreamOnlyUrls.size >= 200) {
+            const oldestKey = sessionCorsStreamOnlyUrls.values().next().value;
+            if (oldestKey) sessionCorsStreamOnlyUrls.delete(oldestKey);
+          }
+          sessionCorsStreamOnlyUrls.add(resolved.src);
+          return;
         }
-      } else if (waAttempt.relayDisabledHint && notify && Date.now() - lastRelayHintNotifiedAt > 12000) {
-        lastRelayHintNotifiedAt = Date.now();
-        notify('⚠️ 该外链源站限制跨域直连，如需播放可在「⚙️ 设置 → ▶️ 播放与缓存设置」开启第三方公共跨域中继', 'warning');
       }
 
       if (!isUrlOriginTrack(track) && typeof diskStore.setLocalTrackPlayFailureReason === 'function') {

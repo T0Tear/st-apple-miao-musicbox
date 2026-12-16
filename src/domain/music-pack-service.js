@@ -16,7 +16,7 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_BACKUP_PACK_AUDIO_BYTES,
   MAX_BACKUP_FILE_BYTES
-} from '../core/constants.js?v=1.0.1';
+} from '../core/constants.js?v=1.0.3';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,19 +24,19 @@ import {
   sanitizeScopedFolderId,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.0.1';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.1';
+} from '../core/utils.js?v=1.0.3';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.3';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   validateEmbeddedPack
-} from '../security/url-policy-guard.js?v=1.0.1';
-import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.0.1';
+} from '../security/url-policy-guard.js?v=1.0.3';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.0.3';
 import {
   stripDataUrlBase64Prefix,
   base64ToBlob
-} from '../storage/tavern-disk-store.js?v=1.0.1';
-import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=1.0.1';
+} from '../storage/tavern-disk-store.js?v=1.0.3';
+import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=1.0.3';
 
 const STREAM_THRESHOLD_BYTES = 32 * 1024 * 1024; // 超过 32 MB 自动启用 4 MB 流式分块 JSON 解析
 const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
@@ -484,7 +484,6 @@ export function createMusicPackService({
         // 安全锁：外部导入音乐包绝不允许篡改本地安全/隐私确认与自动更新设置
         const keepLocalSecurity = {
           requireFirstCardUrlConfirm: Boolean(st.settings.requireFirstCardUrlConfirm),
-          allowThirdPartyCorsRelay: Boolean(st.settings.allowThirdPartyCorsRelay),
           autoCheckExtUpdate: Boolean(st.settings.autoCheckExtUpdate)
         };
         const safeIncoming = Object.assign({}, data.settings);

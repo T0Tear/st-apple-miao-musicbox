@@ -6,21 +6,21 @@
  * @publicExports createAudioFetcher
  */
 
-import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.0.1';
-import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.0.1';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.0.1';
+import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.0.3';
+import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.0.3';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.0.3';
 import {
   inspectPublicHttpUrlSecurity,
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   hasSensitiveUrlCredentialsOrSignature
-} from '../security/url-policy-guard.js?v=1.0.1';
+} from '../security/url-policy-guard.js?v=1.0.3';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   readResponseArrayBufferWithCap,
   looksLikeValidAudioArrayBuffer
-} from '../security/audio-content-validator.js?v=1.0.1';
+} from '../security/audio-content-validator.js?v=1.0.3';
 
 export function createAudioFetcher(opts = {}) {
   const store = opts.store || null;
@@ -180,8 +180,16 @@ export function createAudioFetcher(opts = {}) {
       }
     } catch (e) {
       if (isFatalSecurityFetchError(e)) throw e;
+      if (e && e.message === 'too_large') {
+        e.hardNonPlayable = true;
+        throw e;
+      }
     }
-    if (explicitNotFound) throw new Error('音频外链已失效 (404)');
+    if (explicitNotFound) {
+      const nfErr = new Error('音频外链已失效 (404)');
+      nfErr.hardNonPlayable = true;
+      throw nfErr;
+    }
 
     // Stage 2: 酒馆本地同源 /proxy/
     try {
@@ -197,26 +205,32 @@ export function createAudioFetcher(opts = {}) {
       }
     } catch (pe) {
       if (isFatalSecurityFetchError(pe)) throw pe;
+      if (pe && pe.message === 'too_large') {
+        pe.hardNonPlayable = true;
+        throw pe;
+      }
     }
 
     // Stage 3 前置隐私硬锁：私有签名/Token URL 严禁发送给任何第三方公共 CORS 代理！
     if (hasSensitiveUrlCredentialsOrSignature(normUrl)) {
-      throw new Error('该私有签名链接未开启跨域访问，为保护私有签名不泄露已禁止发往第三方公共代理（请在存储桶开启 CORS 或启用酒馆本地 enableCorsProxy）');
+      const sigErr = new Error('该私有签名链接未开启跨域访问，为保护私有签名不泄露已禁止发往第三方公共代理（请在存储桶开启 CORS 或启用酒馆本地 enableCorsProxy）');
+      sigErr.corsBlocked = true;
+      throw sigErr;
     }
 
-    // 用户隐私开关检查：若用户在设置中关闭了「允许借道第三方公共跨域中继加载受限外链」，则严格止步于直连与酒馆本地 /proxy/
-    const allowPublicRelay = isThirdPartyCorsRelayAllowedFn
-      ? Boolean(isThirdPartyCorsRelayAllowedFn())
-      : Boolean(store && typeof store.getState === 'function' && store.getState().settings && store.getState().settings.allowThirdPartyCorsRelay === true);
+    // 内部自动按需兜底（无需用户手动开开关）：仅当调用方显式注入禁用钩子时才跳过 Stage 3；私有签名 URL 已在上方硬锁隔离
+    const allowPublicRelay = isThirdPartyCorsRelayAllowedFn ? Boolean(isThirdPartyCorsRelayAllowedFn()) : true;
     if (!allowPublicRelay) {
-      const relayErr = new Error('该外链源站限制跨域直连，且当前已关闭「第三方公共跨域中继」（如需加载可在「设置 → 播放与缓存设置」开启第三方公共跨域中继，或在酒馆开启 enableCorsProxy）');
-      relayErr.relayDisabledHint = true;
+      const relayErr = new Error('该外链源站限制跨域直连');
+      relayErr.corsBlocked = true;
       throw relayErr;
     }
 
     // 随卡分享模式下，仅显式标记 allowCorsRelayFallback 的公开音乐流平台允许回退公共中继
     if (requireTrustedCardHost && (!initCardCls || !initCardCls.allowCorsRelayFallback)) {
-      throw new Error('外链源站开启了防盗链或返回了非有效音频数据');
+      const cardHostErr = new Error('外链源站开启了防盗链或返回了非有效音频数据');
+      cardHostErr.hardNonPlayable = true;
+      throw cardHostErr;
     }
 
     const relayUrls = [];
@@ -231,6 +245,7 @@ export function createAudioFetcher(opts = {}) {
     const AbortCtor = typeof globalThis.AbortController === 'function' ? globalThis.AbortController : null;
     const stage3Controllers = new Set();
     const stage3Timers = new Set();
+    const RELAY_CONNECT_HEADER_TIMEOUT_MS = 5000;
     const RELAY_FULL_STREAM_TIMEOUT_MS = 18000;
 
     const tryOneRelay = async (rUrl) => {
@@ -240,16 +255,33 @@ export function createAudioFetcher(opts = {}) {
         activeControllers.add(legCtrl);
         stage3Controllers.add(legCtrl);
       }
+      let legHeaderTimer = null;
       let legTimer = null;
       let legFallbackTimer = null;
       try {
         const fullLegTask = (async () => {
-          const rResp = await fetchFn(rUrl, {
-            redirect: 'follow',
-            referrerPolicy: 'no-referrer',
-            credentials: 'omit',
-            ...(legCtrl ? { signal: legCtrl.signal } : {})
-          });
+          legHeaderTimer = setTimeout(() => {
+            if (legCtrl) {
+              try { legCtrl.abort(); } catch (_) {}
+            }
+          }, RELAY_CONNECT_HEADER_TIMEOUT_MS);
+          stage3Timers.add(legHeaderTimer);
+
+          let rResp;
+          try {
+            rResp = await fetchFn(rUrl, {
+              redirect: 'follow',
+              referrerPolicy: 'no-referrer',
+              credentials: 'omit',
+              ...(legCtrl ? { signal: legCtrl.signal } : {})
+            });
+          } finally {
+            if (legHeaderTimer) {
+              clearTimeout(legHeaderTimer);
+              stage3Timers.delete(legHeaderTimer);
+              legHeaderTimer = null;
+            }
+          }
           if (legCtrl && legCtrl.signal && legCtrl.signal.aborted) {
             throw new Error('relay_aborted');
           }
@@ -284,6 +316,10 @@ export function createAudioFetcher(opts = {}) {
         });
         return validBlob;
       } finally {
+        if (legHeaderTimer) {
+          clearTimeout(legHeaderTimer);
+          stage3Timers.delete(legHeaderTimer);
+        }
         if (legTimer) {
           clearTimeout(legTimer);
           stage3Timers.delete(legTimer);
@@ -326,7 +362,9 @@ export function createAudioFetcher(opts = {}) {
       stage3Controllers.clear();
     }
 
-    throw new Error('外链源站开启了防盗链或跨域限制');
+    const finalCorsErr = new Error('外链源站开启了防盗链或跨域限制');
+    finalCorsErr.corsBlocked = true;
+    throw finalCorsErr;
   }
 
   /**

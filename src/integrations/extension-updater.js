@@ -11,10 +11,10 @@ import {
   VERSION,
   BUILTIN_EXT_GITHUB_REPO_URL,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=1.0.1';
-import { compareSemverStrings } from '../core/utils.js?v=1.0.1';
-import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.0.1';
-import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.0.1';
+} from '../core/constants.js?v=1.0.3';
+import { compareSemverStrings } from '../core/utils.js?v=1.0.3';
+import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.0.3';
+import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.0.3';
 
 function isRetiredLegacyRepoUrl(rawUrl) {
   const gh = parseGitHubOwnerRepo(rawUrl);

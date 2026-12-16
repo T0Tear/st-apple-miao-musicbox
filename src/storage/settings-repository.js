@@ -16,13 +16,13 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   buildFactoryDefaultSettings
-} from '../core/constants.js?v=1.0.1';
+} from '../core/constants.js?v=1.0.3';
 import {
   clampSettingNumber,
   sanitizePosSetting,
   sanitizeQrCustomActions,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.0.1';
+} from '../core/utils.js?v=1.0.3';
 
 const BOOLEAN_SETTING_KEYS = [
   'overrideAutoAccent', 'muted', 'autoPlayOnStartup', 'autoPlayOnCharSwitch', 'requireFirstCardUrlConfirm',
@@ -43,7 +43,6 @@ export function sanitizePlayerSettings(raw, fromImportedBackup = false) {
   }
 
   out.autoCheckExtUpdate = raw.autoCheckExtUpdate !== undefined ? Boolean(raw.autoCheckExtUpdate) : true;
-  out.allowThirdPartyCorsRelay = raw.allowThirdPartyCorsRelay !== undefined ? Boolean(raw.allowThirdPartyCorsRelay) : false;
   out.volume = clampSettingNumber(raw.volume, 0, 1, out.volume, false);
   out.keywordThreshold = clampSettingNumber(raw.keywordThreshold, 1, 10, out.keywordThreshold, true);
   out.autoPurgeUrlCacheDays = clampSettingNumber(raw.autoPurgeUrlCacheDays, 1, 3650, out.autoPurgeUrlCacheDays, true);

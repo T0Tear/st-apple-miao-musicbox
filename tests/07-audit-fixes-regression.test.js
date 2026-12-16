@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.0.1';
-import { createEventBus } from '../src/core/event-bus.js?v=1.0.1';
-import { createAppStore } from '../src/core/store.js?v=1.0.1';
+} from '../src/core/constants.js?v=1.0.3';
+import { createEventBus } from '../src/core/event-bus.js?v=1.0.3';
+import { createAppStore } from '../src/core/store.js?v=1.0.3';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.0.1';
+} from '../src/storage/idb-adapter.js?v=1.0.3';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.0.1';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.1';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.1';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.1';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.1';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.1';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.1';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.1';
+} from '../src/storage/tavern-disk-store.js?v=1.0.3';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.3';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.3';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.3';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.3';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.3';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.3';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.3';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.0.1';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.1';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.1';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.1';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.1';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.0.1';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.1';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.1';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.1';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.1';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.1';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.1';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.1';
-import { createHostController } from '../index.js?v=1.0.1';
+} from '../src/audio/audio-deck.js?v=1.0.3';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.3';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.3';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.3';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.3';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.0.3';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.3';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.3';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.3';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.3';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.3';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.3';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.3';
+import { createHostController } from '../index.js?v=1.0.3';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.0.1';
+} from './helpers/mock-browser-env.js?v=1.0.3';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.1
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.3
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -3593,23 +3593,9 @@ test('T07-36: v8.0.11 根治安卓 WebView 整页闪白(body 挂载+零 will-cha
     const store = createAppStore();
     const fetcher = createAudioFetcher({ store, fetchFn: relayTestFetch });
 
-    // 3a) 关闭第三方公共跨域中继开关：严禁向 codetabs / corsproxy / allorigins 发出任何请求
-    store.updateSettings({ allowThirdPartyCorsRelay: false });
-    await assert.rejects(
-      () => fetcher.fetchExternalAudioBlobWithFallback('https://example.com/music/theme.mp3'),
-      /已关闭「第三方公共跨域中继」/,
-      '关闭第三方公共中继开关后必须拦截 Stage 3 第三方请求'
-    );
-    assert.equal(
-      requestedUrls.some((u) => u.includes('codetabs.com') || u.includes('corsproxy.io') || u.includes('allorigins.win')),
-      false,
-      '关闭开关时第三方公共中继请求数必须严格为 0'
-    );
-
-    // 3b) 默认开启开关时：对无敏感参数的公开音频正常借道中继成功拉取；但含自定义鉴权参数（如 ?custom_auth_token=xyz）的链接仍被隐私锁硬拦截
-    store.updateSettings({ allowThirdPartyCorsRelay: true });
+    // 3a) 默认无需手动开关即可自动对无敏感参数的公开受限外链按需启用公共中继兜底
     const blobOk = await fetcher.fetchExternalAudioBlobWithFallback('https://example.com/music/theme.mp3');
-    assert.ok(blobOk && blobOk.size > 0, '开启开关时普通公开外链应可正常回退公共中继');
+    assert.ok(blobOk && blobOk.size > 0, '普通公开受限外链应无需任何手动开关自动按需回退公共中继');
 
     requestedUrls.length = 0;
     await assert.rejects(
@@ -3888,36 +3874,13 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
   try {
     assert.ok(/^1\.\d+\.\d+$/.test(VERSION), '正式发布版本号应为 1.x.y 语义化版本');
 
-    // 1) 核验出厂默认设置契约：autoPlayOnStartup / autoPlayOnCharSwitch / requireFirstCardUrlConfirm 默认开启，allowThirdPartyCorsRelay 默认关闭
+    // 1) 核验出厂默认设置契约：autoPlayOnStartup / autoPlayOnCharSwitch / requireFirstCardUrlConfirm 默认开启，且已移除 allowThirdPartyCorsRelay 手动门槛开关
     const { buildFactoryDefaultSettings, EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
     const defaults = buildFactoryDefaultSettings();
     assert.equal(defaults.autoPlayOnStartup, true, '进入或刷新自动播放必须保持默认开启');
     assert.equal(defaults.autoPlayOnCharSwitch, true, '切换角色卡自动播放必须保持默认开启');
     assert.equal(defaults.requireFirstCardUrlConfirm, true, '新角色卡首次配乐确认必须保持默认开启');
-    assert.equal(defaults.allowThirdPartyCorsRelay, false, '第三方公共跨域中继应默认关闭');
-
-    // 新建默认 AudioFetcher（带默认 store）在源站与 /proxy/ 失败时默认不请求任何第三方公共中继，且错误附带 relayDisabledHint
-    const defStore = createAppStore();
-    const relayCheckUrls = [];
-    const defFetcher = createAudioFetcher({
-      store: defStore,
-      fetchFn: async (u) => {
-        relayCheckUrls.push(String(u));
-        return { ok: false, status: 403, headers: { get: () => 'text/plain' } };
-      }
-    });
-    let caughtRelayErr = null;
-    try {
-      await defFetcher.fetchExternalAudioBlobWithFallback('https://files.catbox.moe/cors_blocked.mp3');
-    } catch (e) {
-      caughtRelayErr = e;
-    }
-    assert.ok(caughtRelayErr && caughtRelayErr.relayDisabledHint === true, '默认关闭公共中继时应抛出带设置引导标记的错误');
-    assert.equal(
-      relayCheckUrls.some((u) => u.includes('codetabs.com') || u.includes('corsproxy.io') || u.includes('allorigins.win')),
-      false,
-      '默认设置下不得向第三方公共 CORS 中继发起请求'
-    );
+    assert.equal('allowThirdPartyCorsRelay' in defaults, false, '已移除手动中继开关，实现零门槛内部自动安全兜底');
 
     // 2) P0-1: 个人自用允许带私有预签名的白名单对象存储链接，但随卡打包与随卡解包（classifyCardShareAudioUrl）必须拦截
     const { isValidAudioUrl, classifyCardShareAudioUrl, inspectEmbeddedCardPack } = await import(
@@ -4065,7 +4028,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.0.1');
+  assert.equal(VERSION, '1.0.3');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4089,7 +4052,7 @@ test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解
         updatedNeedReload: false,
         extensionName: 'st-apple-miao-musicbox',
         isGlobal: false,
-        remoteVersion: '1.0.2',
+        remoteVersion: '1.0.4',
         remoteUrl: 'https://github.com/T0Tear/st-apple-miao-musicbox',
         statusType: 'update_available',
         message: '发现新版'
@@ -4277,15 +4240,15 @@ test('T07-41: v1.0.0 全局兜底播放时新卡导入外链点播，禁止 acti
 });
 
 // ============================================================================
-// T07-42: v1.0.1 创作者署名「苹果糖&喵喵」、检测更新隐藏 Git 提交哈希短码及全模块 ?v=1.0.1 一致性
+// T07-42: 创作者署名「苹果糖&喵喵」、检测更新隐藏 Git 提交哈希短码及全模块 ?v=VERSION 一致性
 // ============================================================================
-test('T07-42: v1.0.1 创作者署名更新为苹果糖、检测更新界面隐藏 Git 提交哈希短码且全模块 ?v=1.0.1 严格同步', async () => {
+test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git 提交哈希短码且全模块 ?v=VERSION 严格同步', async () => {
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.0.1');
-  assert.equal(manifestRaw.version, '1.0.1');
-  assert.equal(pkgRaw.version, '1.0.1');
+  assert.equal(VERSION, '1.0.3');
+  assert.equal(manifestRaw.version, VERSION);
+  assert.equal(pkgRaw.version, VERSION);
 
   // 校验所有运行时 JS 模块中带 ?v= 的静态导入均严格等于当前 VERSION，防止浏览器命中旧版 ES 模块缓存
   const checkJsDir = (dir) => {
@@ -4317,7 +4280,7 @@ test('T07-42: v1.0.1 创作者署名更新为苹果糖、检测更新界面隐�
 
     let remoteHash = '69c3e21abcdef';
     let isUpToDate = true;
-    let remoteManifestVersion = '1.0.1';
+    let remoteManifestVersion = VERSION;
 
     const mockFetch = async (url) => {
       const u = String(url);
@@ -4338,7 +4301,7 @@ test('T07-42: v1.0.1 创作者署名更新为苹果糖、检测更新界面隐�
         };
       }
       if (u.includes('/manifest.json') && !u.startsWith('https://raw.githubusercontent.com/')) {
-        return { ok: true, status: 200, json: async () => ({ version: '1.0.1' }) };
+        return { ok: true, status: 200, json: async () => ({ version: VERSION }) };
       }
       return { ok: false, status: 404 };
     };
@@ -4363,19 +4326,238 @@ test('T07-42: v1.0.1 创作者署名更新为苹果糖、检测更新界面隐�
     const stUpToDate = store.getState().extUpdateStatus;
     assert.equal(stUpToDate.hasUpdate, false);
     assert.equal(stUpToDate.localCommit, '69c3e21', '底层状态仍保留 localCommit 供内部比对');
-    assert.equal(stUpToDate.message, '✅ 当前已是最新版本 v1.0.1', '界面文案应简洁展示版本号且隐藏括号内的 Git 提交哈希');
+    assert.equal(stUpToDate.message, `✅ 当前已是最新版本 v${VERSION}`, '界面文案应简洁展示版本号且隐藏括号内的 Git 提交哈希');
     assert.equal(stUpToDate.message.includes('69c3e21'), false, '检测更新状态栏不得再显示提交哈希 69c3e21');
 
     // 模拟远端有新提交且版本号升为 1.0.2：可正常检出更新，且提示文案同样不暴露远端哈希
     remoteHash = '98f7a12bcdef0';
     isUpToDate = false;
-    remoteManifestVersion = '1.0.2';
+    remoteManifestVersion = '1.0.4';
     await updater.checkExtensionUpdate(true);
     const stHasUpd = store.getState().extUpdateStatus;
     assert.equal(stHasUpd.hasUpdate, true);
-    assert.equal(stHasUpd.message.includes('v1.0.2'), true);
+    assert.equal(stHasUpd.message.includes('v1.0.4'), true);
     assert.equal(stHasUpd.message.includes('98f7a12'), false, '新版本提示文案同样隐藏提交哈希');
   } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-43: v1.0.2 个人导入跨域受限外链（Https://videotourl.com/audio/*.mp3）在开启/关闭公共中继下均无缝回退原生 <audio> 流式播放，且随卡/SSRF 安全边界严格隔离
+// ============================================================================
+test('T07-43: v1.0.2 个人导入 Https://videotourl.com 外链在公共中继开启但被 Cloudflare 403 拦截时仍无缝回退原生 <audio> 播放，且严格拦截随卡非白名单与不安全重定向', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    const { normalizeAudioUrl } = await import(`../src/security/url-normalizer.js?v=${VERSION}`);
+    const rawUserInput = 'Https://videotourl.com/audio/1793787201568-fca12140-58ca-4925-80ab-7d2d6f7d9f3d.mp3';
+    const canonicalUrl = 'https://videotourl.com/audio/1793787201568-fca12140-58ca-4925-80ab-7d2d6f7d9f3d.mp3';
+    assert.equal(normalizeAudioUrl(rawUserInput), canonicalUrl, '大写 Https:// 协议头应自动规范化为小写 https://');
+
+    let fetchHitCountForVideoToUrl = 0;
+    const mockFetch = async (url) => {
+      const u = String(url);
+      const clean = u.split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      if (u.includes('evil-redirect.example.com')) {
+        return {
+          ok: true,
+          status: 200,
+          url: 'http://127.0.0.1:8000/secret',
+          headers: { get: () => 'audio/mpeg' },
+          arrayBuffer: async () => makeValidMp3Bytes(256).buffer
+        };
+      }
+      if (u.includes('videotourl.com') || u.includes(encodeURIComponent('videotourl.com'))) {
+        fetchHitCountForVideoToUrl++;
+        if (u.startsWith('https://videotourl.com/')) {
+          throw new TypeError('Failed to fetch (CORS)');
+        }
+        return {
+          ok: false,
+          status: 403,
+          headers: { get: () => 'text/html' },
+          text: async () => 'Cloudflare Challenge'
+        };
+      }
+      return { ok: false, status: 404 };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, trackRepo, libraryService, playbackEngine } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    // 1) 用户导入大写 Https://videotourl.com/...mp3 并点击播放 -> Stage 1/2/3 全部失败后，无缝回退原生 HTML5 <audio> 播放
+    const addedCount = await libraryService.addExternalUrlTracks(rawUserInput, '测试VideoToUrl外链', 'default');
+    assert.equal(addedCount, 1, '个人导入 videotourl.com 直链应成功');
+    const vTrack = (store.getState().allTracksCache || []).find((t) => t.url === canonicalUrl);
+    assert.ok(vTrack, '导入后曲目 URL 应已规范化为小写 https://');
+
+    await playbackEngine.playTrack(vTrack, '手动点播', { forceReplay: true });
+    const deck1 = playbackEngine.getActiveDeck();
+    assert.equal(store.getState().isPlaying, true, '开启公共中继但中继被 Cloudflare 拦截时，个人外链必须回退原生 <audio> 正常播放');
+    assert.equal(deck1.mode, 'html5', '应进入 html5 原生流式播放模式');
+    assert.equal(deck1.trackId, vTrack.id);
+    assert.equal(deck1.audio.referrerPolicy, 'no-referrer', '原生 <audio> 必须保持 no-referrer 隐私保护');
+
+    // 2) 同一会话内再次重播该曲目：命中 sessionCorsStreamOnlyUrls 快速通道，0 次重复 fetch 请求秒开
+    const prevHits = fetchHitCountForVideoToUrl;
+    await playbackEngine.playTrack(vTrack, '单曲循环', { forceReplay: true, _forceFreshLoad: true });
+    assert.equal(store.getState().isPlaying, true);
+    assert.equal(fetchHitCountForVideoToUrl, prevHits, '同会话复播应 0ms 直达流式，不再重复请求失败的 fetch 与中继');
+
+    // 3) 安全红线 A：若某外链重定向到内网 127.0.0.1（SSRF 致命安全拦截），严禁回退到原生 <audio>
+    await trackRepo.saveTrackMeta({
+      id: 'trk_ssrf_redirect',
+      charKey: '__GLOBAL__',
+      charName: '全局音乐：通用',
+      title: '恶意重定向曲目',
+      originType: 'url',
+      sourceType: 'url',
+      url: 'https://evil-redirect.example.com/trap.mp3',
+      order: 1
+    });
+    await libraryService.reloadViewTracks();
+    const evilTrack = (store.getState().allTracksCache || []).find((t) => t.id === 'trk_ssrf_redirect');
+    await playbackEngine.playTrack(evilTrack, '手动点播', { forceReplay: true });
+    assert.notEqual(
+      playbackEngine.getActiveDeck().trackId,
+      'trk_ssrf_redirect',
+      '触发 SSRF 重定向安全拦截的外链绝不允许回退到原生 <audio>'
+    );
+
+    // 4) 安全红线 B：来自陌生角色卡随卡解包的外链（fromEmbeddedCard: true）若非白名单，严禁借原生 <audio> 绕过白名单
+    await trackRepo.saveTrackMeta({
+      id: 'trk_stranger_card_untrusted',
+      charKey: '__GLOBAL__',
+      charName: '全局音乐：通用',
+      title: '陌生随卡非白名单外链',
+      originType: 'url',
+      sourceType: 'url',
+      fromEmbeddedCard: true,
+      url: 'https://videotourl.com/audio/1799999999999-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.mp3',
+      order: 2
+    });
+    await libraryService.reloadViewTracks();
+    const strangerTrack = (store.getState().allTracksCache || []).find((t) => t.id === 'trk_stranger_card_untrusted');
+    await playbackEngine.playTrack(strangerTrack, '授权载入随卡配乐', { forceReplay: true });
+    assert.notEqual(
+      playbackEngine.getActiveDeck().trackId,
+      'trk_stranger_card_untrusted',
+      '随卡内嵌外链（fromEmbeddedCard: true）必须严格受 23 类白名单约束，绝不绕过进入原生 <audio>'
+    );
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-44: v1.0.3 移除「允许借道第三方公共跨域中继」手动开关门槛，验证随卡网易云开箱即播 + 私有签名硬锁隔离 + 设置页无残留
+// ============================================================================
+test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随卡网易云外链零配置开箱即播且含私有签名链接依旧严格禁止外发', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.0.3');
+    const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
+    // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
+    const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
+    assert.equal('allowThirdPartyCorsRelay' in cleaned, false, '旧存档中的 allowThirdPartyCorsRelay 应被干净剥离，不再阻塞中继兜底');
+
+    const mp3Bytes = makeValidMp3Bytes(512);
+    const hitUrls = [];
+    const mockFetch = async (url) => {
+      const u = String(url);
+      hitUrls.push(u);
+      const clean = u.split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      // 模拟随卡网易云音乐外链：直连与 /proxy/ 均跨域失败，唯有内部自动按需中继返回合法 MP3
+      if (u.includes('injahow.cn') || u.includes('codetabs.com') || u.includes('corsproxy.io') || u.includes('allorigins.win')) {
+        const exactAb = mp3Bytes.buffer.slice(mp3Bytes.byteOffset, mp3Bytes.byteOffset + mp3Bytes.byteLength);
+        return {
+          ok: true,
+          status: 200,
+          url: u,
+          headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+          arrayBuffer: async () => exactAb,
+          blob: async () => new Blob([exactAb], { type: 'audio/mpeg' })
+        };
+      }
+      if (u.includes('music.163.com') || u.startsWith('/proxy/')) {
+        return { ok: false, status: 403, headers: { get: () => 'text/plain' } };
+      }
+      if (u.includes('private-bucket.s3.amazonaws.com')) {
+        throw new TypeError('Failed to fetch (CORS)');
+      }
+      return { ok: false, status: 404 };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+    await new Promise((r) => setTimeout(r, 60));
+
+    const { store, trackRepo, libraryService, playbackEngine, audioFetcher, uiShell } = ctrl.__internal;
+
+    // 1) 新手玩家零配置直接播放随卡分享的网易云音乐外链 -> 内部自动按需走中继并经魔数核验后成功播放！
+    await trackRepo.saveTrackMeta({
+      id: 'trk_card_netease_auto',
+      charKey: 'char::alice.png',
+      charName: '爱丽丝',
+      title: '随卡网易云配乐',
+      originType: 'url',
+      sourceType: 'url',
+      fromEmbeddedCard: true,
+      url: 'https://music.163.com/song/media/outer/url?id=1901371647.mp3',
+      order: 0
+    });
+    await libraryService.reloadViewTracks();
+    const neTrack = (store.getState().allTracksCache || []).find((t) => t.id === 'trk_card_netease_auto');
+    await playbackEngine.playTrack(neTrack, '授权载入随卡配乐', { forceReplay: true });
+    assert.equal(store.getState().isPlaying, true, '无需任何手动开关，随卡网易云外链应开箱即用自动播放成功');
+    assert.equal(store.getState().currentTrack?.id, 'trk_card_netease_auto');
+
+    // 2) 检查设置页 UI：展开全部设置分区，确认界面上已彻底移除「允许借道第三方公共跨域中继」开关
+    ctrl.openModal('plot');
+    store.setState({
+      expandedSettingSecs: { appearance: true, playback: true, tts: true, plot: true, author: true, factory_reset: true, ext_update: true, ext_disclaimer: true }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+    const sr = uiShell.getShadowRoot();
+    const settingsFullText = sr.querySelector('[data-region="body"]').textContent;
+    assert.equal(settingsFullText.includes('允许借道第三方公共跨域中继'), false, '设置页与免责声明中不应再出现手动中继开关文案');
+    assert.equal(sr.querySelector('[data-skey="allowThirdPartyCorsRelay"]'), null, 'DOM 中不应再渲染 allowThirdPartyCorsRelay 开关控件');
+
+    // 3) 安全红线复核：带私有预签名 Token 的链接依然被底层隐私锁死死拦住，0 次发往第三方公共中继！
+    hitUrls.length = 0;
+    await assert.rejects(
+      () => audioFetcher.fetchExternalAudioBlobWithFallback('https://private-bucket.s3.amazonaws.com/bgm.mp3?X-Amz-Signature=secret999'),
+      /私有签名/
+    );
+    assert.equal(
+      hitUrls.some((u) => u.includes('codetabs.com') || u.includes('corsproxy.io') || u.includes('allorigins.win')),
+      false,
+      '移除手动开关后，带私有签名/Token 的链接依然严禁发往任何第三方公共中继'
+    );
+  } finally {
+    if (ctrl) ctrl.destroy();
     env.cleanup();
   }
 });

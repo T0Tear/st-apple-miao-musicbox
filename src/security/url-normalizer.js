@@ -71,7 +71,7 @@ export function normalizeAudioUrl(rawUrl) {
     return `${neMatch[1].toLowerCase()}://music.163.com/song/media/outer/url?id=${neMatch[2]}.mp3`;
   }
 
-  return u;
+  return u.replace(/^(https?):\/\//i, (_, scheme) => `${scheme.toLowerCase()}://`);
 }
 
 export function extractHostForDisplay(rawUrl) {

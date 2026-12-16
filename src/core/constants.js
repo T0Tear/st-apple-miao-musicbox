@@ -6,7 +6,7 @@
  * @publicExports VERSION, BUILTIN_EXT_GITHUB_REPO_URL, EXT_DISPLAY_NAME, EXT_TOPBAR_SHORT_NAME, ...
  */
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.3';
 export const SCHEMA_VERSION = 800;
 export const BUILTIN_EXT_GITHUB_REPO_URL = 'https://github.com/T0Tear/st-apple-miao-musicbox';
 
@@ -247,7 +247,6 @@ export function buildFactoryDefaultSettings() {
     autoPlayOnStartup: true,
     autoPlayOnCharSwitch: true,
     requireFirstCardUrlConfirm: true,
-    allowThirdPartyCorsRelay: false, // 默认关闭第三方公共跨域中继（零第三方中继连接，需要时由用户在设置手动开启）
     fallbackToGlobal: true,
     includeGlobalFoldersInChar: false,
     enableKeywordSwitch: true,

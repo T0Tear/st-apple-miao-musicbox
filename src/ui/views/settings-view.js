@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.0.1';
+} from '../../core/constants.js?v=1.0.3';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.0.1';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.1';
+} from '../../core/utils.js?v=1.0.3';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.3';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.0.1';
-import { el, svgEl } from '../primitives/dom.js?v=1.0.1';
+} from '../theme/palettes.js?v=1.0.3';
+import { el, svgEl } from '../primitives/dom.js?v=1.0.3';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.0.1';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.1';
+} from '../primitives/controls.js?v=1.0.3';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.3';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -387,7 +387,7 @@ function renderDisclaimerFoldNode(state) {
               el('b', { style: { color: 'var(--fg)' } }, '外部网络直链、跨域中继与流量安全提示'),
               '：外链音频托管于不受本插件控制的第三方外部服务器。尽管本插件已默认开启陌生角色卡外链首次加载手动确认，并内置 23 类公共托管平台白名单、内网地址（SSRF）硬拦截、真实音频文件头魔数校验及 ',
               el('code', null, 'no-referrer'),
-              ' 匿名请求保护（含私有签名令牌的链接始终自动隔离绝不外发，用户亦可随时在设置中关闭「允许借道第三方公共跨域中继加载受限外链」），但客户端工具无法担保任何第三方外部链接的长期可用性、响应速度或绝对安全性。在移动数据网络下播放未缓存外链将产生流量费用；因第三方平台防盗链策略变更、链接失效、服务中断，或因用户主动导入/放行外部链接所导致的访问异常、IP 暴露及其他损失，原作者不承担责任。'
+              ' 匿名请求保护（仅在源站限制跨域直连且酒馆未开本地代理时按需启用公开音频中继兜底，含私有签名令牌的链接始终自动隔离绝不外发），但客户端工具无法担保任何第三方外部链接的长期可用性、响应速度或绝对安全性。在移动数据网络下播放未缓存外链将产生流量费用；因第三方平台防盗链策略变更、链接失效、服务中断，或因用户主动导入/放行外部链接所导致的访问异常、IP 暴露及其他损失，原作者不承担责任。'
             ]),
             el('div', null, [
               '4. ',
@@ -563,12 +563,6 @@ export function renderSettingsTabDom({ state }) {
       '默认开启（进新卡先弹外链域名清单确认）；关闭后进卡将直接自动加载白名单外链',
       'requireFirstCardUrlConfirm',
       Boolean(settings.requireFirstCardUrlConfirm)
-    ),
-    renderSwitchRow(
-      '允许借道第三方公共跨域中继加载受限外链',
-      '默认关闭（仅在源站限制跨域直连且酒馆未开本地代理时按需开启；开启后公共中继服务可能看到目标音频 URL、请求时间及网络信息，含签名私有链接始终自动隔离）',
-      'allowThirdPartyCorsRelay',
-      Boolean(settings.allowThirdPartyCorsRelay)
     ),
     renderSwitchRow(
       '退出浏览器 / 切后台瞬时暂停',
