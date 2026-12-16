@@ -6,10 +6,10 @@
  * @publicExports createUrlCacheManager
  */
 
-import { URL_AUDIO_CACHE_PREFIX } from '../core/constants.js?v=1.0.5';
-import { clampSettingNumber, formatBytes, estimateAudioBytesPerSec } from '../core/utils.js?v=1.0.5';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
-import { isUrlOriginTrack, isBrowserCachedUrlTrack } from '../storage/tavern-disk-store.js?v=1.0.5';
+import { URL_AUDIO_CACHE_PREFIX } from '../core/constants.js?v=1.0.9';
+import { clampSettingNumber, formatBytes, estimateAudioBytesPerSec } from '../core/utils.js?v=1.0.9';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
+import { isUrlOriginTrack, isBrowserCachedUrlTrack } from '../storage/tavern-disk-store.js?v=1.0.9';
 
 function measureResourcePerfBytes(normUrl, currentSrc) {
   try {
@@ -62,14 +62,33 @@ export function createUrlCacheManager({ idb, trackRepo, store, notify, onEvictMe
     const stNow = store ? store.getState() : null;
     if (stNow && Array.isArray(stNow.allTracksCache)) {
       const urlSet = new Set(unique);
-      stNow.allTracksCache.forEach((t) => {
-        if (t && isUrlOriginTrack(t)) {
+      let memCleared = false;
+      const clearCachedFlags = (arr) => {
+        if (!Array.isArray(arr)) return arr;
+        return arr.map((t) => {
+          if (!t || !isUrlOriginTrack(t)) return t;
           const nu = normalizeAudioUrl(t.url || t.originalUrl || '');
           if (nu && urlSet.has(nu)) {
             delete lastBrowserCacheSampleAt[t.id];
+            if (t.browserCached || t.corsStreamOnly || t.browserCacheBytes > 0 || t.browserCachePct > 0) {
+              memCleared = true;
+              return Object.assign({}, t, {
+                autoCached: false,
+                corsStreamOnly: false,
+                browserCached: false,
+                browserCacheBytes: 0,
+                browserCachePct: 0
+              });
+            }
           }
-        }
-      });
+          return t;
+        });
+      };
+      const nextAll = clearCachedFlags(stNow.allTracksCache);
+      const nextTracks = clearCachedFlags(stNow.tracks);
+      if (memCleared && store) {
+        store.setState({ allTracksCache: nextAll, tracks: nextTracks }, 'urlcache:progress');
+      }
     } else {
       Object.keys(lastBrowserCacheSampleAt).forEach((k) => {
         delete lastBrowserCacheSampleAt[k];
@@ -320,6 +339,7 @@ export function createUrlCacheManager({ idb, trackRepo, store, notify, onEvictMe
               trkItem.id,
               (rec) => {
                 rec.autoCached = false;
+                delete rec.corsStreamOnly;
                 rec.browserCached = false;
                 rec.browserCacheBytes = 0;
                 rec.browserCachePct = 0;
@@ -419,6 +439,7 @@ export function createUrlCacheManager({ idb, trackRepo, store, notify, onEvictMe
               trkItem.id,
               (rec) => {
                 rec.autoCached = false;
+                delete rec.corsStreamOnly;
                 rec.browserCached = false;
                 rec.browserCacheBytes = 0;
                 rec.browserCachePct = 0;

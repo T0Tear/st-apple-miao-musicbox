@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.0.5';
-import { createEventBus } from '../src/core/event-bus.js?v=1.0.5';
-import { createAppStore } from '../src/core/store.js?v=1.0.5';
+} from '../src/core/constants.js?v=1.0.9';
+import { createEventBus } from '../src/core/event-bus.js?v=1.0.9';
+import { createAppStore } from '../src/core/store.js?v=1.0.9';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.0.5';
+} from '../src/storage/idb-adapter.js?v=1.0.9';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.0.5';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.5';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.5';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.5';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.5';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.5';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.5';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.5';
+} from '../src/storage/tavern-disk-store.js?v=1.0.9';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.9';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.9';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.9';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.9';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.9';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.9';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.9';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.0.5';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.5';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.5';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.5';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.5';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.0.5';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.5';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.5';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.5';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.5';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.5';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.5';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.5';
-import { createHostController } from '../index.js?v=1.0.5';
+} from '../src/audio/audio-deck.js?v=1.0.9';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.9';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.9';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.9';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.9';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.0.9';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.9';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.9';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.9';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.9';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.9';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.9';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.9';
+import { createHostController } from '../index.js?v=1.0.9';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.0.5';
+} from './helpers/mock-browser-env.js?v=1.0.9';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.5
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.9
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -4028,7 +4028,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.0.5');
+  assert.equal(VERSION, '1.0.9');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4246,7 +4246,7 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.0.5');
+  assert.equal(VERSION, '1.0.9');
   assert.equal(manifestRaw.version, VERSION);
   assert.equal(pkgRaw.version, VERSION);
 
@@ -4469,7 +4469,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.0.5');
+    assert.equal(VERSION, '1.0.9');
     const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
     // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
     const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
@@ -4988,5 +4988,532 @@ test('T07-47: v1.0.5 URL 歌曲导入或加载播放时歌名旁实时显示 1%~
   } finally {
     if (ctrl) ctrl.destroy();
     env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-48: v1.0.6 专项回归：原生 HTML5 <audio> 流式播放起播后，播放途中持续派发 progress 事件乃至整首播完时，绝不允许复活残留「⏳ 加载中 88%」僵尸标签
+// ============================================================================
+test('T07-48: v1.0.6 原生 HTML5 <audio> 流式外链起播并消隐 100% 标签后，播放途中持续触发 progress 缓冲事件及播完后绝不重新出现 88% 加载标签', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.0.9');
+    const streamUrl = 'https://videotourl.com/audio/1793787201568-cloudy-day-stream.mp3';
+    const mockFetch = async (url) => {
+      const u = String(url);
+      const clean = u.split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      // 模拟防盗链流式源站：所有 fetch 与中继均失败，强制走原生 HTML5 <audio> 流式直连
+      if (u.startsWith('https://videotourl.com/')) {
+        throw new TypeError('Failed to fetch (CORS)');
+      }
+      return { ok: false, status: 403, headers: { get: () => 'text/html' } };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, libraryService, playbackEngine, uiShell } = ctrl.__internal;
+    ctrl.openModal('library');
+    const sr = uiShell.getShadowRoot();
+
+    await libraryService.addExternalUrlTracks(streamUrl, '阴天', 'default');
+    const trk = store.getState().tracks[0];
+    assert.ok(trk);
+
+    await playbackEngine.playTrack(trk, '手动点播', { forceReplay: true });
+    const deck = playbackEngine.getActiveDeck();
+    assert.equal(store.getState().isPlaying, true);
+    assert.equal(deck.mode, 'html5', '应通过原生 HTML5 <audio> 流式播放');
+
+    // 等待起播后 100% 消隐定时器（180ms）走完，此时进度小标签已彻底消失
+    await new Promise((r) => setTimeout(r, 240));
+    assert.equal(
+      sr.querySelector(`[data-track-card="${trk.id}"] [data-role="url-loading-pill"]`),
+      null,
+      '起播完成后进度小标签必须已消失'
+    );
+    assert.deepEqual(store.getState().urlLoadingProgress, {});
+
+    // 关键复现场景：模拟手机浏览器在歌曲播放至 1:20、2:45、3:49 以及 4:02 播完期间持续派发 <audio> progress 分段缓冲事件！
+    assert.ok(deck.audio, '应持有底层 HTML5 Audio 元素');
+    for (const simSec of [80, 165, 229, 241]) {
+      deck.audio.currentTime = simSec;
+      deck.audio.duration = 242;
+      deck.audio.dispatchEvent({ type: 'progress' });
+      deck.audio.dispatchEvent({ type: 'timeupdate' });
+      await new Promise((r) => setTimeout(r, 30));
+
+      const zombiePill = sr.querySelector(`[data-track-card="${trk.id}"] [data-role="url-loading-pill"]`);
+      assert.equal(
+        zombiePill,
+        null,
+        `歌曲已在播放中（${simSec}s / 242s）触发 <audio> progress 事件时，绝不允许重新冒出「加载中 88%」标签`
+      );
+      assert.deepEqual(store.getState().urlLoadingProgress, {}, '播放途中的流式缓冲事件不得污染 urlLoadingProgress');
+    }
+
+    // 模拟整首歌彻底播完触发 ended
+    deck.audio.dispatchEvent({ type: 'ended' });
+    await new Promise((r) => setTimeout(r, 240));
+    assert.equal(
+      sr.querySelector(`[data-track-card="${trk.id}"] [data-role="url-loading-pill"]`),
+      null,
+      '整首歌播完后更不允许残留任何加载进度小标签'
+    );
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-49: v1.0.7 真机录屏复现回归：安卓触屏端（64MB PCM 上限触发跨曲重解码 + 流式直连快切）在 4 首已加载完的 URL 歌曲间反复来回切换，严禁再弹出 68% / 93% / 100% 加载标签
+// ============================================================================
+test('T07-49: v1.0.7 移动端 4 首已加载完成的 URL 歌曲（含 IndexedDB 离线缓存长歌重解码与防盗链流式直连歌）来回切换播放时绝不重复闪出加载进度标签', async () => {
+  const env = installMockBrowserEnv();
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.0.9');
+    // 模拟安卓手机触屏环境（pointer: coarse），并令 decodeAudioData 返回 4 分钟立体声长歌（约 84MB PCM > 手机 64MB 缓存上限，迫使每次切歌重走本地缓存解码）
+    env.window.matchMedia = (q) => ({ matches: String(q).includes('pointer: coarse'), addEventListener() {}, removeEventListener() {} });
+    const origDecode = env.window.AudioContext.prototype.decodeAudioData;
+    env.window.AudioContext.prototype.decodeAudioData = async function (ab, onOk) {
+      const longBuf = {
+        duration: 242,
+        numberOfChannels: 2,
+        sampleRate: 44100,
+        length: 242 * 44100
+      };
+      if (onOk) onOk(longBuf);
+      return longBuf;
+    };
+
+    const mp3Bytes = makeValidMp3Bytes(1024);
+    const mockFetch = async (url) => {
+      const u = String(url);
+      const clean = u.split('?')[0];
+      if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      // 「同花顺」模拟 videotourl.com 流式直连源站（禁止跨域 fetch，走原生 <audio> 流式直连）
+      if (u.includes('tonghuashun.videotourl.com') || u.includes(encodeURIComponent('tonghuashun.videotourl.com'))) {
+        if (u.startsWith('https://tonghuashun.videotourl.com/')) {
+          throw new TypeError('Failed to fetch (CORS)');
+        }
+        return { ok: false, status: 403, headers: { get: () => 'text/html' } };
+      }
+      // 其余 3 首（「阴天」「不死之身」「那时雨」）模拟首次网络拉取成功写入 IndexedDB 离线缓存
+      return {
+        ok: true,
+        status: 200,
+        url: u,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+      };
+    };
+    env.window.fetch = mockFetch;
+    globalThis.fetch = mockFetch;
+
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, libraryService, playbackEngine, urlCacheManager, uiShell } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    await libraryService.addExternalUrlTracks(
+      [
+        '阴天 | 默认 / 日常 | https://files.catbox.moe/yintian.mp3',
+        '同花顺 | 默认 / 日常 | https://tonghuashun.videotourl.com/audio/flush.mp3',
+        '不死之身 | 默认 / 日常 | https://files.catbox.moe/busizhishen.mp3',
+        '那时雨 | 默认 / 日常 | https://files.catbox.moe/nashiyu.mp3'
+      ].join('\n'),
+      '',
+      'default'
+    );
+
+    const tracks = store.getState().tracks;
+    assert.equal(tracks.length, 4);
+    const [trkYintian, trkTonghuashun, trkBusi, trkNashiyu] = tracks;
+
+    // 1) 四首歌各自完成首次加载起播（模拟用户已全部导入加载过一遍）
+    for (const t of tracks) {
+      await playbackEngine.playTrack(t, '手动点播', { forceReplay: true });
+      assert.equal(store.getState().isPlaying, true, `首次播放「${t.title}」应成功`);
+    }
+    // 等待最后一次首次加载的 180ms 100% 消隐定时器结束
+    await new Promise((r) => setTimeout(r, 240));
+    assert.deepEqual(store.getState().urlLoadingProgress, {}, '首次加载全部完成后进度表必须彻底清空');
+
+    // 2) 打开曲库，开始严格复现用户录屏中的反复切歌序列：不死之身 -> 阴天 -> 同花顺 -> 阴天 -> 同花顺 -> 不死之身 -> 阴天 -> 那时雨 -> 不死之身 -> 同花顺 -> 阴天
+    ctrl.openModal('library');
+    const sr = uiShell.getShadowRoot();
+    const leakedProgressSnapshots = [];
+    const unsubLeakCheck = store.subscribe((st, _prev, tag) => {
+      if (tag === 'audio:url_load_progress') {
+        const entries = Object.entries(st.urlLoadingProgress || {});
+        if (entries.length > 0) {
+          leakedProgressSnapshots.push(JSON.stringify(entries));
+        }
+      }
+    });
+
+    const switchSequence = [
+      trkBusi,
+      trkYintian,
+      trkTonghuashun,
+      trkYintian,
+      trkTonghuashun,
+      trkBusi,
+      trkYintian,
+      trkNashiyu,
+      trkBusi,
+      trkTonghuashun,
+      trkYintian
+    ];
+
+    for (const target of switchSequence) {
+      await playbackEngine.playTrack(target, '手动点播', { forceReplay: true });
+      const anyPillInDom = sr.querySelector('[data-role="url-loading-pill"]');
+      assert.equal(
+        anyPillInDom,
+        null,
+        `已加载完的歌曲「${target.title}」再次点击切换时，DOM 中绝不允许再闪出加载进度标签（实际=${anyPillInDom && anyPillInDom.textContent}）`
+      );
+    }
+    unsubLeakCheck();
+    assert.deepEqual(
+      leakedProgressSnapshots,
+      [],
+      `已加载完成的歌曲在手机端反复来回切歌时，绝不允许再触发任何 68%/93%/100% 进度状态: ${leakedProgressSnapshots.join('; ')}`
+    );
+
+    // 3) 唯独当用户主动在缓存页清除了某首歌（如「那时雨」）的浏览器离线缓存后，下次重新从网络下载时才重新正常显示 1%~100% 进度
+    await libraryService.deleteSingleTrackAndCache(trkNashiyu.id, true);
+    await urlCacheManager.purgeBrowserCacheForUrls([trkNashiyu.url]);
+    const reloadedNashiyu = store.getState().tracks.find((x) => x.id === trkNashiyu.id);
+    const reDownloadPcts = [];
+    const unsubRedownload = store.subscribe((st, _prev, tag) => {
+      if (tag === 'audio:url_load_progress' && st.urlLoadingProgress[trkNashiyu.id]) {
+        reDownloadPcts.push(st.urlLoadingProgress[trkNashiyu.id]);
+      }
+    });
+    await playbackEngine.playTrack(reloadedNashiyu, '手动点播', { forceReplay: true });
+    unsubRedownload();
+    assert.ok(reDownloadPcts.length > 0 && reDownloadPcts.includes(100), '手动清除缓存后重新联网下载时应正常显示进度直至 100%');
+    await new Promise((r) => setTimeout(r, 230));
+    assert.equal(sr.querySelector('[data-role="url-loading-pill"]'), null, '重新下载完成后标签再次自动消失');
+
+    env.window.AudioContext.prototype.decodeAudioData = origDecode;
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-50: v1.0.8 跨页面刷新持久化直连流式标记回归：防盗链外链（如 videotourl.com）缓冲过一次后，刷新浏览器重建实例必须 0 次失败中继重试、零加载标签直接秒开
+// ============================================================================
+test('T07-50: v1.0.8 防盗链外链（videotourl.com）首次缓冲后刷新浏览器重建控制器，0 次重复请求失败的 fetch/中继、零加载标签直接复用浏览器缓存秒开（含旧版存量已缓冲记录自动识别）', async () => {
+  const sharedIdbBackend = makeMemoryIdbBackend();
+  let fetchAttempts = 0;
+
+  const mockFetch = async (url) => {
+    const u = String(url);
+    const clean = u.split('?')[0];
+    if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+      return { ok: false, status: 404, text: async () => '' };
+    }
+    if (u.includes('videotourl.com') || u.includes(encodeURIComponent('videotourl.com'))) {
+      fetchAttempts++;
+      if (u.startsWith('https://videotourl.com/')) {
+        throw new TypeError('Failed to fetch (CORS)');
+      }
+      return { ok: false, status: 403, headers: { get: () => 'text/html' } };
+    }
+    return { ok: false, status: 404 };
+  };
+
+  // --- 第一阶段：刷新前首次导入并播放缓冲 2 首 videotourl.com 外链 ---
+  const env1 = installMockBrowserEnv();
+  env1.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+  let ctrl1 = null;
+  try {
+    assert.equal(VERSION, '1.0.9');
+    ctrl1 = createHostController({
+      idbOptions: { customBackend: sharedIdbBackend },
+      fetchFn: mockFetch
+    });
+    await ctrl1.init();
+    const { store, trackRepo, libraryService, playbackEngine } = ctrl1.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    await libraryService.addExternalUrlTracks(
+      [
+        '阴天 | 默认 / 日常 | https://videotourl.com/audio/1793787201568-yintian.mp3',
+        '同花顺 | 默认 / 日常 | https://videotourl.com/audio/1793787201568-tonghuashun.mp3'
+      ].join('\n'),
+      '',
+      'default'
+    );
+    const [t1, t2] = store.getState().tracks;
+    await playbackEngine.playTrack(t1, '手动点播', { forceReplay: true });
+    await playbackEngine.playTrack(t2, '手动点播', { forceReplay: true });
+
+    // 再额外写入一首模拟升级前 v1.0.7 留下的存量已缓冲曲目（仅有 browserCached: true 而无 corsStreamOnly 字段、无 IDB urlcache 二进制）
+    await trackRepo.saveTrackMeta({
+      id: 'trk_legacy_v107_stream',
+      charKey: 'char::alice.png',
+      charName: '爱丽丝',
+      title: '不死之身',
+      mood: 'default',
+      originType: 'url',
+      sourceType: 'url',
+      url: 'https://videotourl.com/audio/1793787201568-busizhishen.mp3',
+      originalUrl: 'https://videotourl.com/audio/1793787201568-busizhishen.mp3',
+      browserCached: true,
+      browserCacheBytes: 3145728,
+      browserCachePct: 100,
+      order: 2
+    });
+
+    // 等待异步持久化落盘完成
+    await new Promise((r) => setTimeout(r, 80));
+    assert.ok(fetchAttempts > 0, '首次未缓冲前应执行过一次跨域探测');
+  } finally {
+    if (ctrl1) ctrl1.destroy();
+    env1.cleanup();
+  }
+
+  // --- 第二阶段：模拟用户刷新浏览器（全新内存环境 + 全新控制器实例，共享同一个本地 IndexedDB） ---
+  fetchAttempts = 0;
+  const env2 = installMockBrowserEnv();
+  env2.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+  let ctrl2 = null;
+  try {
+    ctrl2 = createHostController({
+      idbOptions: { customBackend: sharedIdbBackend },
+      fetchFn: mockFetch
+    });
+    await ctrl2.init();
+    const { store, libraryService, playbackEngine, uiShell } = ctrl2.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+    ctrl2.openModal('library');
+    const sr = uiShell.getShadowRoot();
+
+    const leakedLoadingEvents = [];
+    const unsub = store.subscribe((st, _prev, tag) => {
+      if (tag === 'audio:url_load_progress' && Object.keys(st.urlLoadingProgress || {}).length > 0) {
+        leakedLoadingEvents.push(JSON.stringify(st.urlLoadingProgress));
+      }
+    });
+
+    await libraryService.reloadViewTracks();
+    const refreshedTracks = store.getState().tracks;
+    assert.equal(refreshedTracks.length, 3, '刷新浏览器后 3 首歌单完整保留');
+
+    // 依次点播全部 3 首歌（含 2 首 v1.0.8 已标记曲目 + 1 首 v1.0.7 存量已缓冲曲目）
+    for (const trk of refreshedTracks) {
+      await playbackEngine.playTrack(trk, '手动点播', { forceReplay: true });
+      assert.equal(store.getState().isPlaying, true, `刷新浏览器后点播「${trk.title}」应立即播放`);
+      assert.equal(playbackEngine.getActiveDeck().mode, 'html5');
+      assert.equal(
+        sr.querySelector('[data-role="url-loading-pill"]'),
+        null,
+        `刷新后点播已缓冲曲目「${trk.title}」不应再出现重新缓冲进度小标签`
+      );
+    }
+
+    unsub();
+    assert.equal(
+      fetchAttempts,
+      0,
+      `刷新浏览器后播放已缓冲过的防盗链外链应 0ms 直达原生流式缓存，绝不重新去请求失败的 fetch 与海外中继（实际请求次数=${fetchAttempts}）`
+    );
+    assert.deepEqual(leakedLoadingEvents, [], '刷新浏览器后播放已缓冲曲目不应再触发重缓冲进度条');
+  } finally {
+    if (ctrl2) ctrl2.destroy();
+    env2.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-51: v1.0.9 按网站域名（host）智能记忆防盗链直连通道 + 同站新歌首播 0 探测秒开 + 白名单防误伤与失败自动纠错回归
+// ============================================================================
+test('T07-51: v1.0.9 同网站（如 videotourl.com）只需首曲识别一次即按域名全局记忆（不向单曲写入冗余字段），后续导入同站多首新歌连首次点播也 0 次失败中继请求直达流式，且支持失败自动纠错', async () => {
+  const sharedIdbBackend = makeMemoryIdbBackend();
+  let videoToUrlFetchCount = 0;
+  let selfHealHostAllowsCors = false;
+  let selfHealHostFetchCount = 0;
+  let failSelfHealHtmlAudio = false;
+  const mp3Bytes = makeValidMp3Bytes(2048);
+
+  const mockFetch = async (url) => {
+    const u = String(url);
+    const clean = u.split('?')[0];
+    if (clean === '/api/files/upload' || clean === '/api/files/delete' || clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+      return { ok: false, status: 404, text: async () => '' };
+    }
+    if (u.includes('videotourl.com') || u.includes(encodeURIComponent('videotourl.com'))) {
+      videoToUrlFetchCount++;
+      if (u.startsWith('https://videotourl.com/')) {
+        throw new TypeError('Failed to fetch (CORS)');
+      }
+      return { ok: false, status: 403, headers: { get: () => 'text/html' } };
+    }
+    if (u.includes('heal-audio.example.net') || u.includes(encodeURIComponent('heal-audio.example.net'))) {
+      selfHealHostFetchCount++;
+      if (selfHealHostAllowsCors && u.startsWith('https://heal-audio.example.net/')) {
+        return {
+          ok: true,
+          status: 200,
+          url: u,
+          headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+          arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+        };
+      }
+      if (u.startsWith('https://heal-audio.example.net/')) {
+        throw new TypeError('Failed to fetch (CORS)');
+      }
+      return { ok: false, status: 403, headers: { get: () => 'text/html' } };
+    }
+    if (u.includes('files.catbox.moe') || u.includes(encodeURIComponent('files.catbox.moe'))) {
+      throw new TypeError('Transient network drop');
+    }
+    return { ok: false, status: 404 };
+  };
+
+  // 阶段 1：仅导入并播放 1 首 videotourl.com 歌曲 + 1 首瞬时断网的 catbox 白名单歌曲 + 1 首待自愈测试域名歌曲
+  const env1 = installMockBrowserEnv();
+  env1.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+  let ctrl1 = null;
+  try {
+    assert.equal(VERSION, '1.0.9');
+    ctrl1 = createHostController({
+      idbOptions: { customBackend: sharedIdbBackend },
+      fetchFn: mockFetch
+    });
+    await ctrl1.init();
+    const { store, trackRepo, settingsRepo, libraryService, playbackEngine } = ctrl1.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    await libraryService.addExternalUrlTracks('https://videotourl.com/audio/first_track.mp3', '第一首同站曲', 'default');
+    const firstTrk = store.getState().tracks[0];
+    await playbackEngine.playTrack(firstTrk, '手动点播', { forceReplay: true });
+    assert.equal(store.getState().isPlaying, true);
+
+    // 白名单防误伤验证：即便 catbox 瞬时 fetch 抛错退回 <audio>，也绝不把 files.catbox.moe 记入仅流式域名表！
+    await libraryService.addExternalUrlTracks('https://files.catbox.moe/transient.mp3', '白名单防误伤曲', 'default');
+    const catboxTrk = store.getState().tracks.find((t) => t.url.includes('files.catbox.moe'));
+    await playbackEngine.playTrack(catboxTrk, '手动点播', { forceReplay: true });
+
+    // 自愈测试域名：首次因 CORS 记入域名表
+    await libraryService.addExternalUrlTracks('https://heal-audio.example.net/s1.mp3', '自愈测试曲1', 'default');
+    const healTrk1 = store.getState().tracks.find((t) => t.url.includes('heal-audio.example.net'));
+    await playbackEngine.playTrack(healTrk1, '手动点播', { forceReplay: true });
+
+    await new Promise((r) => setTimeout(r, 60));
+
+    const savedHosts = await settingsRepo.getArbitrarySetting('cors_stream_only_hosts_v1', []);
+    assert.equal(savedHosts.includes('videotourl.com'), true, '防盗链个人外链域名 videotourl.com 应按站点记入持久化列表');
+    assert.equal(savedHosts.includes('heal-audio.example.net'), true, '自愈测试站点应记入持久化列表');
+    assert.equal(savedHosts.includes('files.catbox.moe'), false, '支持离线缓存的公开白名单平台 files.catbox.moe 绝不能被误记为仅流式站点');
+
+    const dbFirstTrk = await trackRepo.getTrackById(firstTrk.id);
+    assert.equal('corsStreamOnly' in dbFirstTrk, false, 'v1.0.9 按网站域名记忆后不再向每首歌写入冗余 corsStreamOnly 字段');
+  } finally {
+    if (ctrl1) ctrl1.destroy();
+    env1.cleanup();
+  }
+
+  // 阶段 2：刷新浏览器后，全新导入 videotourl.com 旗下的另外 3 首新歌，验证连第 1 次导入与第 1 次点播也 0 次失败中继请求直达流式！
+  videoToUrlFetchCount = 0;
+  const env2 = installMockBrowserEnv();
+  env2.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+  const OrigAudio2 = env2.window.Audio;
+  class ConditionalFailAudio extends OrigAudio2 {
+    async play() {
+      if (failSelfHealHtmlAudio && String(this.src || '').includes('heal-audio.example.net')) {
+        throw Object.assign(new Error('Direct stream rejected'), { name: 'NotSupportedError' });
+      }
+      return super.play();
+    }
+  }
+  env2.window.Audio = ConditionalFailAudio;
+  globalThis.Audio = ConditionalFailAudio;
+
+  let ctrl2 = null;
+  try {
+    ctrl2 = createHostController({
+      idbOptions: { customBackend: sharedIdbBackend },
+      fetchFn: mockFetch
+    });
+    await ctrl2.init();
+    const { store, settingsRepo, libraryService, playbackEngine } = ctrl2.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    await libraryService.addExternalUrlTracks(
+      [
+        '同站新歌二 | 默认 / 日常 | https://videotourl.com/audio/brand_new_2.mp3',
+        '同站新歌三 | 默认 / 日常 | https://videotourl.com/audio/brand_new_3.mp3',
+        '同站新歌四 | 默认 / 日常 | https://videotourl.com/audio/brand_new_4.mp3'
+      ].join('\n'),
+      '',
+      'default'
+    );
+
+    const newTracks = store.getState().tracks.filter((t) => t.url.includes('brand_new_'));
+    assert.equal(newTracks.length, 3);
+    for (const nt of newTracks) {
+      await playbackEngine.playTrack(nt, '手动点播', { forceReplay: true });
+      assert.equal(store.getState().isPlaying, true, `同网站新导入歌曲「${nt.title}」首次点播应立即起播`);
+      assert.equal(playbackEngine.getActiveDeck().mode, 'html5');
+    }
+
+    assert.equal(
+      videoToUrlFetchCount,
+      0,
+      `已按网站记住 videotourl.com 后，同站新导入的 3 首歌在预加载与首次点播时均应 0ms 跳过失败的 fetch/中继探测（实际请求次数=${videoToUrlFetchCount}）`
+    );
+
+    const hostsAfter4Songs = await settingsRepo.getArbitrarySetting('cors_stream_only_hosts_v1', []);
+    assert.equal(
+      hostsAfter4Songs.filter((h) => h === 'videotourl.com').length,
+      1,
+      '同一网站无论导入多少首歌，数据库中始终只占 1 条域名记录'
+    );
+
+    // 验证自动纠错：当 heal-audio.example.net 某次原生直连失败且站点已放开 CORS 时，自动撤销该域名标记并当场回退走 fetch 解码播放成功！
+    failSelfHealHtmlAudio = true;
+    selfHealHostAllowsCors = true;
+    selfHealHostFetchCount = 0;
+    await libraryService.addExternalUrlTracks('https://heal-audio.example.net/s2_cors_now_open.mp3', '自愈测试曲2', 'default');
+    const healTrk2 = store.getState().tracks.find((t) => t.url.includes('s2_cors_now_open.mp3'));
+    await playbackEngine.playTrack(healTrk2, '手动点播', { forceReplay: true });
+
+    assert.ok(selfHealHostFetchCount > 0, '原生直连报错时必须自动撤销域名标记并无缝回退走标准 fetch 抓取');
+    assert.equal(store.getState().isPlaying, true, '自动纠错回退后应成功通过 WebAudio 播放');
+    assert.equal(playbackEngine.getActiveDeck().mode, 'webaudio');
+    await new Promise((r) => setTimeout(r, 40));
+    const hostsAfterHeal = await settingsRepo.getArbitrarySetting('cors_stream_only_hosts_v1', []);
+    assert.equal(hostsAfterHeal.includes('heal-audio.example.net'), false, '自动纠错后已失效的域名标记必须从持久化列表中移除');
+  } finally {
+    if (ctrl2) ctrl2.destroy();
+    env2.cleanup();
   }
 });

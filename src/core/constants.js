@@ -6,7 +6,7 @@
  * @publicExports VERSION, BUILTIN_EXT_GITHUB_REPO_URL, EXT_DISPLAY_NAME, EXT_TOPBAR_SHORT_NAME, ...
  */
 
-export const VERSION = '1.0.5';
+export const VERSION = '1.0.9';
 export const SCHEMA_VERSION = 800;
 export const BUILTIN_EXT_GITHUB_REPO_URL = 'https://github.com/T0Tear/st-apple-miao-musicbox';
 
@@ -49,7 +49,8 @@ export const SETTING_KEYS = Object.freeze({
   SERVER_LIBRARY_SYNC_META: 'server_library_sync_meta_v1',
   MIGRATED_DEFAULT_URL_CACHE_15D: 'migrated_default_url_cache_15d_v803',
   MIGRATED_DEFAULT_CARD_URL_CONFIRM_ON: 'migrated_default_card_url_confirm_v806',
-  PENDING_PURGE_CHAR_KEYS: 'pending_purge_char_keys_v1'
+  PENDING_PURGE_CHAR_KEYS: 'pending_purge_char_keys_v1',
+  CORS_STREAM_ONLY_HOSTS: 'cors_stream_only_hosts_v1'
 });
 
 // 安全与配额上限常量
@@ -68,6 +69,7 @@ export const MOBILE_MAX_WEBAUDIO_CACHE_PCM_BYTES = 64 * 1024 * 1024; // 移动�
 export const MOBILE_STREAM_FALLBACK_COMPRESSED_BYTES = 18 * 1024 * 1024; // 移动端单曲压缩体积超 18MB 时优先退回 <audio> 流式播放
 export const MAX_TRACKED_FLOOR_HIST_CHATS = 40;
 export const MAX_FLOOR_ENTRIES_PER_CHAT = 250;
+export const MAX_CORS_STREAM_ONLY_HOSTS = 64;
 
 // 15 套内置主题配色 ID 与 16 套图标 ID（供存储层零 UI 依赖安全校验）
 export const VALID_PALETTE_IDS = Object.freeze([

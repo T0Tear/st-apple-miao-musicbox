@@ -16,13 +16,13 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   buildFactoryDefaultSettings
-} from '../core/constants.js?v=1.0.5';
+} from '../core/constants.js?v=1.0.9';
 import {
   clampSettingNumber,
   sanitizePosSetting,
   sanitizeQrCustomActions,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.0.5';
+} from '../core/utils.js?v=1.0.9';
 
 const BOOLEAN_SETTING_KEYS = [
   'overrideAutoAccent', 'muted', 'autoPlayOnStartup', 'autoPlayOnCharSwitch', 'requireFirstCardUrlConfirm',

@@ -10,6 +10,7 @@
  */
 
 import {
+  SETTING_KEYS,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS,
@@ -18,22 +19,23 @@ import {
   MOBILE_MAX_WEBAUDIO_CACHE_ENTRIES,
   MOBILE_MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MOBILE_STREAM_FALLBACK_COMPRESSED_BYTES,
+  MAX_CORS_STREAM_ONLY_HOSTS,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.0.5';
+} from '../core/constants.js?v=1.0.9';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.0.5';
-import { isFatalSecurityFetchError } from '../core/logger.js?v=1.0.5';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.5';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
+} from '../security/audio-content-validator.js?v=1.0.9';
+import { isFatalSecurityFetchError } from '../core/logger.js?v=1.0.9';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.9';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.5';
+} from '../security/url-policy-guard.js?v=1.0.9';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -43,7 +45,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.5';
+} from '../storage/tavern-disk-store.js?v=1.0.9';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -52,9 +54,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.0.5';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.5';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.5';
+} from './audio-deck.js?v=1.0.9';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.9';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.9';
 
 export function createPlaybackEngine(deps) {
   const {
@@ -144,12 +146,171 @@ export function createPlaybackEngine(deps) {
     return run;
   }
   const failedTrackIdsInChain = new Set();
-  // 当前会话已确认「禁止跨域 fetch 但支持浏览器原生 <audio> 直连流式播放」的个人外链集合，后续复播 0ms 直达流式免除重复等待
+  // 当前会话已确认「禁止跨域 fetch 但支持浏览器原生 <audio> 直连流式播放」的个人外链与域名集合
   const sessionCorsStreamOnlyUrls = new Set();
+  // 按网站域名（host）持久化记忆防盗链流式直连通道（LRU 封顶 64 个站点，< 1.5KB，同网站旗下所有新旧歌只记 1 次、绝不随歌单膨胀）
+  const sessionCorsStreamOnlyHosts = new Set();
+  let corsStreamHostsLoaded = false;
+  let corsStreamHostsLoadPromise = null;
+  // 当前会话已完成过首次网络加载的外链集合（防止移动端 WebAudio 64MB 预算淘汰后从本地 IndexedDB 重解码或流式切歌时重复闪出 68%/93%/100% 标签）
+  const completedUrlLoadsInSession = new Set();
   let activePlayLoadingTrackId = '';
+  let activePlayLoadingPromise = null;
   const activeUrlLoadSessions = new Map();
   const playHistoryStack = [];
   const lastPlayCountRecordedAt = Object.create(null);
+
+  function extractEligibleCorsStreamHost(rawOrNormUrl) {
+    const normU = normalizeAudioUrl(rawOrNormUrl || '');
+    if (!normU) return '';
+    // 排除已知支持二进制拉取与完整 IndexedDB 离线缓存的 23 家公开白名单平台（如 Catbox、GitHub、HuggingFace 等），防止瞬时网络抖动误伤其离线缓存
+    if (isTrustedPublicCardAudioUrl(normU)) return '';
+    try {
+      const parsed = new URL(normU);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      const host = String(parsed.host || '').trim().toLowerCase();
+      return host && host.length <= 180 && !host.includes('/') ? host : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function ensureCorsStreamHostsLoaded() {
+    if (corsStreamHostsLoaded) return;
+    if (corsStreamHostsLoadPromise) return corsStreamHostsLoadPromise;
+    corsStreamHostsLoadPromise = (async () => {
+      try {
+        if (settingsRepo && typeof settingsRepo.getArbitrarySetting === 'function') {
+          const saved = await settingsRepo.getArbitrarySetting(SETTING_KEYS.CORS_STREAM_ONLY_HOSTS, []);
+          if (Array.isArray(saved)) {
+            for (let i = 0; i < saved.length; i++) {
+              const h = typeof saved[i] === 'string' ? saved[i].trim().toLowerCase() : '';
+              if (h && h.length <= 180 && !h.includes('/')) {
+                sessionCorsStreamOnlyHosts.delete(h);
+                sessionCorsStreamOnlyHosts.add(h);
+              }
+            }
+            while (sessionCorsStreamOnlyHosts.size > MAX_CORS_STREAM_ONLY_HOSTS) {
+              const oldest = sessionCorsStreamOnlyHosts.values().next().value;
+              if (!oldest) break;
+              sessionCorsStreamOnlyHosts.delete(oldest);
+            }
+          }
+        }
+      } catch (_) {}
+      corsStreamHostsLoaded = true;
+    })();
+    return corsStreamHostsLoadPromise;
+  }
+
+  function flushCorsStreamHostsToSettings() {
+    if (isDestroyed || !settingsRepo || typeof settingsRepo.setArbitrarySetting !== 'function') return;
+    const list = Array.from(sessionCorsStreamOnlyHosts).slice(-MAX_CORS_STREAM_ONLY_HOSTS);
+    settingsRepo.setArbitrarySetting(SETTING_KEYS.CORS_STREAM_ONLY_HOSTS, list).catch(() => {});
+  }
+
+  function hasKnownCorsStreamOnlyRouteSync(rawOrNormUrl, trackHint = null) {
+    const normU = normalizeAudioUrl(rawOrNormUrl || '');
+    if (!normU) return false;
+    if (sessionCorsStreamOnlyUrls.has(normU)) return true;
+    const hostKey = extractEligibleCorsStreamHost(normU);
+    if (hostKey && sessionCorsStreamOnlyHosts.has(hostKey)) return true;
+    return Boolean(trackHint && trackHint.corsStreamOnly);
+  }
+
+  function persistCorsStreamOnlyFlag(rawOrNormUrl, enabled = true) {
+    const normU = normalizeAudioUrl(rawOrNormUrl || '');
+    if (!normU) return;
+    const flag = Boolean(enabled);
+    const hostKey = extractEligibleCorsStreamHost(normU);
+
+    if (flag) {
+      if (sessionCorsStreamOnlyUrls.size >= 200) {
+        const oldestKey = sessionCorsStreamOnlyUrls.values().next().value;
+        if (oldestKey) sessionCorsStreamOnlyUrls.delete(oldestKey);
+      }
+      sessionCorsStreamOnlyUrls.add(normU);
+      if (hostKey) {
+        const hadHost = sessionCorsStreamOnlyHosts.has(hostKey);
+        const tailHost = hadHost ? Array.from(sessionCorsStreamOnlyHosts).pop() : '';
+        if (!hadHost || tailHost !== hostKey) {
+          sessionCorsStreamOnlyHosts.delete(hostKey);
+          sessionCorsStreamOnlyHosts.add(hostKey);
+          while (sessionCorsStreamOnlyHosts.size > MAX_CORS_STREAM_ONLY_HOSTS) {
+            const oldestHost = sessionCorsStreamOnlyHosts.values().next().value;
+            if (!oldestHost) break;
+            sessionCorsStreamOnlyHosts.delete(oldestHost);
+          }
+          flushCorsStreamHostsToSettings();
+        }
+      }
+      return;
+    }
+
+    sessionCorsStreamOnlyUrls.delete(normU);
+    if (rawOrNormUrl) sessionCorsStreamOnlyUrls.delete(rawOrNormUrl);
+    if (hostKey && sessionCorsStreamOnlyHosts.has(hostKey)) {
+      sessionCorsStreamOnlyHosts.delete(hostKey);
+      flushCorsStreamHostsToSettings();
+    }
+
+    // 若存在 v1.0.8 遗留的单曲 corsStreamOnly 字段，在清除缓存或直连报错纠错时一并清理干净
+    if (store && !isDestroyed) {
+      const st = store.getState();
+      let mutated = false;
+      const cleanLegacyArr = (arr) => {
+        if (!Array.isArray(arr)) return arr;
+        return arr.map((item) => {
+          if (!item || !isUrlOriginTrack(item) || !item.corsStreamOnly) return item;
+          if (normalizeAudioUrl(item.url || item.originalUrl || '') !== normU) return item;
+          mutated = true;
+          const copy = Object.assign({}, item);
+          delete copy.corsStreamOnly;
+          return copy;
+        });
+      };
+      const nextAll = cleanLegacyArr(st.allTracksCache);
+      const nextTracks = cleanLegacyArr(st.tracks);
+      let nextCur = st.currentTrack;
+      if (
+        nextCur &&
+        nextCur.corsStreamOnly &&
+        isUrlOriginTrack(nextCur) &&
+        normalizeAudioUrl(nextCur.url || nextCur.originalUrl || '') === normU
+      ) {
+        mutated = true;
+        nextCur = Object.assign({}, nextCur);
+        delete nextCur.corsStreamOnly;
+      }
+      if (mutated) {
+        store.setState(
+          { allTracksCache: nextAll, tracks: nextTracks, currentTrack: nextCur },
+          'urlcache:progress'
+        );
+      }
+    }
+
+    if (trackRepo && !isDestroyed) {
+      trackRepo
+        .getAllTracks()
+        .then(async (all) => {
+          if (isDestroyed || !Array.isArray(all)) return;
+          for (let i = 0; i < all.length; i++) {
+            const sib = all[i];
+            if (!sib || !isUrlOriginTrack(sib) || !sib.corsStreamOnly) continue;
+            if (normalizeAudioUrl(sib.url || sib.originalUrl || '') !== normU) continue;
+            await trackRepo.updateTrackMeta(
+              sib.id,
+              (rec) => {
+                delete rec.corsStreamOnly;
+              },
+              { browserCacheOnly: true }
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }
 
   function collectTrackIdsMatchingNormUrl(normU, primaryTrackId = '') {
     const ids = new Set();
@@ -210,10 +371,6 @@ export function createPlaybackEngine(deps) {
       clearTimeout(sess.pendingFlushTimer);
       sess.pendingFlushTimer = null;
     }
-    if (sess.pendingFlushTimer) {
-      clearTimeout(sess.pendingFlushTimer);
-      sess.pendingFlushTimer = null;
-    }
     if (sess.hideTimer) {
       clearTimeout(sess.hideTimer);
       sess.hideTimer = null;
@@ -233,7 +390,11 @@ export function createPlaybackEngine(deps) {
     }
     if (!sess) {
       const alreadyWarm = Boolean(
-        webAudioBufferLru.has(`url:${normU}`) || isBrowserCachedUrlTrack(track)
+        completedUrlLoadsInSession.has(normU) ||
+        sessionCorsStreamOnlyUrls.has(normU) ||
+        Boolean(track && track.corsStreamOnly) ||
+        webAudioBufferLru.has(`url:${normU}`) ||
+        isBrowserCachedUrlTrack(track)
       );
       sess = {
         normUrl: normU,
@@ -250,12 +411,19 @@ export function createPlaybackEngine(deps) {
         cancelSilentProbe: null
       };
       activeUrlLoadSessions.set(normU, sess);
-      if (forceVisibleStart || !alreadyWarm) {
+      if ((forceVisibleStart && !alreadyWarm) || !alreadyWarm) {
         activateUrlLoadSessionVisibility(sess);
       }
     } else if (track.id) {
       sess.primaryTrackId = track.id;
-      if (forceVisibleStart && !sess.visible) {
+      const alreadyWarmNow = Boolean(
+        completedUrlLoadsInSession.has(normU) ||
+        sessionCorsStreamOnlyUrls.has(normU) ||
+        Boolean(track && track.corsStreamOnly) ||
+        webAudioBufferLru.has(`url:${normU}`) ||
+        isBrowserCachedUrlTrack(track)
+      );
+      if (forceVisibleStart && !alreadyWarmNow && !sess.visible) {
         activateUrlLoadSessionVisibility(sess);
       } else if (sess.visible && sess.pct > 0) {
         flushUrlLoadProgressToStore(sess.normUrl, sess.primaryTrackId, sess.pct);
@@ -294,13 +462,16 @@ export function createPlaybackEngine(deps) {
     }
   }
 
-  function reportUrlTrackLoadProgress(track, rawPct, forceFlush = false) {
+  function reportUrlTrackLoadProgress(track, rawPct, forceFlush = false, allowActivateVisibility = false) {
     if (!track || !isUrlOriginTrack(track) || isDestroyed) return;
     const normU = normalizeAudioUrl(track.url || track.originalUrl || '');
     if (!normU) return;
-    const sess = activeUrlLoadSessions.get(normU) || ensureActiveUrlLoadSession(track, '', true);
-    if (!sess || sess.completed) return;
+    // 严禁在无活跃加载 owner 时凭空复活已结束的进度会话；且仅当真正发生网络拉取（allowActivateVisibility === true）时才允许点亮隐藏会话，
+    // 彻底杜绝移动端命中本地 IndexedDB 离线缓存做重解码（93%/98%）或已缓冲流式切歌（68%/88%）时重复弹出加载标签！
+    const sess = activeUrlLoadSessions.get(normU);
+    if (!sess || sess.completed || sess.owners.size === 0) return;
     if (!sess.visible) {
+      if (!allowActivateVisibility) return;
       activateUrlLoadSessionVisibility(sess);
     }
     const clamped = Math.max(1, Math.min(99, Math.round(Number(rawPct) || 1)));
@@ -343,14 +514,19 @@ export function createPlaybackEngine(deps) {
 
     sess.owners.clear();
     sess.completed = true;
-    if (sess.trickleTimer) {
-      clearInterval(sess.trickleTimer);
-      sess.trickleTimer = null;
-    }
+    clearSessionTimers(sess);
     if (sess.cancelSilentProbe) {
       const cancelFn = sess.cancelSilentProbe;
       sess.cancelSilentProbe = null;
       try { cancelFn(); } catch (_) {}
+    }
+
+    if (ok && !isDestroyed) {
+      if (completedUrlLoadsInSession.size >= 400) {
+        const oldestDone = completedUrlLoadsInSession.values().next().value;
+        if (oldestDone) completedUrlLoadsInSession.delete(oldestDone);
+      }
+      completedUrlLoadsInSession.add(normU);
     }
 
     if (!sess.visible || isDestroyed) {
@@ -387,17 +563,106 @@ export function createPlaybackEngine(deps) {
     if (!normU || !isValidAudioUrl(normU, false)) return false;
     if (activePlayLoadingTrackId === track.id) return false;
 
+    await ensureCorsStreamHostsLoaded();
+    if (!isAlive() || activePlayLoadingTrackId === track.id) return false;
+
     const sess = ensureActiveUrlLoadSession(track, 'prefetch', true);
     if (!sess) return false;
 
+    const runSilentAudioStreamProbe = async () => {
+      reportUrlTrackLoadProgress(track, 62, true, true);
+      const AudioClass =
+        typeof customAudioCtor === 'function'
+          ? customAudioCtor
+          : typeof globalThis.window !== 'undefined' && typeof globalThis.window.Audio === 'function'
+          ? globalThis.window.Audio
+          : null;
+      if (!AudioClass || activePlayLoadingTrackId === track.id) return true;
+      let confirmedCanPlay = false;
+      const probeRes = await new Promise((resolve) => {
+        let settled = false;
+        let probeTimer = null;
+        let probeAudio = null;
+        const finishProbe = (resVal) => {
+          if (settled) return;
+          settled = true;
+          if (sess.cancelSilentProbe) sess.cancelSilentProbe = null;
+          if (probeTimer) {
+            clearTimeout(probeTimer);
+            probeTimer = null;
+          }
+          if (probeAudio) {
+            try {
+              probeAudio.onloadedmetadata = null;
+              probeAudio.oncanplay = null;
+              probeAudio.oncanplaythrough = null;
+              probeAudio.onerror = null;
+              probeAudio.pause();
+              probeAudio.removeAttribute('src');
+              if (typeof probeAudio.load === 'function') probeAudio.load();
+            } catch (_) {}
+            probeAudio = null;
+          }
+          resolve(resVal);
+        };
+        sess.cancelSilentProbe = () => finishProbe(true);
+        try {
+          probeAudio = new AudioClass();
+          probeAudio.preload = 'auto';
+          probeAudio.muted = true;
+          probeAudio.volume = 0;
+          probeAudio.referrerPolicy = 'no-referrer';
+          probeAudio.onloadedmetadata = () => {
+            reportUrlTrackLoadProgress(track, 82, true, true);
+          };
+          probeAudio.oncanplay = () => {
+            confirmedCanPlay = true;
+            reportUrlTrackLoadProgress(track, 96, true, true);
+            finishProbe(true);
+          };
+          probeAudio.oncanplaythrough = () => {
+            confirmedCanPlay = true;
+            finishProbe(true);
+          };
+          probeAudio.onerror = () => {
+            persistCorsStreamOnlyFlag(normU, false);
+            finishProbe(false);
+          };
+          probeTimer = setTimeout(() => finishProbe(true), 1600);
+          probeAudio.src = normU;
+          if (typeof probeAudio.load === 'function') probeAudio.load();
+        } catch (_) {
+          finishProbe(true);
+        }
+      });
+      if (probeRes && confirmedCanPlay && isAlive()) {
+        await urlCacheManager.markTrackBrowserCachedBytes(
+          track,
+          Math.max(Number(track.browserCacheBytes) || 0, 24576),
+          100
+        );
+      }
+      return probeRes;
+    };
+
     let ok = false;
     try {
+      // 若该网站域名已被识别为防盗链流式源站（如 videotourl.com），同站后续导入的新歌直接跳过 3 级跨域中继失败等待，0ms 直走原生流式预热！
+      if (!track.fromEmbeddedCard && hasKnownCorsStreamOnlyRouteSync(normU, track)) {
+        const fastProbeOk = await runSilentAudioStreamProbe();
+        if (fastProbeOk) {
+          ok = true;
+          return true;
+        }
+        if (!isAlive()) return false;
+      }
+
       const blob = await audioFetcher.fetchExternalAudioBlobWithFallback(
         normU,
         track.id,
         MAX_IMPORT_AUDIO_BYTES,
         Boolean(track.fromEmbeddedCard),
-        (pct) => reportUrlTrackLoadProgress(track, pct)
+        (pct) => reportUrlTrackLoadProgress(track, pct, false, true)
       );
       if (!isAlive()) return false;
       if (blob && blob.size >= 128) {
@@ -415,77 +680,8 @@ export function createPlaybackEngine(deps) {
         fetchErr.corsBlocked &&
         !track.fromEmbeddedCard
       ) {
-        if (sessionCorsStreamOnlyUrls.size >= 200) {
-          const oldestKey = sessionCorsStreamOnlyUrls.values().next().value;
-          if (oldestKey) sessionCorsStreamOnlyUrls.delete(oldestKey);
-        }
-        sessionCorsStreamOnlyUrls.add(normU);
-        reportUrlTrackLoadProgress(track, 62, true);
-
-        const AudioClass =
-          typeof customAudioCtor === 'function'
-            ? customAudioCtor
-            : typeof globalThis.window !== 'undefined' && typeof globalThis.window.Audio === 'function'
-            ? globalThis.window.Audio
-            : null;
-        if (AudioClass && activePlayLoadingTrackId !== track.id) {
-          ok = await new Promise((resolve) => {
-            let settled = false;
-            let probeTimer = null;
-            let probeAudio = null;
-            const finishProbe = (resVal) => {
-              if (settled) return;
-              settled = true;
-              if (sess.cancelSilentProbe) sess.cancelSilentProbe = null;
-              if (probeTimer) {
-                clearTimeout(probeTimer);
-                probeTimer = null;
-              }
-              if (probeAudio) {
-                try {
-                  probeAudio.onloadedmetadata = null;
-                  probeAudio.oncanplay = null;
-                  probeAudio.oncanplaythrough = null;
-                  probeAudio.onerror = null;
-                  probeAudio.pause();
-                  probeAudio.removeAttribute('src');
-                  if (typeof probeAudio.load === 'function') probeAudio.load();
-                } catch (_) {}
-                probeAudio = null;
-              }
-              resolve(resVal);
-            };
-            sess.cancelSilentProbe = () => finishProbe(true);
-            try {
-              probeAudio = new AudioClass();
-              probeAudio.preload = 'auto';
-              probeAudio.muted = true;
-              probeAudio.volume = 0;
-              probeAudio.referrerPolicy = 'no-referrer';
-              probeAudio.onloadedmetadata = () => {
-                reportUrlTrackLoadProgress(track, 82, true);
-              };
-              probeAudio.oncanplay = () => {
-                reportUrlTrackLoadProgress(track, 96, true);
-                finishProbe(true);
-              };
-              probeAudio.oncanplaythrough = () => {
-                finishProbe(true);
-              };
-              probeAudio.onerror = () => {
-                sessionCorsStreamOnlyUrls.delete(normU);
-                finishProbe(false);
-              };
-              probeTimer = setTimeout(() => finishProbe(true), 1600);
-              probeAudio.src = normU;
-              if (typeof probeAudio.load === 'function') probeAudio.load();
-            } catch (_) {
-              finishProbe(true);
-            }
-          });
-        } else {
-          ok = true;
-        }
+        persistCorsStreamOnlyFlag(normU, true);
+        ok = await runSilentAudioStreamProbe();
         return ok;
       }
     } finally {
@@ -839,9 +1035,13 @@ export function createPlaybackEngine(deps) {
         if (!u) return;
         const nu = normalizeAudioUrl(u);
         sessionCorsStreamOnlyUrls.delete(u);
+        completedUrlLoadsInSession.delete(u);
+        persistCorsStreamOnlyFlag(u, false);
         if (nu) {
           normPurgedSet.add(nu);
           sessionCorsStreamOnlyUrls.delete(nu);
+          completedUrlLoadsInSession.delete(nu);
+          persistCorsStreamOnlyFlag(nu, false);
         }
         webAudioBufferLru.delete(`url:${u}`);
         webAudioBufferLru.delete(`disk:${u}`);
@@ -864,7 +1064,11 @@ export function createPlaybackEngine(deps) {
       const evictedTrk = findTrkById(trackId);
       if (evictedTrk && isUrlOriginTrack(evictedTrk)) {
         const evNorm = normalizeAudioUrl(evictedTrk.url || evictedTrk.originalUrl || '');
-        if (evNorm) sessionCorsStreamOnlyUrls.delete(evNorm);
+        if (evNorm) {
+          sessionCorsStreamOnlyUrls.delete(evNorm);
+          completedUrlLoadsInSession.delete(evNorm);
+          persistCorsStreamOnlyFlag(evNorm, false);
+        }
       }
     }
 
@@ -1409,7 +1613,7 @@ export function createPlaybackEngine(deps) {
             track ? track.id : '',
             MAX_IMPORT_AUDIO_BYTES,
             Boolean(track && track.fromEmbeddedCard),
-            reportLoadProgress
+            reportLoadProgress ? (pct) => reportLoadProgress(pct, true) : null
           );
           if (!fetchedBlob) return { ok: false, mediaInvalid: true };
           arrayBuf = await readBlobAsArrayBuffer(fetchedBlob);
@@ -1478,7 +1682,7 @@ export function createPlaybackEngine(deps) {
       let decoded = null;
       let strippedBuf = null;
       if (reportLoadProgress) {
-        try { reportLoadProgress(93); } catch (_) {}
+        try { reportLoadProgress(93, false); } catch (_) {}
       }
       try {
         decoded = await runCtxDecodeOnce(arrayBuf);
@@ -1529,7 +1733,7 @@ export function createPlaybackEngine(deps) {
         return { ok: false, mediaInvalid: true };
       }
       if (reportLoadProgress) {
-        try { reportLoadProgress(98); } catch (_) {}
+        try { reportLoadProgress(98, false); } catch (_) {}
       }
       const rawBlob =
         !resolved.fromLocalDisk && isUrlOriginTrack(track) && arrayBuf && typeof Blob === 'function'
@@ -1901,6 +2105,14 @@ export function createPlaybackEngine(deps) {
     }
     if (!wantPlaying || userManuallyPaused) return;
     const st = store.getState();
+    if (st.currentTrack && isUrlOriginTrack(st.currentTrack)) {
+      const endedNormU = normalizeAudioUrl(st.currentTrack.url || st.currentTrack.originalUrl || '');
+      if (endedNormU && activeUrlLoadSessions.has(endedNormU)) {
+        releaseUrlTrackLoadSession(st.currentTrack, '', false);
+      } else {
+        flushUrlLoadProgressToStore(endedNormU, st.currentTrack.id, null);
+      }
+    }
     if (st.currentTrack && activeDeck.mode === 'html5' && activeDeck.audio) {
       urlCacheManager.recordBrowserStreamCacheProgress(st.currentTrack, activeDeck.audio, true);
     }
@@ -2333,7 +2545,9 @@ export function createPlaybackEngine(deps) {
             track.id,
             MAX_IMPORT_AUDIO_BYTES,
             true,
-            opts && typeof opts._reportUrlProgress === 'function' ? opts._reportUrlProgress : null
+            opts && typeof opts._reportUrlProgress === 'function'
+              ? (pct) => opts._reportUrlProgress(pct, true)
+              : null
           );
           if (!isAlive() || mySwitchToken !== playSwitchToken) return false;
           if (safeCardBlob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
@@ -2405,12 +2619,15 @@ export function createPlaybackEngine(deps) {
 
     const reportHtmlLoadPct =
       opts && typeof opts._reportUrlProgress === 'function' ? opts._reportUrlProgress : null;
+    let htmlStartupPhaseActive = true;
     if (reportHtmlLoadPct && !fastBlobUrl) {
-      reportHtmlLoadPct(68);
+      reportHtmlLoadPct(68, false);
     }
     incoming.onProgressCb = () => {
       if (incoming.loadSeq === htmlSeq && incoming.audio) {
-        if (reportHtmlLoadPct) reportHtmlLoadPct(88);
+        if (htmlStartupPhaseActive && reportHtmlLoadPct) {
+          reportHtmlLoadPct(88, false);
+        }
         urlCacheManager.recordBrowserStreamCacheProgress(track, incoming.audio, false);
       }
     };
@@ -2428,7 +2645,10 @@ export function createPlaybackEngine(deps) {
       },
       () => {
         if (incoming.loadSeq !== htmlSeq) return;
-        if (fastSrcUrl) sessionCorsStreamOnlyUrls.delete(fastSrcUrl);
+        if (fastSrcUrl) {
+          persistCorsStreamOnlyFlag(fastSrcUrl, false);
+          completedUrlLoadsInSession.delete(fastSrcUrl);
+        }
         recoverFromTrackPlayFailure(track, {
           prevTrack: prevTrackForRollback,
           incoming,
@@ -2456,7 +2676,9 @@ export function createPlaybackEngine(deps) {
 
     try {
       await incoming.playDeck();
+      htmlStartupPhaseActive = false;
     } catch (firstPlayErr) {
+      htmlStartupPhaseActive = false;
       // 若为启动未交互手势拦截且音频流无错误，挂载首触自动解锁接力
       if (
         opts &&
@@ -2703,15 +2925,16 @@ export function createPlaybackEngine(deps) {
     }
     syncActivePlayScopeForTrack(track, reason);
 
-    // 若同一首曲目已在全速加载途中（且非修改直链/替换本地音频的 _forceFreshLoad 强制重载），幂等复用当前加载流程，绝不自相打断或重置进度
+    // 若同一首曲目已在全速加载途中（且非修改直链/替换本地音频的 _forceFreshLoad 强制重载），幂等复用并共享当前在途 Promise，绝不自相打断或重置进度
     if (
       !rawOpts._forceFreshLoad &&
       playLoadInFlight &&
       activePlayLoadingTrackId &&
       track.id &&
-      activePlayLoadingTrackId === track.id
+      activePlayLoadingTrackId === track.id &&
+      activePlayLoadingPromise
     ) {
-      return;
+      return activePlayLoadingPromise;
     }
 
     const isManualInstant = Boolean(
@@ -2722,6 +2945,7 @@ export function createPlaybackEngine(deps) {
       : rawOpts;
 
     const mySwitchToken = ++playSwitchToken;
+    const runPromise = (async () => {
     const floorIntent = opts.skipFloorRecord
       ? null
       : typeof onBeginFloorIntent === 'function'
@@ -2741,6 +2965,7 @@ export function createPlaybackEngine(deps) {
     playLoadInFlight = true;
     let urlLoadOwned = false;
     let urlLoadSettledOk = false;
+    let playLoadReporterOpen = true;
     try {
       pausedByBackground = false;
       backgroundResumePending = false;
@@ -2820,6 +3045,8 @@ export function createPlaybackEngine(deps) {
 
       activePlayLoadingTrackId = track.id || '';
       if (isUrlOriginTrack(track)) {
+        await ensureCorsStreamHostsLoaded();
+        if (!isAlive() || mySwitchToken !== playSwitchToken) return;
         const normPlayUrl = normalizeAudioUrl(track.url || track.originalUrl || '');
         const existingSess = normPlayUrl ? activeUrlLoadSessions.get(normPlayUrl) : null;
         if (existingSess && existingSess.cancelSilentProbe) {
@@ -2883,9 +3110,9 @@ export function createPlaybackEngine(deps) {
       }
 
       const reportPlayUrlProgress = urlLoadOwned
-        ? (pct) => {
-            if (isAlive() && mySwitchToken === playSwitchToken) {
-              reportUrlTrackLoadProgress(track, pct);
+        ? (pct, allowActivate = false) => {
+            if (playLoadReporterOpen && isAlive() && mySwitchToken === playSwitchToken) {
+              reportUrlTrackLoadProgress(track, pct, false, Boolean(allowActivate));
             }
           }
         : null;
@@ -2917,8 +3144,27 @@ export function createPlaybackEngine(deps) {
         }
       }
 
-      // 若本会话已确认该个人外链源站禁止跨域 fetch 但支持原生 <audio> 流式直连，0ms 直达原生流式避免重复等待中继超时
-      if (isPersonalExternalStreamUrl && sessionCorsStreamOnlyUrls.has(resolved.src)) {
+      // 若该网站域名已记入防盗链流式直连名单（如 videotourl.com），或旧版已标记流式缓存但无 IDB 二进制块：
+      // 无论刷新浏览器重播老歌，还是首次点播同网站导入的新歌，均 0ms 跳过三道失败的 fetch/中继探测直走原生流式！
+      const liveStreamMeta =
+        (store.getState().allTracksCache || []).find((x) => x && x.id === track.id) || track;
+      let usePersistedCorsDirectStream = Boolean(
+        isPersonalExternalStreamUrl && hasKnownCorsStreamOnlyRouteSync(resolved.src, liveStreamMeta)
+      );
+      if (!usePersistedCorsDirectStream && isPersonalExternalStreamUrl && isBrowserCachedUrlTrack(liveStreamMeta)) {
+        const hasIdbCachedBlob = await urlCacheManager.readCachedUrlAudioBlob(resolved.src);
+        if (!isAlive() || mySwitchToken !== playSwitchToken) return;
+        if (!hasIdbCachedBlob) {
+          usePersistedCorsDirectStream = true;
+          persistCorsStreamOnlyFlag(resolved.src, true);
+        }
+      } else if (usePersistedCorsDirectStream && liveStreamMeta && liveStreamMeta.corsStreamOnly) {
+        // 将 v1.0.8 单曲标记平滑归并升级至域名级记忆
+        persistCorsStreamOnlyFlag(resolved.src, true);
+      }
+
+      if (usePersistedCorsDirectStream) {
+        sessionCorsStreamOnlyUrls.add(resolved.src);
         const directStreamOpts = Object.assign({}, forwardOpts, {
           _skipWaHotUpgrade: true,
           _isDecodeFallback: true
@@ -2932,10 +3178,23 @@ export function createPlaybackEngine(deps) {
         );
         if (!isAlive() || mySwitchToken !== playSwitchToken) return;
         if (directHtmlStarted) {
+          persistCorsStreamOnlyFlag(resolved.src, true);
+          const curCheck =
+            (store.getState().allTracksCache || []).find((x) => x && x.id === track.id) || track;
+          if (!isBrowserCachedUrlTrack(curCheck)) {
+            urlCacheManager
+              .markTrackBrowserCachedBytes(
+                track,
+                Math.max(Number(curCheck.browserCacheBytes) || 0, 24576),
+                Math.max(Number(curCheck.browserCachePct) || 0, 80)
+              )
+              .catch(() => {});
+          }
           urlLoadSettledOk = true;
           return;
         }
-        sessionCorsStreamOnlyUrls.delete(resolved.src);
+        // 自动纠错：若该域名直连播放失败，立即撤销域名标记并无缝回退执行完整标准抓取链路
+        persistCorsStreamOnlyFlag(resolved.src, false);
       }
 
       const waAttempt = await tryDecodeWebAudioForResolved(track, resolved, reportPlayUrlProgress);
@@ -2994,11 +3253,18 @@ export function createPlaybackEngine(deps) {
         );
         if (!isAlive() || mySwitchToken !== playSwitchToken) return;
         if (corsHtmlStarted) {
-          if (sessionCorsStreamOnlyUrls.size >= 200) {
-            const oldestKey = sessionCorsStreamOnlyUrls.values().next().value;
-            if (oldestKey) sessionCorsStreamOnlyUrls.delete(oldestKey);
+          persistCorsStreamOnlyFlag(resolved.src, true);
+          const curCheck =
+            (store.getState().allTracksCache || []).find((x) => x && x.id === track.id) || track;
+          if (!isBrowserCachedUrlTrack(curCheck)) {
+            urlCacheManager
+              .markTrackBrowserCachedBytes(
+                track,
+                Math.max(Number(curCheck.browserCacheBytes) || 0, 24576),
+                Math.max(Number(curCheck.browserCachePct) || 0, 80)
+              )
+              .catch(() => {});
           }
-          sessionCorsStreamOnlyUrls.add(resolved.src);
           urlLoadSettledOk = true;
           return;
         }
@@ -3022,6 +3288,7 @@ export function createPlaybackEngine(deps) {
         floorIntent
       });
     } finally {
+      playLoadReporterOpen = false;
       if (urlLoadOwned) {
         releaseUrlTrackLoadSession(
           track,
@@ -3032,8 +3299,12 @@ export function createPlaybackEngine(deps) {
       if (mySwitchToken === playSwitchToken) {
         playLoadInFlight = false;
         activePlayLoadingTrackId = '';
+        activePlayLoadingPromise = null;
       }
     }
+    })();
+    activePlayLoadingPromise = runPromise;
+    return runPromise;
   }
 
   function stopPlaybackInternal(fade = false, markManualStop = true) {
@@ -3579,6 +3850,7 @@ export function createPlaybackEngine(deps) {
   }
 
   function mount() {
+    ensureCorsStreamHostsLoaded().catch(() => {});
     setExternalMediaActiveChecker(() => Boolean(store.getState().isTtsSpeaking));
     suppressBrowserMediaSession();
     unlockManager.mountGlobalUnlockListener(
@@ -3633,6 +3905,10 @@ export function createPlaybackEngine(deps) {
     restoreBrowserMediaSession();
     webAudioBufferLru.clear();
     sessionCorsStreamOnlyUrls.clear();
+    sessionCorsStreamOnlyHosts.clear();
+    corsStreamHostsLoaded = false;
+    corsStreamHostsLoadPromise = null;
+    completedUrlLoadsInSession.clear();
     activePlayLoadingTrackId = '';
     activeUrlLoadSessions.forEach((sess) => {
       clearSessionTimers(sess);

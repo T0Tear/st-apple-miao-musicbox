@@ -20,14 +20,14 @@ import {
   SERVER_LIBRARY_CATALOG_FILE,
   MAX_INLINE_EXTENSION_MIRROR_TRACKS,
   MAX_BACKUP_TRACKS
-} from '../core/constants.js?v=1.0.5';
+} from '../core/constants.js?v=1.0.9';
 import {
   isUnsafeObjKey,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.0.5';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
+} from '../core/utils.js?v=1.0.9';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -35,7 +35,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.0.5';
+} from './tavern-disk-store.js?v=1.0.9';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -52,11 +52,11 @@ import {
   compareFolderItemStamps,
   pickWinningFolderStamp,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=1.0.5';
+} from './idb-adapter.js?v=1.0.9';
 import {
   sumPlayByClientMap,
   normalizeTrackPlayVector
-} from './track-repository.js?v=1.0.5';
+} from './track-repository.js?v=1.0.9';
 
 const MAX_TOMBSTONES = 3000;
 const TOMBSTONE_TTL_MS = 180 * 24 * 3600 * 1000;
@@ -542,11 +542,12 @@ export function mergeServerAndLocalTrack(localTrk, remoteClean, opts = {}) {
     base.browserCachePct = 0;
     base.autoCached = false;
   } else {
-    // 严格保留当前浏览器自己的 IndexedDB 外链离线缓存状态，绝不跨浏览器伪造已缓存标记
+    // 严格保留当前浏览器自己的 IndexedDB 外链离线缓存与流式直连探测标记，绝不跨浏览器伪造已缓存标记
     base.browserCached = Boolean(localTrk.browserCached);
     base.browserCacheBytes = Number(localTrk.browserCacheBytes) || 0;
     base.browserCachePct = Number(localTrk.browserCachePct) || 0;
     base.autoCached = Boolean(localTrk.autoCached);
+    if (localTrk.corsStreamOnly) base.corsStreamOnly = true;
     base.size = Number(localTrk.size) || 0;
   }
 

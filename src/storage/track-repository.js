@@ -10,9 +10,9 @@
 import {
   SETTING_KEYS,
   URL_AUDIO_CACHE_PREFIX
-} from '../core/constants.js?v=1.0.5';
-import { isUnsafeObjKey } from '../core/utils.js?v=1.0.5';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.5';
+} from '../core/constants.js?v=1.0.9';
+import { isUnsafeObjKey } from '../core/utils.js?v=1.0.9';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
 import {
   getSafeCanonicalDiskFileName,
   getSafeCanonicalDiskPath,
@@ -20,7 +20,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.0.5';
+} from './tavern-disk-store.js?v=1.0.9';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -32,11 +32,11 @@ import {
   normalizeProvenance,
   extractTrackFieldGroupValue,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=1.0.5';
+} from './idb-adapter.js?v=1.0.9';
 import {
   applyTrackFieldEditInTxSync,
   applyFolderStateDiffInTxSync
-} from './folder-repository.js?v=1.0.5';
+} from './folder-repository.js?v=1.0.9';
 
 export function sumPlayByClientMap(mapObj) {
   if (!mapObj || typeof mapObj !== 'object') return 0;
@@ -1043,6 +1043,7 @@ export function createTrackRepository({ idb, diskStore }) {
               rec.originalUrl = cleanU;
               rec.url = cleanU;
               rec.autoCached = false;
+              delete rec.corsStreamOnly;
               rec.browserCached = false;
               rec.browserCacheBytes = 0;
               rec.browserCachePct = 0;

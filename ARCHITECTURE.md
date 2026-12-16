@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — 苹果喵音乐盒 v1.0.5 软件架构与多 AI 协作契约
+# ARCHITECTURE.md — 苹果喵音乐盒 v1.0.9 软件架构与多 AI 协作契约
 
 > **致后续接手的 AI 助手（Claude / Gemini / ChatGPT 等）**：
 > 在修改本项目任何代码之前，请务必完整阅读本文档。本项目由非程序员项目主理人通过多 AI 接力维护，**架构清晰度、历史数据 100% 向后兼容、零构建原生运行（Zero-Build Native ES Modules）以及 96 项既有功能零删减** 是不可逾越的最高工程红线。
@@ -89,7 +89,7 @@ st-apple-miao-musicbox/
 │       ├── shell/
 │       │   ├── floating-orb.js           # 严格圆形几何命中悬浮球、Pointer Capture 拖拽与切歌悬浮气泡
 │       │   ├── mini-bar.js               # 常驻迷你悬浮播放条与点击外部空白自动收起控制器
-│       │   ├── modal-chrome.js           # 主弹窗顶栏（苹果喵 1.0.5）、快捷缩放抽屉、播放器控制面板与四页签栏
+│       │   ├── modal-chrome.js           # 主弹窗顶栏（苹果喵 1.0.9）、快捷缩放抽屉、播放器控制面板与四页签栏
 │       │   └── shadow-host.js            # <html> Shadow DOM 挂载根、按 actionTag 分区增量渲染调度与全局委托事件处理器
 │       └── views/
 │           ├── library-view.js           # 🎧 曲库视图（角色/全局切换、分类管理抽屉、URL 批量导入、>80 首分片渲染与保草稿卡片）

@@ -25,7 +25,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.0.5';
+} from '../../core/constants.js?v=1.0.9';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -33,49 +33,49 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.0.5';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.0.5';
+} from '../../core/utils.js?v=1.0.9';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.0.9';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.5';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.5';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.5';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.5';
+} from '../../storage/tavern-disk-store.js?v=1.0.9';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.9';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.9';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.9';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.0.5';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.5';
+} from '../../integrations/st-context.js?v=1.0.9';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.9';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.0.5';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.5';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.5';
+} from '../theme/theme-sync.js?v=1.0.9';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.9';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.9';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.0.5';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.5';
+} from '../primitives/controls.js?v=1.0.9';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.9';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.0.5';
+} from './floating-orb.js?v=1.0.9';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.0.5';
+} from './mini-bar.js?v=1.0.9';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -83,13 +83,13 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.0.5';
+} from './modal-chrome.js?v=1.0.9';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace,
   syncUrlLoadingPillsInDom
-} from '../views/library-view.js?v=1.0.5';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.5';
+} from '../views/library-view.js?v=1.0.9';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.9';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -98,8 +98,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.0.5';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.0.5';
+} from '../views/cache-view.js?v=1.0.9';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.0.9';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
