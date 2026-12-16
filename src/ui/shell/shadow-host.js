@@ -24,7 +24,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=8.0.14';
+} from '../../core/constants.js?v=1.0.0';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -32,48 +32,48 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=8.0.14';
+} from '../../core/utils.js?v=1.0.0';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=8.0.14';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=8.0.14';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=8.0.14';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=8.0.14';
+} from '../../storage/tavern-disk-store.js?v=1.0.0';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.0';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.0';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.0';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=8.0.14';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=8.0.14';
+} from '../../integrations/st-context.js?v=1.0.0';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.0';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=8.0.14';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=8.0.14';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=8.0.14';
+} from '../theme/theme-sync.js?v=1.0.0';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.0';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.0';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=8.0.14';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=8.0.14';
+} from '../primitives/controls.js?v=1.0.0';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.0';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=8.0.14';
+} from './floating-orb.js?v=1.0.0';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=8.0.14';
+} from './mini-bar.js?v=1.0.0';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -81,12 +81,12 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=8.0.14';
+} from './modal-chrome.js?v=1.0.0';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace
-} from '../views/library-view.js?v=8.0.14';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=8.0.14';
+} from '../views/library-view.js?v=1.0.0';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.0';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -95,8 +95,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=8.0.14';
-import { renderPackTabDom } from '../views/pack-view.js?v=8.0.14';
+} from '../views/cache-view.js?v=1.0.0';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.0.0';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -1039,6 +1039,16 @@ export function createShadowUiShell({
           }
         }, 'ui:ask_ext_update_confirm');
         syncSubModalDom(modalEl, store.getState());
+      } else if (act === 'open-ext-github-repo') {
+        const updSnap = st.extUpdateStatus || {};
+        const targetRepo = updSnap.remoteUrl && /^https?:\/\//i.test(updSnap.remoteUrl)
+          ? updSnap.remoteUrl
+          : 'https://github.com/T0Tear/st-apple-miao-musicbox';
+        const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
+        if (win && typeof win.open === 'function') {
+          win.open(targetRepo, '_blank', 'noopener,noreferrer');
+        }
+        notify('已为你打开官方 GitHub 仓库页面，下载覆盖或重装均不会丢失歌单与设置', 'info');
       } else if (act === 'confirm-apply-ext-update') {
         store.setState({ activeSubModal: null }, 'ui:confirm_ext_update');
         refreshUI();

@@ -11,10 +11,10 @@ import {
   VERSION,
   BUILTIN_EXT_GITHUB_REPO_URL,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=8.0.14';
-import { compareSemverStrings } from '../core/utils.js?v=8.0.14';
-import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=8.0.14';
-import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=8.0.14';
+} from '../core/constants.js?v=1.0.0';
+import { compareSemverStrings } from '../core/utils.js?v=1.0.0';
+import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.0.0';
+import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.0.0';
 
 function isRetiredLegacyRepoUrl(rawUrl) {
   const gh = parseGitHubOwnerRepo(rawUrl);
@@ -36,7 +36,8 @@ export function createExtensionUpdater({
   audioFetcher,
   notify,
   scriptMetaUrl = '',
-  fetchFn: customFetchFn
+  fetchFn: customFetchFn,
+  updateTimeoutMs = 20000
 }) {
   const fetchFn = typeof customFetchFn === 'function'
     ? customFetchFn
@@ -45,6 +46,30 @@ export function createExtensionUpdater({
   let isDestroyed = false;
   // 仅当用户在本次页面会话中亲手点击「确认更新」并经核验拉取成功后才置为 true，绝不在未执行更新前凭 git 状态误置
   let sessionAppliedUpdate = false;
+
+  async function fetchWithAbortTimeout(url, options = {}, timeoutMs = 15000) {
+    if (!fetchFn) return null;
+    const ms = Math.max(50, Number(timeoutMs) || 15000);
+    const hasAbort = typeof AbortController === 'function';
+    const ctrl = hasAbort ? new AbortController() : null;
+    const reqOpts = ctrl ? Object.assign({}, options, { signal: ctrl.signal }) : options;
+    let timer = null;
+    try {
+      const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          if (ctrl) {
+            try { ctrl.abort(); } catch (_) {}
+          }
+          const err = new Error(`请求超时（超过 ${Math.max(1, Math.round(ms / 1000))} 秒未响应）`);
+          err.isTimeout = true;
+          reject(err);
+        }, ms);
+      });
+      return await Promise.race([Promise.resolve(fetchFn(url, reqOpts)), timeoutPromise]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
   function getStAuthJsonHeaders() {
     const ctx = getSTContext();
@@ -118,11 +143,11 @@ export function createExtensionUpdater({
     const candidates = [];
     if (fetchFn) {
       try {
-        const resp = await fetchFn('/api/extensions/discover', {
+        const resp = await fetchWithAbortTimeout('/api/extensions/discover', {
           method: 'GET',
           headers: getStAuthJsonHeaders(),
           credentials: 'same-origin'
-        });
+        }, 12000);
         if (resp && resp.ok) {
           const list = await resp.json();
           if (Array.isArray(list)) {
@@ -221,12 +246,12 @@ export function createExtensionUpdater({
         for (let i = 0; i < candidates.length; i++) {
           const c = candidates[i];
           try {
-            const resp = await fetchFn('/api/extensions/version', {
+            const resp = await fetchWithAbortTimeout('/api/extensions/version', {
               method: 'POST',
               headers,
               credentials: 'same-origin',
               body: JSON.stringify({ extensionName: c.extensionName, global: Boolean(c.global) })
-            });
+            }, 12000);
             if (resp && resp.ok) {
               const data = await resp.json();
               if (data && typeof data === 'object' && (data.currentCommitHash || data.remoteUrl || data.isUpToDate !== undefined)) {
@@ -410,7 +435,8 @@ export function createExtensionUpdater({
     store.setState({
       extUpdateStatus: Object.assign({}, cur, {
         updating: true,
-        message: '⏳ 正在拉取并写入最新版插件文件，请稍候…'
+        showGitHubFallback: false,
+        message: '⏳ 正在拉取并写入最新版插件文件，请稍候（最长等待 20 秒）…'
       })
     }, 'updater:updating');
 
@@ -434,12 +460,12 @@ export function createExtensionUpdater({
       if (fetchFn) {
         for (let i = 0; i < tryList.length; i++) {
           const item = tryList[i];
-          const resp = await fetchFn('/api/extensions/update', {
+          const resp = await fetchWithAbortTimeout('/api/extensions/update', {
             method: 'POST',
             headers,
             credentials: 'same-origin',
             body: JSON.stringify({ extensionName: item.extensionName, global: item.global })
-          });
+          }, updateTimeoutMs);
           if (resp && resp.ok) {
             updateOk = true;
             try {
@@ -483,6 +509,7 @@ export function createExtensionUpdater({
             updating: false,
             canApiUpdate: false,
             hasUpdate: true,
+            showGitHubFallback: true,
             updatedNeedReload: false,
             statusType: 'error',
             message:
@@ -508,6 +535,7 @@ export function createExtensionUpdater({
         extUpdateStatus: Object.assign({}, latestCur, {
           updating: false,
           hasUpdate: false,
+          showGitHubFallback: false,
           updatedNeedReload: true,
           statusType: 'updated',
           localDiskVersion: postUpdateLocalVer || latestCur.remoteVersion,
@@ -518,14 +546,27 @@ export function createExtensionUpdater({
       if (notify) notify(`🎉 插件已更新至 ${targetVerLabel}！点击刷新按钮即可加载新版`, 'success');
     } catch (err) {
       const latestCur = store.getState().extUpdateStatus;
+      const isTimeout = Boolean(err && (err.isTimeout || err.name === 'AbortError'));
+      const errMsg = isTimeout
+        ? '⏳ 更新请求超时（超过 20 秒未收到酒馆后端响应）。常见原因：Termux 后台 git 未走通代理（请检查节点延迟是否正常、分应用代理是否勾选 Termux），或本地插件目录存在 Git 冲突。可排查后重试，或点击下方前往 GitHub 下载覆盖 / 在酒馆「扩展 -> 管理扩展」删旧重装（歌单与设置均不会丢失）。'
+        : `❌ 更新插件失败：${err && err.message ? err.message : '请检查酒馆后端日志或网络连接'}。你也可以点击下方前往 GitHub 下载覆盖。`;
       store.setState({
         extUpdateStatus: Object.assign({}, latestCur, {
           updating: false,
+          hasUpdate: true,
+          showGitHubFallback: true,
           statusType: 'error',
-          message: `❌ 更新插件失败：${err && err.message ? err.message : '请检查酒馆后端日志或网络连接'}`
+          message: errMsg
         })
       }, 'updater:update_failed');
-      if (notify) notify(`更新插件失败：${err && err.message ? err.message : err}`, 'error');
+      if (notify) {
+        notify(
+          isTimeout
+            ? '更新请求超时：请检查 Termux 代理/网络或直接前往 GitHub 下载覆盖（歌单不会丢失）'
+            : `更新插件失败：${err && err.message ? err.message : err}`,
+          isTimeout ? 'warning' : 'error'
+        );
+      }
     }
   }
 

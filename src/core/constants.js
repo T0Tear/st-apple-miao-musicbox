@@ -6,7 +6,7 @@
  * @publicExports VERSION, BUILTIN_EXT_GITHUB_REPO_URL, EXT_DISPLAY_NAME, EXT_TOPBAR_SHORT_NAME, ...
  */
 
-export const VERSION = '8.0.14';
+export const VERSION = '1.0.0';
 export const SCHEMA_VERSION = 800;
 export const BUILTIN_EXT_GITHUB_REPO_URL = 'https://github.com/T0Tear/st-apple-miao-musicbox';
 

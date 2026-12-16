@@ -1,7 +1,7 @@
 {
   "name": "st-apple-miao-musicbox",
-  "version": "8.0.14",
-  "description": "苹果喵音乐盒 8.0.14 —— SillyTavern 零构建原生 ES Modules 背景配乐与随卡分享扩展",
+  "version": "1.0.0",
+  "description": "苹果喵音乐盒 1.0.0 —— SillyTavern 零构建原生 ES Modules 背景配乐与随卡分享扩展",
   "type": "module",
   "main": "index.js",
   "repository": {

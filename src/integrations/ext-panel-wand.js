@@ -6,8 +6,8 @@
  * @publicExports EXT_SETTINGS_DOM_ID, WAND_BTN_DOM_ID, syncWandMenuButtonVisibility, mountExtensionPanelAndWandMenu
  */
 
-import { VERSION, EXT_DISPLAY_NAME } from '../core/constants.js?v=8.0.14';
-import { getExtensionConfig } from './st-context.js?v=8.0.14';
+import { VERSION, EXT_DISPLAY_NAME } from '../core/constants.js?v=1.0.0';
+import { getExtensionConfig } from './st-context.js?v=1.0.0';
 
 export const EXT_SETTINGS_DOM_ID = 'st_apple_candy_ext_settings';
 export const WAND_BTN_DOM_ID = 'st_apple_candy_wand_btn';

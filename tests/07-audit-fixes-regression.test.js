@@ -12,46 +12,46 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=8.0.14';
-import { createEventBus } from '../src/core/event-bus.js?v=8.0.14';
-import { createAppStore } from '../src/core/store.js?v=8.0.14';
+} from '../src/core/constants.js?v=1.0.0';
+import { createEventBus } from '../src/core/event-bus.js?v=1.0.0';
+import { createAppStore } from '../src/core/store.js?v=1.0.0';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=8.0.14';
+} from '../src/storage/idb-adapter.js?v=1.0.0';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=8.0.14';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=8.0.14';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=8.0.14';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=8.0.14';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=8.0.14';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=8.0.14';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=8.0.14';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=8.0.14';
+} from '../src/storage/tavern-disk-store.js?v=1.0.0';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.0';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.0';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.0';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.0';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.0';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.0';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.0';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=8.0.14';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=8.0.14';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=8.0.14';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=8.0.14';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=8.0.14';
-import { createLibraryService } from '../src/domain/library-service.js?v=8.0.14';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=8.0.14';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=8.0.14';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=8.0.14';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=8.0.14';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=8.0.14';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=8.0.14';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=8.0.14';
-import { createHostController } from '../index.js?v=8.0.14';
+} from '../src/audio/audio-deck.js?v=1.0.0';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.0';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.0';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.0';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.0';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.0.0';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.0';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.0';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.0';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.0';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.0';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.0';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.0';
+import { createHostController } from '../index.js?v=1.0.0';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=8.0.14';
+} from './helpers/mock-browser-env.js?v=1.0.0';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1477,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=8.0.14
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.0
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -3886,7 +3886,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '8.0.14', 'VERSION 应同步为 8.0.14');
+    assert.equal(VERSION, '1.0.0', '正式发布版本号应已重置为 1.0.0');
 
     // 1) 核验出厂默认设置契约：autoPlayOnStartup / autoPlayOnCharSwitch / requireFirstCardUrlConfirm 默认开启，allowThirdPartyCorsRelay 默认关闭
     const { buildFactoryDefaultSettings, EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
@@ -4059,6 +4059,93 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
     assert.equal(extTtsAudio.__stBgmHooked, undefined, 'destroy() 后应清除外部元素上的 __stBgmHooked 属性');
   } finally {
     if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// T07-40: v1.0.0 正式版版本号重置一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
+test('T07-40: v1.0.0 正式版版本号重置一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
+  assert.equal(VERSION, '1.0.0');
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
+  const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
+  assert.equal(manifestRaw.version, '1.0.0', 'manifest.json 版本号必须为 1.0.0');
+  assert.equal(pkgRaw.version, '1.0.0', 'package.json 版本号必须为 1.0.0');
+
+  const env = installMockBrowserEnv();
+  try {
+    const { createAppStore } = await import(`../src/core/store.js?v=${VERSION}`);
+    const { createExtensionUpdater } = await import(`../src/integrations/extension-updater.js?v=${VERSION}`);
+    const { renderSettingsTabDom } = await import(`../src/ui/views/settings-view.js?v=${VERSION}`);
+
+    const store = createAppStore();
+    store.setState({
+      extUpdateStatus: {
+        checking: false,
+        updating: false,
+        isGitRepo: true,
+        canApiUpdate: true,
+        hasUpdate: true,
+        updatedNeedReload: false,
+        extensionName: 'st-apple-miao-musicbox',
+        isGlobal: false,
+        remoteVersion: '1.0.1',
+        remoteUrl: 'https://github.com/T0Tear/st-apple-miao-musicbox',
+        statusType: 'update_available',
+        message: '发现新版'
+      }
+    }, 'test:setup_upd');
+
+    let abortedDuringUpdate = false;
+    const hangingFetch = async (url, init = {}) => {
+      const clean = String(url).split('?')[0];
+      if (clean === '/api/extensions/discover') {
+        return { ok: true, status: 200, json: async () => [{ name: 'third-party/st-apple-miao-musicbox', type: 'local' }] };
+      }
+      if (clean === '/api/extensions/update') {
+        return new Promise((_, reject) => {
+          if (init.signal) {
+            init.signal.addEventListener('abort', () => {
+              abortedDuringUpdate = true;
+              const err = new Error('aborted');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          }
+        });
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+
+    const notifications = [];
+    const updater = createExtensionUpdater({
+      store,
+      audioFetcher: null,
+      notify: (msg, lvl) => notifications.push({ msg, lvl }),
+      scriptMetaUrl: 'http://127.0.0.1:8000/scripts/extensions/third-party/st-apple-miao-musicbox/src/integrations/extension-updater.js',
+      fetchFn: hangingFetch,
+      updateTimeoutMs: 60
+    });
+
+    await updater.performExtensionManualUpdate();
+    const stAfter = store.getState();
+    assert.equal(abortedDuringUpdate, true, '更新请求超时后必须主动 abort 挂起请求');
+    assert.equal(stAfter.extUpdateStatus.updating, false, '超时后必须解除 updating 锁定，不能一直卡在正在更新');
+    assert.equal(stAfter.extUpdateStatus.hasUpdate, true, '超时后应保留重试更新入口');
+    assert.equal(stAfter.extUpdateStatus.showGitHubFallback, true, '超时后应开启 GitHub 兜底下载按钮');
+    assert.equal(stAfter.extUpdateStatus.statusType, 'error');
+    assert.match(stAfter.extUpdateStatus.message, /Termux|代理/, '超时提示应明确给出 Termux/代理排查建议');
+    assert.ok(notifications.some((n) => n.lvl === 'warning'), '超时应给出 warning 级别通知');
+
+    const sections = renderSettingsTabDom({ state: Object.assign({}, stAfter, { expandedSettingSecs: { ext_update: true } }) });
+    const hasFallbackBtn = (node) => {
+      if (!node || typeof node !== 'object') return false;
+      if (node.dataset && node.dataset.act === 'open-ext-github-repo') return true;
+      if (node.attrs && node.attrs['data-act'] === 'open-ext-github-repo') return true;
+      return Array.isArray(node.children) && node.children.some(hasFallbackBtn);
+    };
+    assert.equal(sections.some(hasFallbackBtn), true, '超时后设置页应渲染 GitHub 兜底下载按钮');
+  } finally {
     env.cleanup();
   }
 });

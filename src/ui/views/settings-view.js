@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=8.0.14';
+} from '../../core/constants.js?v=1.0.0';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=8.0.14';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=8.0.14';
+} from '../../core/utils.js?v=1.0.0';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.0.0';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=8.0.14';
-import { el, svgEl } from '../primitives/dom.js?v=8.0.14';
+} from '../theme/palettes.js?v=1.0.0';
+import { el, svgEl } from '../primitives/dom.js?v=1.0.0';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=8.0.14';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=8.0.14';
+} from '../primitives/controls.js?v=1.0.0';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.0.0';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -829,6 +829,18 @@ export function renderSettingsTabDom({ state }) {
                 : upd.canApiUpdate
                 ? `⬆️ 确认更新至最新版${upd.remoteVersion ? ` (v${upd.remoteVersion})` : ''}`
                 : '🔗 前往 GitHub 获取最新版'
+            )
+          : null,
+        upd.showGitHubFallback && upd.canApiUpdate && !upd.updating
+          ? el(
+              'button',
+              {
+                type: 'button',
+                className: 'btn',
+                style: { flex: '1 1 135px' },
+                dataset: { act: 'open-ext-github-repo' }
+              },
+              '🔗 前往 GitHub 下载'
             )
           : null,
         upd.updatedNeedReload

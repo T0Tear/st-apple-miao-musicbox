@@ -15,10 +15,10 @@ import {
   MAX_IMPORT_PACK_AUDIO_BYTES,
   MAX_BACKUP_TRACKS,
   MAX_BACKUP_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=8.0.14';
-import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=8.0.14';
-import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=8.0.14';
-import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=8.0.14';
+} from '../core/constants.js?v=1.0.0';
+import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.0.0';
+import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.0.0';
+import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.0.0';
 
 // 70+ 高危非 HTTP 与内网服务端口（即使在个人自用模式也严禁连接）
 export const FORBIDDEN_HTTP_PORTS = new Set([

@@ -13,14 +13,14 @@ import {
   BUILTIN_FOLDERS,
   LEGACY_BUILTIN_REMAP,
   SETTING_KEYS
-} from '../core/constants.js?v=8.0.14';
+} from '../core/constants.js?v=1.0.0';
 import {
   isUnsafeObjKey,
   safeCssColor,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=8.0.14';
+} from '../core/utils.js?v=1.0.0';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -33,7 +33,7 @@ import {
   extractTrackFieldGroupValue,
   deepEqualSyncVal,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=8.0.14';
+} from './idb-adapter.js?v=1.0.0';
 
 export function normalizeFolderKeywordsForCompare(rawKw) {
   const tokens = String(rawKw || '')
