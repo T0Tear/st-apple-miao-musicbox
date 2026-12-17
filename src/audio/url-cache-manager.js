@@ -6,10 +6,10 @@
  * @publicExports createUrlCacheManager
  */
 
-import { URL_AUDIO_CACHE_PREFIX } from '../core/constants.js?v=1.0.9';
-import { clampSettingNumber, formatBytes, estimateAudioBytesPerSec } from '../core/utils.js?v=1.0.9';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
-import { isUrlOriginTrack, isBrowserCachedUrlTrack } from '../storage/tavern-disk-store.js?v=1.0.9';
+import { URL_AUDIO_CACHE_PREFIX } from '../core/constants.js?v=1.1.1';
+import { clampSettingNumber, formatBytes, estimateAudioBytesPerSec } from '../core/utils.js?v=1.1.1';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
+import { isUrlOriginTrack, isBrowserCachedUrlTrack } from '../storage/tavern-disk-store.js?v=1.1.1';
 
 function measureResourcePerfBytes(normUrl, currentSrc) {
   try {

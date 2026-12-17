@@ -15,32 +15,32 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   GLOBAL_CHAR_FAV_FOLDER_LABEL
-} from '../../core/constants.js?v=1.0.9';
+} from '../../core/constants.js?v=1.1.1';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=1.0.9';
+} from '../../core/utils.js?v=1.1.1';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.9';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.9';
+} from '../../storage/tavern-disk-store.js?v=1.1.1';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.1.1';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=1.0.9';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.0.9';
-import { UI_ICONS } from '../theme/palettes.js?v=1.0.9';
+} from '../../domain/library-service.js?v=1.1.1';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.1.1';
+import { UI_ICONS } from '../theme/palettes.js?v=1.1.1';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=1.0.9';
+} from '../primitives/dom.js?v=1.1.1';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,7 +49,7 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.0.9';
+} from '../primitives/controls.js?v=1.1.1';
 
 const TRACK_CHUNK_SIZE = 80;
 
@@ -945,6 +945,111 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
       )
     : null;
 
+  const effCharForGlobalAdd = !isViewingCharScope
+    ? state.inspectCharOverride &&
+      state.inspectCharOverride.isCharacter &&
+      state.inspectCharOverride.key &&
+      state.inspectCharOverride.key !== '__GLOBAL__' &&
+      !String(state.inspectCharOverride.key).startsWith('group::')
+      ? state.inspectCharOverride
+      : state.currentChar &&
+        state.currentChar.isCharacter &&
+        state.currentChar.key &&
+        state.currentChar.key !== '__GLOBAL__' &&
+        !String(state.currentChar.key).startsWith('group::')
+      ? state.currentChar
+      : null
+    : null;
+
+  const addCharDdKey = `add-to-char:${t.id}`;
+  const isAddCharDdOpen = Boolean(!isViewingCharScope && effCharForGlobalAdd && state.openDropdownKey === addCharDdKey);
+  let addToCharMusicNode = null;
+  if (!isViewingCharScope) {
+    if (!effCharForGlobalAdd) {
+      addToCharMusicNode = el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn author-uni-btn',
+          dataset: { act: 'warn-no-char-for-add', id: t.id },
+          title: '请先进入一张单人角色卡的聊天窗口，即可将全局歌曲加入该角色音乐（零额外内存占用）'
+        },
+        '➕ 加入角色音乐'
+      );
+    } else {
+      const charScopeTracksForAdd = (state.allTracksCache || []).filter(
+        (ct) => ct && ct.charKey === effCharForGlobalAdd.key
+      );
+      const charAllowedFoldersForAdd = libraryService
+        ? getFoldersVisibleForScope(
+            libraryService.buildFoldersForScopeSync(effCharForGlobalAdd.key),
+            effCharForGlobalAdd.key,
+            state.charBoundFoldersMap,
+            charScopeTracksForAdd
+          )
+        : BUILTIN_FOLDERS.slice();
+      const matchedInChar =
+        libraryService && typeof libraryService.findCharacterTrackMatchingGlobalSync === 'function'
+          ? libraryService.findCharacterTrackMatchingGlobalSync(t, effCharForGlobalAdd.key)
+          : null;
+      const matchedCharFolder = matchedInChar
+        ? charAllowedFoldersForAdd.find((cf) => cf.id === (matchedInChar.mood || 'default'))
+        : null;
+
+      addToCharMusicNode = el('div', { className: 'cdrop-wrap' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: `btn author-uni-btn${isAddCharDdOpen || matchedInChar ? ' active' : ''}`,
+            dataset: { act: 'toggle-cdrop', dd: addCharDdKey },
+            title: matchedInChar
+              ? `已加入「${effCharForGlobalAdd.name} → ${(matchedCharFolder && matchedCharFolder.label) || '角色分类'}」（点击可改选其他角色分类，零额外内存占用）`
+              : `将此歌曲加入当前角色「${effCharForGlobalAdd.name}」的指定分类（共用同一份音频，零额外内存占用）`
+          },
+          [
+            el('span', null, '➕ 加入角色音乐'),
+            el('span', { style: { fontSize: '9.5px', opacity: '0.75' } }, isAddCharDdOpen ? '▴' : '▾')
+          ]
+        ),
+        isAddCharDdOpen
+          ? el('div', { className: 'cdrop-menu align-left' }, [
+              el(
+                'div',
+                {
+                  style: {
+                    padding: '3px 8px',
+                    fontSize: '10.6px',
+                    color: 'var(--muted)',
+                    borderBottom: '1px dashed var(--border)'
+                  }
+                },
+                `👤 加入「${effCharForGlobalAdd.name}」的分类`
+              ),
+              ...charAllowedFoldersForAdd.map((cf) => {
+                const alreadyInThisCat = Boolean(matchedInChar && (matchedInChar.mood || 'default') === cf.id);
+                return el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `cdrop-item${alreadyInThisCat ? ' active' : ''}`,
+                    dataset: { act: 'add-global-track-to-char', id: t.id, fid: cf.id }
+                  },
+                  [
+                    el('span', { className: 'cdrop-lbl' }, [
+                      createColorDot(cf.color),
+                      el('span', { className: 'cdrop-txt' }, cf.label)
+                    ]),
+                    alreadyInThisCat ? el('span', null, '已加入 ✓') : null
+                  ]
+                );
+              })
+            ])
+          : null
+      ]);
+    }
+  }
+
   const downloadUrlBtn = urlTrackMode
     ? state.downloadingTrackId === t.id
       ? el('button', { type: 'button', className: 'btn author-uni-btn active', disabled: true }, '⏳ 下载中…')
@@ -973,7 +1078,9 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
 
   const moveDdKey = `move-cat:${t.id}`;
   const isMoveDdOpen = state.openDropdownKey === moveDdKey;
-  const hasOpenDropdown = Boolean(isMoveDdOpen || (isEditing && state.openDropdownKey === `edit-mood:${t.id}`));
+  const hasOpenDropdown = Boolean(
+    isMoveDdOpen || isAddCharDdOpen || (isEditing && state.openDropdownKey === `edit-mood:${t.id}`)
+  );
 
   const moveCatWrap = el('div', { className: 'cdrop-wrap' }, [
     el(
@@ -1087,7 +1194,7 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
           isEditing ? '✏️ 收起编辑' : '✏️ 编辑'
         ),
         moveCatWrap,
-        collectGlobalBtn,
+        isViewingCharScope ? collectGlobalBtn : addToCharMusicNode,
         downloadUrlBtn,
         el(
           'button',

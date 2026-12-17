@@ -14,10 +14,10 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS
-} from '../core/constants.js?v=1.0.9';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.0.9';
-import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=1.0.9';
-import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.0.9';
+} from '../core/constants.js?v=1.1.1';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.1.1';
+import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=1.1.1';
+import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.1.1';
 
 export function stripDataUrlBase64Prefix(rawStr) {
   const s = String(rawStr || '').trim();
@@ -86,31 +86,49 @@ export async function readBlobAsArrayBuffer(blob) {
   return null;
 }
 
+function uint8ChunkToBase64Sync(u8) {
+  if (!u8 || u8.byteLength === 0) return '';
+  if (typeof Buffer !== 'undefined' && typeof globalThis.window === 'undefined') {
+    return Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength).toString('base64');
+  }
+  const subStep = 0x8000;
+  let bin = '';
+  for (let i = 0; i < u8.byteLength; i += subStep) {
+    const sub = u8.subarray(i, Math.min(u8.byteLength, i + subStep));
+    for (let j = 0; j < sub.byteLength; j++) {
+      bin += String.fromCharCode(sub[j]);
+    }
+  }
+  return btoa(bin);
+}
+
+/**
+ * 异步分块低峰值 Base64 编码器（移动端防飙温）：
+ * 按 384KB（393216 字节，严格为 3 的整数倍，确保非末块零 '=' 填充、拼接后与整块编码 100% 字节级一致）切片转换，
+ * 每处理 2 个分块主动让出主线程时间片，避免大体积本地音频一次性 DataURL 双份拷贝占满内存导致手机瞬间发烫。
+ */
 export async function blobToBase64(blob) {
   if (!blob) return '';
-  if (typeof FileReader === 'function') {
-    try {
-      return await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || '');
-          const comma = res.indexOf(',');
-          resolve(comma >= 0 ? res.slice(comma + 1) : res);
-        };
-        reader.onerror = () => reject(reader.error || new Error('FileReader readAsDataURL failed'));
-        reader.readAsDataURL(blob);
-      });
-    } catch (_) {}
+  const totalSize = Number(blob.size) || 0;
+  const CHUNK_BYTES = 393216; // 384 * 1024，严格为 3 的倍数
+  if (totalSize > CHUNK_BYTES && typeof blob.slice === 'function') {
+    const parts = [];
+    let chunkIndex = 0;
+    for (let offset = 0; offset < totalSize; offset += CHUNK_BYTES) {
+      const sliceBlob = blob.slice(offset, Math.min(totalSize, offset + CHUNK_BYTES));
+      const ab = await readBlobAsArrayBuffer(sliceBlob);
+      if (!ab || ab.byteLength === 0) break;
+      parts.push(uint8ChunkToBase64Sync(new Uint8Array(ab)));
+      chunkIndex++;
+      if (chunkIndex % 2 === 0 && offset + CHUNK_BYTES < totalSize) {
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    return parts.join('');
   }
   const ab = await readBlobAsArrayBuffer(blob);
   if (!ab) return '';
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(ab).toString('base64');
-  }
-  const u8 = new Uint8Array(ab);
-  let bin = '';
-  for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
-  return btoa(bin);
+  return uint8ChunkToBase64Sync(new Uint8Array(ab));
 }
 
 export async function base64ToBlob(b64, mime, maxBytes = MAX_IMPORT_AUDIO_BYTES) {

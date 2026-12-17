@@ -10,8 +10,8 @@
  *   computeDeleteLocalImportScopePayload, renderRoleCacheGroupsDom, renderGlobalCacheListDom, renderCacheManagerTabDom
  */
 
-import { clampSettingNumber, formatBytes } from '../../core/utils.js?v=1.0.9';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.0.9';
+import { clampSettingNumber, formatBytes } from '../../core/utils.js?v=1.1.1';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.1.1';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -20,20 +20,20 @@ import {
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.9';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.9';
+} from '../../storage/tavern-disk-store.js?v=1.1.1';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.1.1';
 import {
   resolveLiveCharCardDisplayName,
   collectAliveCharKeySet
-} from '../../integrations/st-context.js?v=1.0.9';
-import { UI_ICONS } from '../theme/palettes.js?v=1.0.9';
-import { el, svgEl } from '../primitives/dom.js?v=1.0.9';
+} from '../../integrations/st-context.js?v=1.1.1';
+import { UI_ICONS } from '../theme/palettes.js?v=1.1.1';
+import { el, svgEl } from '../primitives/dom.js?v=1.1.1';
 import {
   createColorDot,
   createCategoryBadge,
   createConfirmBtn
-} from '../primitives/controls.js?v=1.0.9';
-import { getTrackSearchableCharNames } from './library-view.js?v=1.0.9';
+} from '../primitives/controls.js?v=1.1.1';
+import { getTrackSearchableCharNames } from './library-view.js?v=1.1.1';
 
 export function buildCacheManagerData(state, diskStore) {
   const all = state.allTracksCache || [];

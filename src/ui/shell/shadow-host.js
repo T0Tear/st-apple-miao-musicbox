@@ -25,7 +25,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.0.9';
+} from '../../core/constants.js?v=1.1.1';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -33,49 +33,49 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.0.9';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.0.9';
+} from '../../core/utils.js?v=1.1.1';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.1.1';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.0.9';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.0.9';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.0.9';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.0.9';
+} from '../../storage/tavern-disk-store.js?v=1.1.1';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.1.1';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.1.1';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.1.1';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.0.9';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.0.9';
+} from '../../integrations/st-context.js?v=1.1.1';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.1.1';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.0.9';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.0.9';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.0.9';
+} from '../theme/theme-sync.js?v=1.1.1';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.1.1';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.1.1';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.0.9';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.0.9';
+} from '../primitives/controls.js?v=1.1.1';
+import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.1.1';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.0.9';
+} from './floating-orb.js?v=1.1.1';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.0.9';
+} from './mini-bar.js?v=1.1.1';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -83,13 +83,13 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.0.9';
+} from './modal-chrome.js?v=1.1.1';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace,
   syncUrlLoadingPillsInDom
-} from '../views/library-view.js?v=1.0.9';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.0.9';
+} from '../views/library-view.js?v=1.1.1';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.1.1';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -98,8 +98,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.0.9';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.0.9';
+} from '../views/cache-view.js?v=1.1.1';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.1.1';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -666,6 +666,11 @@ export function createShadowUiShell({
       nextPatch.urlGuideOpen = false;
       nextPatch.urlNewFolderOpen = false;
       nextPatch.expandedCacheGroups = {};
+      nextPatch.cacheRoleStorageFilter = '__ALL__';
+      nextPatch.cacheGlobalStorageFilter = '__ALL__';
+    } else if (tab && tab !== 'cache') {
+      nextPatch.cacheRoleStorageFilter = '__ALL__';
+      nextPatch.cacheGlobalStorageFilter = '__ALL__';
     } else if (tab === 'cache' && st.activeTab !== 'cache') {
       nextPatch.expandedCacheGroups = {};
     }
@@ -775,9 +780,18 @@ export function createShadowUiShell({
         }
         if (ev.target === backdropEl && !store.getState().settings.isFullscreen) {
           saveCurrentBodyScrollPosition();
-          const preferMini = Boolean(store.getState().settings.preferMiniMode);
+          const curSt = store.getState();
+          const preferMini = Boolean(curSt.settings.preferMiniMode);
           if (preferMini) lastMiniOpenedAt = Date.now();
-          store.setState({ modalOpen: false, miniOpen: preferMini }, 'ui:backdrop_close');
+          store.setState({
+            modalOpen: false,
+            miniOpen: preferMini,
+            cacheRoleStorageFilter: '__ALL__',
+            cacheGlobalStorageFilter: '__ALL__',
+            confirmingKey: '',
+            openDropdownKey: '',
+            activeSubModal: curSt.activeSubModal && curSt.activeSubModal.type === 'delete_local' ? null : curSt.activeSubModal
+          }, 'ui:backdrop_close');
           refreshUI();
         }
       });
@@ -909,7 +923,15 @@ export function createShadowUiShell({
         saveCurrentBodyScrollPosition();
         const preferMini = Boolean(st.settings.preferMiniMode);
         if (preferMini) lastMiniOpenedAt = Date.now();
-        store.setState({ modalOpen: false, miniOpen: preferMini }, 'ui:close_modal');
+        store.setState({
+          modalOpen: false,
+          miniOpen: preferMini,
+          cacheRoleStorageFilter: '__ALL__',
+          cacheGlobalStorageFilter: '__ALL__',
+          confirmingKey: '',
+          openDropdownKey: '',
+          activeSubModal: st.activeSubModal && st.activeSubModal.type === 'delete_local' ? null : st.activeSubModal
+        }, 'ui:close_modal');
         refreshUI();
       } else if (act === 'close-mini') {
         store.setState({ miniOpen: false }, 'ui:close_mini');
@@ -1064,7 +1086,12 @@ export function createShadowUiShell({
           saveCurrentBodyScrollPosition();
           lastMiniOpenedAt = Date.now();
           store.updateSettings({ preferMiniMode: true }, 'settings:mini_on');
-          store.setState({ modalOpen: false, miniOpen: true }, 'ui:enter_mini');
+          store.setState({
+            modalOpen: false,
+            miniOpen: true,
+            cacheRoleStorageFilter: '__ALL__',
+            cacheGlobalStorageFilter: '__ALL__'
+          }, 'ui:enter_mini');
           await persistSettingsNow();
           refreshUI();
           notify('已开启迷你条默认模式：轻触屏幕空白处即可收起回小图标（在主页再点「迷你条」按钮可取消）', 'info');
@@ -1111,6 +1138,14 @@ export function createShadowUiShell({
         const prevTab = st.activeTab;
         const nextTab = actEl.getAttribute('data-tab') || 'library';
         const patch = { activeTab: nextTab, confirmingKey: '', openDropdownKey: '' };
+        // 离开缓存页切往其他任意主界面（曲库、设置、打包导出）时，自动退出红色「删除本地导入」筛选模式，防止误触不知如何关闭
+        if (nextTab !== 'cache') {
+          patch.cacheRoleStorageFilter = '__ALL__';
+          patch.cacheGlobalStorageFilter = '__ALL__';
+          if (st.activeSubModal && st.activeSubModal.type === 'delete_local') {
+            patch.activeSubModal = null;
+          }
+        }
         // 【铁律】每次从其他页签进入缓存页时，强制将全部角色与全局分类分组默认收拢！
         if (nextTab === 'cache' && prevTab !== 'cache') {
           patch.expandedCacheGroups = {};
@@ -1749,6 +1784,19 @@ export function createShadowUiShell({
             await libraryService.collectCharacterTrackToGlobal(id);
             refreshUI();
           });
+        }
+      } else if (act === 'warn-no-char-for-add') {
+        notify('请先打开一张单人角色卡的聊天窗口，再将全局歌曲加入该角色音乐', 'warning');
+      } else if (act === 'add-global-track-to-char') {
+        const targetFid = actEl.getAttribute('data-fid') || 'default';
+        store.setState({ openDropdownKey: '' }, 'ui:close_add_char_dd');
+        if (id) {
+          await withAsyncActionLock(asyncLocks, `addchar:${id}`, async () => {
+            await libraryService.addGlobalTrackToCharacter(id, targetFid);
+            refreshUI({ forceFullBody: true });
+          });
+        } else {
+          refreshUI();
         }
       } else if (act === 'set-default') {
         if (id) {

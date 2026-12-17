@@ -373,6 +373,12 @@ export function createAudioDeck(opts = {}) {
       return Boolean(!mediaEl || mediaEl.paused);
     },
 
+    isContextSuspended() {
+      if (this.mode !== 'webaudio') return false;
+      const ctx = getSharedAudioCtx();
+      return Boolean(ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted'));
+    },
+
     hasLoadedSource() {
       if (this.mode === 'webaudio') return Boolean(this.waBuffer);
       const curSrc = mediaEl && (typeof mediaEl.getAttribute === 'function' ? mediaEl.getAttribute('src') : mediaEl.src);
@@ -593,6 +599,53 @@ export function createAudioDeck(opts = {}) {
                   if (rCtx && rCtx.state === 'running' && this.waSource) {
                     this.waPendingAutoStart = false;
                     this.waStartCtxTime = rCtx.currentTime;
+                    this.waPlaying = true;
+                    this.applyEffectiveVolume();
+                    suppressBrowserMediaSession();
+                    if (this.onPlayingCb) this.onPlayingCb();
+                    resolve();
+                  } else {
+                    const e = new Error('AudioContext still suspended');
+                    e.name = 'NotAllowedError';
+                    e.isAutoplaySuspended = true;
+                    reject(e);
+                  }
+                }).catch(reject);
+                return;
+              }
+            } catch (err) {
+              reject(err);
+              return;
+            }
+            const e = new Error('AudioContext still suspended');
+            e.name = 'NotAllowedError';
+            e.isAutoplaySuspended = true;
+            reject(e);
+          });
+        }
+        // 若手机切后台期间系统省电挂起了 AudioContext（waSource 仍存活且 ctx.currentTime 冻结在原地），
+        // 直接原位 resume() 即可从暂停前的精确采样毫秒处无缝续播，绝不打回 0:00 重头放，也不注册任何系统通知栏播放器！
+        if (this.waSource && !this.waPendingAutoStart && ctx) {
+          if (ctx.state === 'running') {
+            this.waPlaying = true;
+            this.applyEffectiveVolume();
+            suppressBrowserMediaSession();
+            return Promise.resolve();
+          }
+          const rCtxLive = tryResumeSharedAudioCtx() || ctx;
+          if (rCtxLive && rCtxLive.state === 'running') {
+            this.waPlaying = true;
+            this.applyEffectiveVolume();
+            suppressBrowserMediaSession();
+            if (this.onPlayingCb) this.onPlayingCb();
+            return Promise.resolve();
+          }
+          return new Promise((resolve, reject) => {
+            try {
+              const rp = rCtxLive ? rCtxLive.resume() : null;
+              if (rp && typeof rp.then === 'function') {
+                rp.then(() => {
+                  if (rCtxLive && rCtxLive.state === 'running' && this.waSource) {
                     this.waPlaying = true;
                     this.applyEffectiveVolume();
                     suppressBrowserMediaSession();

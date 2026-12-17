@@ -12,46 +12,47 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.0.9';
-import { createEventBus } from '../src/core/event-bus.js?v=1.0.9';
-import { createAppStore } from '../src/core/store.js?v=1.0.9';
+} from '../src/core/constants.js?v=1.1.1';
+import { createEventBus } from '../src/core/event-bus.js?v=1.1.1';
+import { createAppStore } from '../src/core/store.js?v=1.1.1';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.0.9';
+} from '../src/storage/idb-adapter.js?v=1.1.1';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.0.9';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.0.9';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.0.9';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.0.9';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.0.9';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.0.9';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.0.9';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.0.9';
+} from '../src/storage/tavern-disk-store.js?v=1.1.1';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.1.1';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.1.1';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.1.1';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.1.1';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.1.1';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.1.1';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.1.1';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.0.9';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.0.9';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.0.9';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.0.9';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.0.9';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.0.9';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.0.9';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.0.9';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.0.9';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.0.9';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.0.9';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.0.9';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.0.9';
-import { createHostController } from '../index.js?v=1.0.9';
+} from '../src/audio/audio-deck.js?v=1.1.1';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.1.1';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.1.1';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.1.1';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.1.1';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.1.1';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.1.1';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.1.1';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.1.1';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.1.1';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.1.1';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.1.1';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.1.1';
+import { buildCacheManagerData } from '../src/ui/views/cache-view.js?v=1.1.1';
+import { createHostController } from '../index.js?v=1.1.1';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.0.9';
+} from './helpers/mock-browser-env.js?v=1.1.1';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1477,7 +1478,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.0.9
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.1.1
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -4028,7 +4029,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.0.9');
+  assert.equal(VERSION, '1.1.1');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4246,7 +4247,7 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.0.9');
+  assert.equal(VERSION, '1.1.1');
   assert.equal(manifestRaw.version, VERSION);
   assert.equal(pkgRaw.version, VERSION);
 
@@ -4469,7 +4470,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.0.9');
+    assert.equal(VERSION, '1.1.1');
     const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
     // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
     const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
@@ -4998,7 +4999,7 @@ test('T07-48: v1.0.6 原生 HTML5 <audio> 流式外链起播并消隐 100% 标�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.0.9');
+    assert.equal(VERSION, '1.1.1');
     const streamUrl = 'https://videotourl.com/audio/1793787201568-cloudy-day-stream.mp3';
     const mockFetch = async (url) => {
       const u = String(url);
@@ -5082,7 +5083,7 @@ test('T07-49: v1.0.7 移动端 4 首已加载完成的 URL 歌曲（含 IndexedD
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.0.9');
+    assert.equal(VERSION, '1.1.1');
     // 模拟安卓手机触屏环境（pointer: coarse），并令 decodeAudioData 返回 4 分钟立体声长歌（约 84MB PCM > 手机 64MB 缓存上限，迫使每次切歌重走本地缓存解码）
     env.window.matchMedia = (q) => ({ matches: String(q).includes('pointer: coarse'), addEventListener() {}, removeEventListener() {} });
     const origDecode = env.window.AudioContext.prototype.decodeAudioData;
@@ -5251,7 +5252,7 @@ test('T07-50: v1.0.8 防盗链外链（videotourl.com）首次缓冲后刷新浏
   globalThis.fetch = mockFetch;
   let ctrl1 = null;
   try {
-    assert.equal(VERSION, '1.0.9');
+    assert.equal(VERSION, '1.1.1');
     ctrl1 = createHostController({
       idbOptions: { customBackend: sharedIdbBackend },
       fetchFn: mockFetch
@@ -5402,7 +5403,7 @@ test('T07-51: v1.0.9 同网站（如 videotourl.com）只需首曲识别一次�
   globalThis.fetch = mockFetch;
   let ctrl1 = null;
   try {
-    assert.equal(VERSION, '1.0.9');
+    assert.equal(VERSION, '1.1.1');
     ctrl1 = createHostController({
       idbOptions: { customBackend: sharedIdbBackend },
       fetchFn: mockFetch
@@ -5515,5 +5516,223 @@ test('T07-51: v1.0.9 同网站（如 videotourl.com）只需首曲识别一次�
   } finally {
     if (ctrl2) ctrl2.destroy();
     env2.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-52: v1.1.0 四项核心体验升级全链路回归（全局曲库作者模式「加入角色音乐」零额外内存 + 本地导入防 API 密钥误报与 384KB 分块无损转码 + 切换主界面/返回自动退出红色删本地模式 + 后台系统挂起切回前台自动静默续播且零系统栏播放器）
+// ============================================================================
+test('T07-52: v1.1.0 全局作者模式「加入角色音乐」选角色已有分类零额外内存占用、本地导入分块转码零 API 密钥误报、切换页签或点返回自动退出红色删除本地模式、后台挂起切回前台原位无缝续播且零 MediaSession 污染', async () => {
+  const env = installMockBrowserEnv();
+  const sharedServerFiles = new Map();
+  env.stContext.getRequestHeaders = () => ({ 'X-CSRF-Token': 'csrf_v110_ok' });
+
+  // 构造 > 820KB 的真实多帧 MP3 载荷，严格验证 > 384KB 多分块异步 Base64 编码与整块编码 100% 字节级一致！
+  const bigMp3Bytes = makeValidMp3Bytes(840 * 1024);
+  const expectedFullBase64 = Buffer.from(bigMp3Bytes).toString('base64');
+
+  const serverFetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u === '/api/files/upload') {
+      const body = JSON.parse(init.body);
+      sharedServerFiles.set(body.name, body.data);
+      return { ok: true, status: 200, json: async () => ({ path: `/user/files/${body.name}` }) };
+    }
+    if (u === '/api/files/delete') {
+      const body = JSON.parse(init.body);
+      const fn = String(body.path || '').split('/').pop();
+      sharedServerFiles.delete(fn);
+      return { ok: true, status: 200 };
+    }
+    if (u.startsWith('/user/files/')) {
+      const cleanPath = u.split('?')[0];
+      const fn = cleanPath.replace('/user/files/', '');
+      if (!sharedServerFiles.has(fn)) return { ok: false, status: 404 };
+      const b64 = sharedServerFiles.get(fn);
+      if (fn.endsWith('.json')) {
+        const txt = Buffer.from(b64, 'base64').toString('utf8');
+        return { ok: true, status: 200, text: async () => txt, json: async () => JSON.parse(txt) };
+      }
+      const rawBuf = Buffer.from(b64, 'base64');
+      return {
+        ok: true,
+        status: 200,
+        url: cleanPath,
+        headers: { get: (h) => (h.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(rawBuf.byteLength)) },
+        arrayBuffer: async () => rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength),
+        blob: async () => new Blob([rawBuf], { type: 'audio/mpeg' })
+      };
+    }
+    return { ok: false, status: 404 };
+  };
+  env.window.fetch = serverFetch;
+  globalThis.fetch = serverFetch;
+
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.1.1');
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: serverFetch
+    });
+    await ctrl.init();
+    const { store, folderRepo, libraryService, serverLibrarySync, playbackEngine, diskStore, uiShell } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    // 0) 为当前角色（爱丽丝 char::alice.png）创建一个自定义专属分类「宿命对决」
+    await folderRepo.saveCustomFoldersRaw([
+      {
+        id: 'char::alice.png::cf_duel',
+        label: '宿命对决',
+        color: '#ef4444',
+        scopeKey: 'char::alice.png',
+        builtin: false,
+        keywords: '决战, 刀光'
+      }
+    ]);
+    await libraryService.reloadViewTracks();
+
+    // 1) 切入「全局音乐：通用」，导入一首 840KB 本地大音频：验证 384KB 异步分块 Base64 字节级无损 + extensionSettings 零密钥特征字符串
+    ctrl.openModal('library');
+    const sr = uiShell.getShadowRoot();
+    sr.querySelector('[data-act="view-global"]').click();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(store.getState().viewScopeKey, '__GLOBAL__');
+
+    const localBigFile = Object.assign(new Blob([bigMp3Bytes], { type: 'audio/mpeg' }), { name: '全局史诗交响.mp3' });
+    await libraryService.importLocalAudioFiles([{ file: localBigFile }]);
+    await serverLibrarySync.flushPushNow();
+
+    const globalTrk = store.getState().tracks.find((t) => t.title === '全局史诗交响');
+    assert.ok(globalTrk, '全局曲库应成功导入本地歌曲');
+    assert.ok(globalTrk.serverFileName && sharedServerFiles.has(globalTrk.serverFileName));
+    assert.equal(
+      sharedServerFiles.get(globalTrk.serverFileName),
+      expectedFullBase64,
+      '384KB 异步分块 Base64 转码结果必须与整文件原始 Base64 100% 字节级一致（零填充错位）'
+    );
+
+    // 验证酒馆 extensionSettings 中彻底零曲目长字符串、零本地文件名、零角色卡 .png 名，杜绝 API 钥匙管理器误报！
+    const extSerialized = JSON.stringify(env.stContext.extensionSettings);
+    assert.equal(extSerialized.includes(globalTrk.serverFileName), false, 'extensionSettings 不得包含本地音频随机文件名');
+    assert.equal(extSerialized.includes('alice.png'), false, 'extensionSettings 不得残留角色卡文件名');
+    assert.equal(extSerialized.includes('"charKey"'), false, 'extensionSettings 不得残留 charKey 字段触发钥匙扫描误报');
+    assert.equal(env.stContext.extensionSettings.apple_miao_musicbox.libraryMirror.diskBacked, true);
+
+    // 2) 开启全局曲库「作者模式」-> 点击该歌曲上的「➕ 加入角色音乐」-> 下拉菜单展示当前角色已有分类（含「宿命对决」）-> 点击加入！
+    sr.querySelector('[data-act="toggle-author-mode"]').click();
+    uiShell.refreshUI({ forceFullBody: true });
+
+    const addCharBtn = sr.querySelector(`[data-track-card="${globalTrk.id}"] [data-dd="add-to-char:${globalTrk.id}"]`);
+    assert.ok(addCharBtn, '全局曲库作者模式下歌曲操作栏应出现「➕ 加入角色音乐」按钮');
+    assert.ok(addCharBtn.textContent.includes('加入角色音乐'));
+    addCharBtn.click();
+
+    const addCharMenu = sr.querySelector(`[data-track-card="${globalTrk.id}"] .cdrop-menu`);
+    assert.ok(addCharMenu, '点击「加入角色音乐」后应展开下拉菜单');
+    assert.equal(addCharMenu.classList.contains('align-left'), true, '位于最左侧列的「加入角色音乐」下拉栏必须左对齐向右展开，防止在手机端超出屏幕左边缘被遮挡');
+    assert.equal(addCharMenu.classList.contains('align-right'), false, '最左侧列的下拉栏严禁带 align-right');
+
+    const pickDuelItem = sr.querySelector(
+      `[data-track-card="${globalTrk.id}"] [data-act="add-global-track-to-char"][data-fid="char::alice.png::cf_duel"]`
+    );
+    assert.ok(pickDuelItem, '点击「加入角色音乐」后下拉菜单应列出当前角色已有的分类「宿命对决」');
+    pickDuelItem.click();
+    await new Promise((r) => setTimeout(r, 60));
+
+    // 验证：全局原曲保留 + 角色曲库「宿命对决」新增共享曲目 + 物理文件与缓存统计绝不多占一份内存！
+    const audioFilesOnDisk = Array.from(sharedServerFiles.keys()).filter((k) => k.endsWith('.mp3'));
+    assert.equal(audioFilesOnDisk.length, 1, '加入角色音乐必须复用同一份本地音频文件，绝不重复上传第二份文件');
+
+    const allNow = store.getState().allTracksCache;
+    const addedCharTrk = allNow.find((t) => t.charKey === 'char::alice.png' && t.title === '全局史诗交响');
+    const keptGlobalTrk = allNow.find((t) => t.charKey === '__GLOBAL__' && t.title === '全局史诗交响');
+    assert.ok(addedCharTrk && keptGlobalTrk, '全局原曲与加入角色后的曲目应同时存在');
+    assert.equal(addedCharTrk.mood, 'char::alice.png::cf_duel', '歌曲应准确归入所选的角色分类');
+    assert.equal(addedCharTrk.serverPath, keptGlobalTrk.serverPath, '两者必须共享同一 serverPath');
+    assert.equal(addedCharTrk.sharedLocalRefId, keptGlobalTrk.id, '两者必须共享同一 sharedLocalRefId');
+
+    const cacheStats = buildCacheManagerData(store.getState(), diskStore);
+    assert.equal(
+      cacheStats.totalLocalOriginalBytes,
+      bigMp3Bytes.byteLength,
+      `缓存物理去重计量必须只算 1 份体积 (${bigMp3Bytes.byteLength})，绝不双倍占用内存（实际=${cacheStats.totalLocalOriginalBytes}）`
+    );
+
+    // 3) 验证缓存页「🗑️ 删除本地导入」红色按钮模式在切换主界面或点击左上角「返回」退出时自动关闭！
+    sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
+    await new Promise((r) => setTimeout(r, 40));
+    store.setState({ cacheRoleStorageFilter: 'local_import', cacheGlobalStorageFilter: 'local_import' });
+    uiShell.refreshUI({ forceFullBody: true });
+    assert.ok(
+      sr.querySelector('[data-act="ask-delete-local-import"]'),
+      '筛选「本地导入」时应出现实心红色「🗑️ 删除本地导入」按钮'
+    );
+
+    // 3a) 切换到「设置」页，再切回「缓存」页 -> 红色按钮模式已自动退出！
+    sr.querySelector('[data-act="switch-tab"][data-tab="plot"]').click();
+    assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__', '切换到设置页时必须自动退出角色缓存红色删除筛选模式');
+    assert.equal(store.getState().cacheGlobalStorageFilter, '__ALL__', '切换到设置页时必须自动退出全局缓存红色删除筛选模式');
+    sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(sr.querySelector('[data-act="ask-delete-local-import"]'), null, '切回缓存页后红色删除按钮应已自动收起');
+
+    // 3b) 再次打开红色按钮模式，分别测试切到「曲库」「打包导出」与点击左上角「← 返回」退出插件！
+    for (const targetTab of ['library', 'pack']) {
+      sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
+      await new Promise((r) => setTimeout(r, 25));
+      store.setState({ cacheRoleStorageFilter: 'local_import' });
+      sr.querySelector(`[data-act="switch-tab"][data-tab="${targetTab}"]`).click();
+      assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__', `切换到 ${targetTab} 页时必须自动退出红色删除模式`);
+    }
+
+    sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
+    await new Promise((r) => setTimeout(r, 25));
+    store.setState({ cacheRoleStorageFilter: 'local_import', cacheGlobalStorageFilter: 'local_import' });
+    uiShell.refreshUI({ forceFullBody: true });
+    assert.ok(sr.querySelector('[data-act="ask-delete-local-import"]'));
+
+    // 点击左上角「← 返回」退出插件弹窗
+    sr.querySelector('[data-act="close-modal"]').click();
+    assert.equal(store.getState().modalOpen, false);
+    assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__', '点击左上角返回退出插件时必须自动退出红色删除模式');
+    assert.equal(store.getState().cacheGlobalStorageFilter, '__ALL__', '点击左上角返回退出插件时必须自动退出全局红色删除模式');
+
+    // 4) 验证切后台被手机系统挂起 WebAudio（state = 'suspended' / 'interrupted'）后，切回前台瞬间原位无缝续播，且全程零系统任务栏 MediaSession 卡片！
+    await playbackEngine.playTrack(addedCharTrk, '手动点播', { forceReplay: true });
+    const deck = playbackEngine.getActiveDeck();
+    assert.equal(deck.mode, 'webaudio');
+    assert.equal(store.getState().isPlaying, true);
+
+    // 模拟已播放到 68 秒，随后用户切出浏览器一段时间，手机 OS 强行将 AudioContext 置为 'suspended'（注意此时 deck.waPlaying 仍为 true！）
+    const ctx = env.window.__lastAudioContext || deck;
+    deck.seekTo(68);
+    assert.ok(Math.abs(deck.getCurrentTime() - 68) < 1);
+
+    env.document.hidden = true;
+    env.document.dispatchEvent({ type: 'visibilitychange' });
+    // 模拟手机操作系统在后台静默把 WebAudio 硬件上下文冻结为 suspended（甚至不派发 statechange）
+    const sharedCtx = playbackEngine.tryResumeSharedAudioContext();
+    sharedCtx.state = 'suspended';
+    if (typeof sharedCtx.dispatchEvent === 'function') {
+      sharedCtx.dispatchEvent({ type: 'statechange' });
+    }
+    assert.equal(deck.isContextSuspended(), true, '应准确识别出操作系统后台挂起了 WebAudio 上下文');
+
+    // 用户切回酒馆页面（visibilitychange -> hidden = false）
+    env.document.hidden = false;
+    env.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 40));
+
+    assert.equal(sharedCtx.state, 'running', '切回酒馆前台瞬间应自动唤醒被系统挂起的 WebAudio 上下文');
+    assert.equal(store.getState().isPlaying, true, '切回前台后应保持无缝播放状态');
+    assert.ok(deck.getCurrentTime() >= 68, `切回前台应从原进度 68s 处无缝接着播而非重置回 0:00（实际=${deck.getCurrentTime()}s）`);
+    if (env.navigator && env.navigator.mediaSession) {
+      assert.equal(env.navigator.mediaSession.metadata, null, '严禁向系统任务栏/通知栏注册任何浏览器播放器元数据卡片');
+      assert.equal(env.navigator.mediaSession.playbackState, 'none', '系统媒体栏状态必须保持静默抑制为 none');
+    }
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
   }
 });

@@ -20,14 +20,14 @@ import {
   SERVER_LIBRARY_CATALOG_FILE,
   MAX_INLINE_EXTENSION_MIRROR_TRACKS,
   MAX_BACKUP_TRACKS
-} from '../core/constants.js?v=1.0.9';
+} from '../core/constants.js?v=1.1.1';
 import {
   isUnsafeObjKey,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.0.9';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
+} from '../core/utils.js?v=1.1.1';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -35,7 +35,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.0.9';
+} from './tavern-disk-store.js?v=1.1.1';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -52,11 +52,11 @@ import {
   compareFolderItemStamps,
   pickWinningFolderStamp,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=1.0.9';
+} from './idb-adapter.js?v=1.1.1';
 import {
   sumPlayByClientMap,
   normalizeTrackPlayVector
-} from './track-repository.js?v=1.0.9';
+} from './track-repository.js?v=1.1.1';
 
 const MAX_TOMBSTONES = 3000;
 const TOMBSTONE_TTL_MS = 180 * 24 * 3600 * 1000;
@@ -209,15 +209,33 @@ function stripTokenLikePropsFromExtContainer(container) {
   let mutated = false;
   if ('writeToken' in container) { delete container.writeToken; mutated = true; }
   if ('recentWriteTokens' in container) { delete container.recentWriteTokens; mutated = true; }
+  const isEmergencyUnsyncedOnly = Boolean(
+    container.librarySyncMeta &&
+    typeof container.librarySyncMeta === 'object' &&
+    container.librarySyncMeta.diskSynced === false
+  );
   if (container.librarySyncMeta && typeof container.librarySyncMeta === 'object') {
     if ('writeToken' in container.librarySyncMeta) { delete container.librarySyncMeta.writeToken; mutated = true; }
     if ('recentWriteTokens' in container.librarySyncMeta) { delete container.librarySyncMeta.recentWriteTokens; mutated = true; }
+    if ('catalogFile' in container.librarySyncMeta) { delete container.librarySyncMeta.catalogFile; mutated = true; }
   }
   if (container.libraryMirror && typeof container.libraryMirror === 'object') {
     if ('writeToken' in container.libraryMirror) { delete container.libraryMirror.writeToken; mutated = true; }
     if ('recentWriteTokens' in container.libraryMirror) { delete container.libraryMirror.recentWriteTokens; mutated = true; }
     if ('folderItemStamps' in container.libraryMirror) { delete container.libraryMirror.folderItemStamps; mutated = true; }
-    if (Array.isArray(container.libraryMirror.tracks)) {
+    if (!isEmergencyUnsyncedOnly) {
+      // 主目录 JSON 已同步至 user/files/（或历史遗留冗余镜像）时，彻底剥离 tracks/folders 等长字符串数组，
+      // 仅保留纯数值版本号摘要，100% 根除第三方「通用钥匙API管理器」将本地文件名/角色卡名/曲目 ID 误识别为 API 密钥弹窗！
+      for (const k of ['tracks', 'folders', 'deletedTracks', 'deletedFolders', 'truncated']) {
+        if (k in container.libraryMirror) {
+          delete container.libraryMirror[k];
+          mutated = true;
+        }
+      }
+      if (container.libraryMirror.diskBacked !== true) {
+        container.libraryMirror.diskBacked = true;
+      }
+    } else if (Array.isArray(container.libraryMirror.tracks)) {
       for (let i = 0; i < container.libraryMirror.tracks.length; i++) {
         const trk = container.libraryMirror.tracks[i];
         if (trk && typeof trk === 'object') {
@@ -1146,7 +1164,10 @@ export function createServerLibrarySync({
     const preferLiveDiskOnly = Boolean(opts.preferLiveDiskOnly);
     const extObj = getExtContainer(false);
     const inlineMirror =
-      extObj && extObj.libraryMirror && typeof extObj.libraryMirror === 'object'
+      extObj &&
+      extObj.libraryMirror &&
+      typeof extObj.libraryMirror === 'object' &&
+      Array.isArray(extObj.libraryMirror.tracks)
         ? extObj.libraryMirror
         : null;
     const extSyncMeta =
@@ -1734,30 +1755,39 @@ export function createServerLibrarySync({
 
     const extObj = getExtContainer(true);
     if (extObj) {
-      const rawInlineSlice =
-        cleanTracks.length <= MAX_INLINE_EXTENSION_MIRROR_TRACKS
-          ? cleanTracks
-          : cleanTracks.slice(cleanTracks.length - MAX_INLINE_EXTENSION_MIRROR_TRACKS);
-      const inlineTracks = rawInlineSlice.map(sanitizeTrackForExtensionMirror).filter(Boolean);
-      // 注意：extensionSettings 仅存放无任何 token/随机密钥特征字段的纯净镜像，
-      // 完整 writeToken / recentWriteTokens / fieldStamps / folderItemStamps 仅存于 user/files/stbgm_server_library_v1.json
+      // 当主目录 JSON 已成功写入酒馆 user/files/stbgm_server_library_v1.json 时（diskOk === true），
+      // extensionSettings 仅存放纯数值/布尔摘要，零曲目字符串、零本地文件名、零角色卡名，彻底杜绝任何 API 密钥扫描插件误报！
+      // 仅在极端无 CSRF 早期启动写盘失败（diskOk === false）时临时暂存轻量曲目列表兜底，一旦写盘恢复立即自动清空。
       extObj.librarySyncMeta = {
         rev: nextRev,
         updatedAt: now,
         trackCount: cleanTracks.length,
-        catalogFile: SERVER_LIBRARY_CATALOG_FILE,
         diskSynced: diskOk
       };
-      extObj.libraryMirror = {
-        rev: nextRev,
-        updatedAt: now,
-        foldersUpdatedAt: fullPayload.foldersUpdatedAt,
-        truncated: cleanTracks.length > MAX_INLINE_EXTENSION_MIRROR_TRACKS,
-        tracks: inlineTracks,
-        folders: foldersPayload,
-        deletedTracks: fullPayload.deletedTracks,
-        deletedFolders: fullPayload.deletedFolders
-      };
+      if (diskOk) {
+        extObj.libraryMirror = {
+          rev: nextRev,
+          updatedAt: now,
+          foldersUpdatedAt: fullPayload.foldersUpdatedAt,
+          diskBacked: true
+        };
+      } else {
+        const rawInlineSlice =
+          cleanTracks.length <= MAX_INLINE_EXTENSION_MIRROR_TRACKS
+            ? cleanTracks
+            : cleanTracks.slice(cleanTracks.length - MAX_INLINE_EXTENSION_MIRROR_TRACKS);
+        const inlineTracks = rawInlineSlice.map(sanitizeTrackForExtensionMirror).filter(Boolean);
+        extObj.libraryMirror = {
+          rev: nextRev,
+          updatedAt: now,
+          foldersUpdatedAt: fullPayload.foldersUpdatedAt,
+          truncated: cleanTracks.length > MAX_INLINE_EXTENSION_MIRROR_TRACKS,
+          tracks: inlineTracks,
+          folders: foldersPayload,
+          deletedTracks: fullPayload.deletedTracks,
+          deletedFolders: fullPayload.deletedFolders
+        };
+      }
       if (typeof saveSettingsDebounced === 'function') {
         try { saveSettingsDebounced(); } catch (_) {}
       }

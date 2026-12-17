@@ -22,20 +22,20 @@ import {
   MAX_CORS_STREAM_ONLY_HOSTS,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.0.9';
+} from '../core/constants.js?v=1.1.1';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.0.9';
-import { isFatalSecurityFetchError } from '../core/logger.js?v=1.0.9';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.0.9';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
+} from '../security/audio-content-validator.js?v=1.1.1';
+import { isFatalSecurityFetchError } from '../core/logger.js?v=1.1.1';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.1.1';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.9';
+} from '../security/url-policy-guard.js?v=1.1.1';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -45,7 +45,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.9';
+} from '../storage/tavern-disk-store.js?v=1.1.1';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -54,9 +54,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.0.9';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.0.9';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.0.9';
+} from './audio-deck.js?v=1.1.1';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.1.1';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.1.1';
 
 export function createPlaybackEngine(deps) {
   const {
@@ -1263,8 +1263,15 @@ export function createPlaybackEngine(deps) {
       activeDeck.unlockChannels();
       standbyDeck.unlockChannels();
       const st = store.getState();
-      if ((silentAutoplayPending || (wantPlaying && !st.isPlaying)) && st.currentTrack && !playLoadInFlight) {
-        if (isDeckAlignedWithTrack(activeDeck, st.currentTrack) && activeDeck.isPaused()) {
+      if (wantPlaying && activeDeck && typeof activeDeck.isContextSuspended === 'function' && activeDeck.isContextSuspended()) {
+        tryResumeSharedAudioContext();
+      }
+      if (
+        (silentAutoplayPending || backgroundResumePending || (wantPlaying && (!st.isPlaying || activeDeck.isContextSuspended()))) &&
+        st.currentTrack &&
+        !playLoadInFlight
+      ) {
+        if (isDeckAlignedWithTrack(activeDeck, st.currentTrack) && (activeDeck.isPaused() || activeDeck.isContextSuspended())) {
           activeDeck.setLevel(targetBgmVolume());
           activeDeck.playDeck().then(() => {
             if (!isAlive()) {
@@ -1346,8 +1353,27 @@ export function createPlaybackEngine(deps) {
       const needHtml5HotUpgrade = Boolean(activeDeck && activeDeck.mode === 'html5' && activeDeck.pendingWaUpgradeBuffer);
       unlockManager.syncAudioContextRunningState(ctxState, needHtml5HotUpgrade);
     }
+    if (ctxState === 'suspended' || ctxState === 'interrupted') {
+      if (wantPlaying && !userManuallyPaused && !pausedByBackground) {
+        backgroundResumePending = true;
+        unlockManager.armAutoplayUnlock();
+      }
+      return;
+    }
     if (ctxState !== 'running') return;
     if (pausedByBackground || userManuallyPaused) return;
+    if (backgroundResumePending && wantPlaying && activeDeck && activeDeck.mode === 'webaudio' && activeDeck.waSource) {
+      backgroundResumePending = false;
+      silentAutoplayPending = false;
+      activeDeck.waPlaying = true;
+      activeDeck.applyEffectiveVolume();
+      unlockManager.disarmAutoplayUnlock();
+      if (!store.getState().isPlaying) {
+        store.setState({ isPlaying: true }, 'audio:os_suspend_resumed');
+      }
+      syncWebAudioProgressInterval();
+      suppressBrowserMediaSession();
+    }
 
     if (standbyDeck && standbyDeck !== activeDeck && (standbyDeck.waPendingAutoStart || standbyDeck.isPaused())) {
       clearDeckFade(standbyDeck);
@@ -3626,8 +3652,10 @@ export function createPlaybackEngine(deps) {
         tryResumeSharedAudioContext();
       }
 
+      const ctxWasSuspendedInBg =
+        typeof activeDeck.isContextSuspended === 'function' && activeDeck.isContextSuspended();
       if (
-        (backgroundResumePending || (wantPlaying && activeDeck.isPaused())) &&
+        (backgroundResumePending || (wantPlaying && (activeDeck.isPaused() || ctxWasSuspendedInBg))) &&
         !st.settings.pauseOnBackground &&
         isDeckAlignedWithTrack(activeDeck, st.currentTrack)
       ) {
@@ -3639,10 +3667,13 @@ export function createPlaybackEngine(deps) {
             hardSilenceAllDecks();
             return;
           }
+          silentAutoplayPending = false;
+          unlockManager.disarmAutoplayUnlock();
           store.setState({ isPlaying: true }, 'audio:bg_resumed');
           syncWebAudioProgressInterval();
           suppressBrowserMediaSession();
         }).catch(() => {
+          backgroundResumePending = true;
           silentAutoplayPending = true;
           store.setState({ isPlaying: false }, 'audio:bg_await_unlock');
           unlockManager.armAutoplayUnlock();
@@ -3671,14 +3702,26 @@ export function createPlaybackEngine(deps) {
       }
     };
 
+    const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
     const onVisChange = () => {
       if (doc.hidden) handleHidden();
       else handleVisible();
     };
+    const onWinForeground = () => {
+      if (!doc.hidden) handleVisible();
+    };
     doc.addEventListener('visibilitychange', onVisChange);
+    if (win && typeof win.addEventListener === 'function') {
+      win.addEventListener('focus', onWinForeground);
+      win.addEventListener('pageshow', onWinForeground);
+    }
     unhookBgVisibility = () => {
       clearVisTimers();
       doc.removeEventListener('visibilitychange', onVisChange);
+      if (win && typeof win.removeEventListener === 'function') {
+        win.removeEventListener('focus', onWinForeground);
+        win.removeEventListener('pageshow', onWinForeground);
+      }
     };
   }
 

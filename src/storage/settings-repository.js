@@ -16,13 +16,13 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   buildFactoryDefaultSettings
-} from '../core/constants.js?v=1.0.9';
+} from '../core/constants.js?v=1.1.1';
 import {
   clampSettingNumber,
   sanitizePosSetting,
   sanitizeQrCustomActions,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.0.9';
+} from '../core/utils.js?v=1.1.1';
 
 const BOOLEAN_SETTING_KEYS = [
   'overrideAutoAccent', 'muted', 'autoPlayOnStartup', 'autoPlayOnCharSwitch', 'requireFirstCardUrlConfirm',
@@ -89,15 +89,31 @@ export function createSettingsRepository(opts = {}) {
     let cleaned = false;
     if ('writeToken' in container) { delete container.writeToken; cleaned = true; }
     if ('recentWriteTokens' in container) { delete container.recentWriteTokens; cleaned = true; }
+    const isEmergencyUnsyncedOnly = Boolean(
+      container.librarySyncMeta &&
+      typeof container.librarySyncMeta === 'object' &&
+      container.librarySyncMeta.diskSynced === false
+    );
     if (container.librarySyncMeta && typeof container.librarySyncMeta === 'object') {
       if ('writeToken' in container.librarySyncMeta) { delete container.librarySyncMeta.writeToken; cleaned = true; }
       if ('recentWriteTokens' in container.librarySyncMeta) { delete container.librarySyncMeta.recentWriteTokens; cleaned = true; }
+      if ('catalogFile' in container.librarySyncMeta) { delete container.librarySyncMeta.catalogFile; cleaned = true; }
     }
     if (container.libraryMirror && typeof container.libraryMirror === 'object') {
       if ('writeToken' in container.libraryMirror) { delete container.libraryMirror.writeToken; cleaned = true; }
       if ('recentWriteTokens' in container.libraryMirror) { delete container.libraryMirror.recentWriteTokens; cleaned = true; }
       if ('folderItemStamps' in container.libraryMirror) { delete container.libraryMirror.folderItemStamps; cleaned = true; }
-      if (Array.isArray(container.libraryMirror.tracks)) {
+      if (!isEmergencyUnsyncedOnly) {
+        for (const k of ['tracks', 'folders', 'deletedTracks', 'deletedFolders', 'truncated']) {
+          if (k in container.libraryMirror) {
+            delete container.libraryMirror[k];
+            cleaned = true;
+          }
+        }
+        if (container.libraryMirror.diskBacked !== true) {
+          container.libraryMirror.diskBacked = true;
+        }
+      } else if (Array.isArray(container.libraryMirror.tracks)) {
         for (let i = 0; i < container.libraryMirror.tracks.length; i++) {
           const t = container.libraryMirror.tracks[i];
           if (t && typeof t === 'object') {

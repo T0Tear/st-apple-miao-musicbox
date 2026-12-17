@@ -17,7 +17,7 @@ import {
   GLOBAL_CHAR_FAV_FOLDER_LABEL,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES
-} from '../core/constants.js?v=1.0.9';
+} from '../core/constants.js?v=1.1.1';
 import {
   isUnsafeObjKey,
   sanitizeScopedFolderId,
@@ -31,13 +31,13 @@ import {
   formatBytes,
   compareTextByInitialAndPinyin,
   getTrackCollectOrAddTimestamp
-} from '../core/utils.js?v=1.0.9';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.0.9';
+} from '../core/utils.js?v=1.1.1';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
 import {
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.0.9';
+} from '../security/url-policy-guard.js?v=1.1.1';
 import {
   readBlobAsArrayBuffer,
   getSafeCanonicalDiskFileName,
@@ -48,12 +48,12 @@ import {
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.0.9';
+} from '../storage/tavern-disk-store.js?v=1.1.1';
 import {
   buildFolderContentSignature,
   getFoldersVisibleForScope
-} from '../storage/folder-repository.js?v=1.0.9';
-import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.0.9';
+} from '../storage/folder-repository.js?v=1.1.1';
+import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.1.1';
 
 /**
  * 【Bug 5 关键修复】统一解析当前曲库操作的作用域目标：
@@ -417,6 +417,9 @@ export function createLibraryService({
     let packImported = 0;
 
     for (let i = 0; i < fileEntries.length; i++) {
+      if (i > 0) {
+        await new Promise((r) => setTimeout(r, 0));
+      }
       const rawEntry = fileEntries[i];
       if (!rawEntry) continue;
       const fileHandle =
@@ -515,7 +518,7 @@ export function createLibraryService({
           : guessFolderIdFromFilename(file.name, visibleFolders);
       const fMeta = visibleFolders.find((f) => f.id === chosenFolderId) || visibleFolders[0] || BUILTIN_FOLDERS[0];
 
-      const trackId = `trk_loc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${i}`;
+      const trackId = `loc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}_${i}`;
       const mime = file.type || 'audio/mpeg';
       const upRes = await diskStore.uploadLocalAudio(trackId, file, mime, file.name);
       const meta = {
@@ -792,28 +795,211 @@ export function createLibraryService({
     return parsed.length;
   }
 
-  function doesGlobalTrackMatchCharacterTrack(gt, track) {
-    if (!gt || gt.charKey !== '__GLOBAL__' || !track || track.charKey === '__GLOBAL__') return false;
-    const originId = gt.favOriginTrackId || gt.collectedFromTrackId || '';
-    if (originId && originId === track.id) return true;
-    const normU = normalizeAudioUrl(track.url || track.originalUrl || '');
-    if (normU && normalizeAudioUrl(gt.url || gt.originalUrl || '') === normU) return true;
-    if (track.serverFileName && gt.serverFileName && gt.serverFileName === track.serverFileName) return true;
-    if (track.serverPath && gt.serverPath && gt.serverPath === track.serverPath) return true;
-    if (isTrueLocalOriginalLinkTrack(track)) {
-      const trkRef = getLocalRefKeyForTrack(track);
-      if (trkRef && gt.sharedLocalRefId && gt.sharedLocalRefId === trkRef) return true;
-    } else if (!isUrlOriginTrack(track)) {
-      const trkBlobKey = getSharedBlobKeyForTrack(track);
-      if (trkBlobKey && gt.sharedBlobId && gt.sharedBlobId === trkBlobKey) return true;
+  function doesTracksShareUnderlyingAudioSource(a, b) {
+    if (!a || !b) return false;
+    const aOrigin = a.favOriginTrackId || a.collectedFromTrackId || '';
+    const bOrigin = b.favOriginTrackId || b.collectedFromTrackId || '';
+    if ((aOrigin && (aOrigin === b.id || (bOrigin && aOrigin === bOrigin))) || (bOrigin && bOrigin === a.id)) {
+      return true;
+    }
+    const normA = normalizeAudioUrl(a.url || a.originalUrl || '');
+    const normB = normalizeAudioUrl(b.url || b.originalUrl || '');
+    if (normA && normB && normA === normB) return true;
+    const fnA = getSafeCanonicalDiskFileName(a) || a.serverFileName || '';
+    const fnB = getSafeCanonicalDiskFileName(b) || b.serverFileName || '';
+    if (fnA && fnB && fnA === fnB) return true;
+    const pathA = getPackTavernDiskPath(a) || a.serverPath || '';
+    const pathB = getPackTavernDiskPath(b) || b.serverPath || '';
+    if (pathA && pathB && pathA === pathB) return true;
+    if (isTrueLocalOriginalLinkTrack(a) && isTrueLocalOriginalLinkTrack(b)) {
+      const refA = getLocalRefKeyForTrack(a);
+      const refB = getLocalRefKeyForTrack(b);
+      if (refA && refB && refA === refB) return true;
+    } else if (!isUrlOriginTrack(a) && !isUrlOriginTrack(b) && !isTrueLocalOriginalLinkTrack(a) && !isTrueLocalOriginalLinkTrack(b)) {
+      const blobA = getSharedBlobKeyForTrack(a);
+      const blobB = getSharedBlobKeyForTrack(b);
+      if (blobA && blobB && blobA === blobB) return true;
     }
     return false;
+  }
+
+  function doesGlobalTrackMatchCharacterTrack(gt, track) {
+    if (!gt || gt.charKey !== '__GLOBAL__' || !track || track.charKey === '__GLOBAL__') return false;
+    return doesTracksShareUnderlyingAudioSource(gt, track);
   }
 
   function isTrackCollectedInGlobalSync(track) {
     if (!track || track.charKey === '__GLOBAL__') return false;
     const all = store.getState().allTracksCache || [];
     return all.some((gt) => doesGlobalTrackMatchCharacterTrack(gt, track));
+  }
+
+  function resolveActiveSingleCharacterTargetSync(stateSnap) {
+    const st = stateSnap || store.getState();
+    if (
+      st.inspectCharOverride &&
+      st.inspectCharOverride.isCharacter &&
+      st.inspectCharOverride.key &&
+      st.inspectCharOverride.key !== '__GLOBAL__' &&
+      !String(st.inspectCharOverride.key).startsWith('group::')
+    ) {
+      return st.inspectCharOverride;
+    }
+    if (
+      st.currentChar &&
+      st.currentChar.isCharacter &&
+      st.currentChar.key &&
+      st.currentChar.key !== '__GLOBAL__' &&
+      !String(st.currentChar.key).startsWith('group::')
+    ) {
+      return st.currentChar;
+    }
+    return null;
+  }
+
+  function findCharacterTrackMatchingGlobalSync(globalTrack, targetCharKey = '') {
+    if (!globalTrack || (globalTrack.charKey && globalTrack.charKey !== '__GLOBAL__')) return null;
+    const st = store.getState();
+    const effCharKey =
+      targetCharKey ||
+      (resolveActiveSingleCharacterTargetSync(st) && resolveActiveSingleCharacterTargetSync(st).key) ||
+      '';
+    if (!effCharKey || effCharKey === '__GLOBAL__') return null;
+    const all = st.allTracksCache || [];
+    return (
+      all.find((ct) => ct && ct.charKey === effCharKey && doesTracksShareUnderlyingAudioSource(ct, globalTrack)) ||
+      null
+    );
+  }
+
+  async function addGlobalTrackToCharacter(globalTrackId, targetFolderId = 'default') {
+    const st = store.getState();
+    const trk =
+      (st.tracks || []).find((t) => t && t.id === globalTrackId) ||
+      (st.allTracksCache || []).find((t) => t && t.id === globalTrackId);
+    if (!trk || (trk.charKey && trk.charKey !== '__GLOBAL__')) {
+      return { ok: false, reason: 'not_found' };
+    }
+
+    const targetChar = resolveActiveSingleCharacterTargetSync(st);
+    if (!targetChar) {
+      if (notify) notify('请先打开一张单人角色卡的聊天窗口，再将全局歌曲加入该角色音乐', 'warning');
+      return { ok: false, reason: 'no_character' };
+    }
+
+    const all = await trackRepo.getAllTracks();
+    const charTracks = all.filter((ct) => ct && ct.charKey === targetChar.key);
+    const allowedCharFolders = getFoldersVisibleForScope(
+      buildFoldersForScopeSync(targetChar.key),
+      targetChar.key,
+      st.charBoundFoldersMap,
+      charTracks
+    );
+    const chosenFolder =
+      allowedCharFolders.find((f) => f && f.id === targetFolderId) ||
+      allowedCharFolders[0] ||
+      BUILTIN_FOLDERS[0];
+
+    const charDisplayName = resolveLiveCharCardDisplayName
+      ? resolveLiveCharCardDisplayName(targetChar.key, targetChar.name)
+      : targetChar.name || '当前角色';
+
+    const existingCharTrk = charTracks.find((ct) => doesTracksShareUnderlyingAudioSource(ct, trk));
+    if (existingCharTrk) {
+      if ((existingCharTrk.mood || 'default') === chosenFolder.id) {
+        if (notify) {
+          notify(`「${trk.title || '该歌曲'}」已在「${charDisplayName} → ${chosenFolder.label}」中，无需重复添加`, 'info');
+        }
+        return { ok: true, action: 'already_in_folder', trackId: existingCharTrk.id };
+      }
+      const curKw = String(existingCharTrk.keywords || '').trim();
+      const isDefaultKw =
+        !curKw ||
+        allowedCharFolders.some((f) => String(f.keywords || '').trim() === curKw) ||
+        BUILTIN_FOLDERS.some((bf) => String(bf.keywords || '').trim() === curKw);
+      const nextKw = isDefaultKw && chosenFolder.keywords ? chosenFolder.keywords : existingCharTrk.keywords;
+      const savedExisting = await trackRepo.updateTrackMeta(existingCharTrk.id, (rec) => {
+        rec.mood = chosenFolder.id;
+        rec.keywords = nextKw;
+      });
+      if (st.currentTrack && st.currentTrack.id === existingCharTrk.id && savedExisting) {
+        store.setState({ currentTrack: savedExisting }, 'library:move_cat_cur');
+      }
+      await reloadViewTracks();
+      const pool = await getEffectiveBgmPool();
+      if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
+      if (notify) {
+        notify(`📁「${trk.title || '该歌曲'}」已在「${charDisplayName}」曲库中，已移入分类「${chosenFolder.label}」（零额外内存占用）`, 'success');
+      }
+      return { ok: true, action: 'moved_existing', trackId: existingCharTrk.id };
+    }
+
+    const isLocalLinkTrk = isTrueLocalOriginalLinkTrack(trk);
+    const isEmbeddedBlobTrk = Boolean(!isUrlOriginTrack(trk) && !isLocalLinkTrk);
+    const globalFolders = buildFoldersForScopeSync('__GLOBAL__');
+    const rawTrkKw = String(trk.keywords || '').trim();
+    const isGenericFolderKw =
+      !rawTrkKw ||
+      globalFolders.some((gf) => String(gf.keywords || '').trim() === rawTrkKw) ||
+      BUILTIN_FOLDERS.some((bf) => String(bf.keywords || '').trim() === rawTrkKw);
+    const inheritedKeywords = isGenericFolderKw && chosenFolder.keywords ? chosenFolder.keywords : rawTrkKw;
+
+    const newCharTrackId = `cadd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const clonedCharMeta = {
+      id: newCharTrackId,
+      layer: 'bgm',
+      originType: trk.originType || (trk.url || trk.originalUrl ? 'url' : 'local'),
+      originalUrl: trk.originalUrl || trk.url || '',
+      sourceType: trk.sourceType || (trk.url || trk.originalUrl ? 'url' : 'local_file'),
+      localFileName: trk.localFileName || '',
+      localRelPath: trk.localRelPath || '',
+      hasFileHandle: false,
+      sharedLocalRefId: isLocalLinkTrk ? getLocalRefKeyForTrack(trk) : '',
+      sharedBlobId: isEmbeddedBlobTrk ? getSharedBlobKeyForTrack(trk) : '',
+      serverFileName: trk.serverFileName || '',
+      serverPath: trk.serverPath || '',
+      url: trk.url || '',
+      autoCached: Boolean(trk.autoCached),
+      browserCached: Boolean(trk.browserCached),
+      browserCacheBytes: Number(trk.browserCacheBytes) || 0,
+      browserCachePct: Number(trk.browserCachePct) || 0,
+      lastCachedAt: Number(trk.lastCachedAt) || 0,
+      lastPlayedAt: 0,
+      charKey: targetChar.key,
+      charName: charDisplayName,
+      title: trk.title || '未命名曲目',
+      mood: chosenFolder.id,
+      keywords: inheritedKeywords,
+      sceneRule: trk.sceneRule || '',
+      gainPct: trk.gainPct !== undefined ? Number(trk.gainPct) : 100,
+      startSec: trk.startSec !== undefined ? Number(trk.startSec) : 0,
+      isDefault: false,
+      mime: trk.mime || 'audio/mpeg',
+      size: Number(trk.size) || 0,
+      order: charTracks.length,
+      fromEmbeddedCard: Boolean(trk.fromEmbeddedCard),
+      favOriginTrackId: trk.favOriginTrackId || trk.id,
+      addedAt: Date.now(),
+      playCount: 0
+    };
+
+    await trackRepo.mutateTracksAtomic(
+      ({ upsertTrack }) => {
+        upsertTrack(clonedCharMeta, 'LOCAL_USER_CREATED');
+      },
+      { includeFolders: false }
+    );
+
+    await reloadViewTracks();
+    const pool = await getEffectiveBgmPool();
+    if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
+    if (notify) {
+      notify(
+        `✅ 已将「${trk.title || '该歌曲'}」加入「${charDisplayName} → ${chosenFolder.label}」（共用同一份音频，零额外内存占用）`,
+        'success'
+      );
+    }
+    return { ok: true, action: 'added', trackId: newCharTrackId };
   }
 
   async function collectCharacterTrackToGlobal(trackId) {
@@ -1832,6 +2018,8 @@ export function createLibraryService({
     addExternalUrlTracks,
     isTrackCollectedInGlobalSync,
     collectCharacterTrackToGlobal,
+    findCharacterTrackMatchingGlobalSync,
+    addGlobalTrackToCharacter,
     saveTrackEdit,
     toggleTrackDefault,
     moveTrackOrder,
