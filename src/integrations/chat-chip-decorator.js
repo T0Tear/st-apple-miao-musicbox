@@ -23,6 +23,8 @@ export function createChatChipDecorator({
   let chatObserver = null;
   let debounceTimer = null;
   let unhookClick = null;
+  let unhookVis = null;
+  let pendingHiddenDecorate = false;
   const dirtyMesBlocks = new Set();
 
   function injectChatChipStyles() {
@@ -51,6 +53,11 @@ export function createChatChipDecorator({
   function decorateChatMessageTags(onlyDirty = false) {
     const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
     if (!doc || typeof doc.querySelectorAll !== 'function') return;
+    if (doc.hidden) {
+      if (!onlyDirty) dirtyMesBlocks.clear();
+      pendingHiddenDecorate = true;
+      return;
+    }
 
     const mode = store.getState().settings.tagDisplayMode;
     let mesBlocks = null;
@@ -164,6 +171,15 @@ export function createChatChipDecorator({
     doc.addEventListener('click', onFloorChipClick, true);
     unhookClick = () => doc.removeEventListener('click', onFloorChipClick, true);
 
+    const onVisChange = () => {
+      if (!doc.hidden && pendingHiddenDecorate) {
+        pendingHiddenDecorate = false;
+        decorateChatMessageTags(true);
+      }
+    };
+    doc.addEventListener('visibilitychange', onVisChange);
+    unhookVis = () => doc.removeEventListener('visibilitychange', onVisChange);
+
     if (typeof win.MutationObserver === 'function') {
       let currentChatRoot = doc.getElementById('chat') || doc.body;
       if (currentChatRoot) {
@@ -195,6 +211,10 @@ export function createChatChipDecorator({
               }
             }
           }
+          if (doc.hidden) {
+            pendingHiddenDecorate = true;
+            return;
+          }
           if (debounceTimer) return;
           debounceTimer = setTimeout(() => {
             debounceTimer = null;
@@ -207,6 +227,11 @@ export function createChatChipDecorator({
   }
 
   function destroy() {
+    pendingHiddenDecorate = false;
+    if (unhookVis) {
+      unhookVis();
+      unhookVis = null;
+    }
     if (unhookClick) {
       unhookClick();
       unhookClick = null;

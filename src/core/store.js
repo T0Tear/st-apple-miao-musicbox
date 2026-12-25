@@ -6,7 +6,7 @@
  * @publicExports createAppStore, createInitialAppState
  */
 
-import { buildFactoryDefaultSettings } from './constants.js?v=1.1.1';
+import { buildFactoryDefaultSettings } from './constants.js?v=1.2.15';
 
 export function createInitialAppState(initialCharInfo) {
   return {
@@ -35,6 +35,7 @@ export function createInitialAppState(initialCharInfo) {
     blobSizeMap: {},
     bundledInfoCache: null,
     pendingCardPackConsent: null,
+    cardConfirmDontAskAgain: false,
     currentTrack: null,
     isPlaying: false,
     isTtsSpeaking: false,
@@ -42,14 +43,20 @@ export function createInitialAppState(initialCharInfo) {
     activeTab: 'library',          // 'library' | 'plot' (设置) | 'cache' | 'pack'
     modalOpen: false,
     miniOpen: false,
-    // 统一子弹窗状态（同时兼容细粒度弹窗类型：'reset_confirm' | 'export_format' | 'pack_check' | 'local_embed' | 'delete_local'）
+    // 统一子弹窗状态（同时兼容细粒度弹窗类型：'reset_confirm' | 'export_format' | 'pack_check' | 'local_embed' | 'delete_local' | 'play_fail_diag'）
     activeSubModal: null,
     packModalUrlHelpOpen: false,
+    bundledCardsPanelOpen: false,
+    bundledCardsScanLoading: false,
+    bundledCardsScanProgress: '',
+    bundledCardsList: [],
     scrollPositions: {},
     editingTrackId: null,
     editUrlTipOpenId: null,
     downloadingTrackId: null,
     urlLoadingProgress: {},        // 外链音频实时加载进度映射 { [trackId]: 1..100 }（加载完毕后自动消失）
+    urlImportFailures: [],         // 个人 URL 导入未通过校验的明细列表 [{ lineNum, title, rawUrl, host, reason }]
+    urlTrackFailureReasons: {},    // 已导入 URL 歌曲播放/拉取失败的具体原因映射 { [trackId]: reasonText }
     urlDrawerOpen: false,
     urlGuideOpen: false,
     urlNewFolderOpen: false,

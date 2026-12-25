@@ -6,21 +6,21 @@
  * @publicExports createAudioFetcher
  */
 
-import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.1.1';
-import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.1.1';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.1.1';
+import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.2.15';
+import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.2.15';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.2.15';
 import {
   inspectPublicHttpUrlSecurity,
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   hasSensitiveUrlCredentialsOrSignature
-} from '../security/url-policy-guard.js?v=1.1.1';
+} from '../security/url-policy-guard.js?v=1.2.15';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   readResponseArrayBufferWithCap,
   looksLikeValidAudioArrayBuffer
-} from '../security/audio-content-validator.js?v=1.1.1';
+} from '../security/audio-content-validator.js?v=1.2.15';
 
 export function createAudioFetcher(opts = {}) {
   const store = opts.store || null;
@@ -37,6 +37,22 @@ export function createAudioFetcher(opts = {}) {
 
   const activeControllers = new Set();
   const inFlightUrlFetches = new Map();
+  const cfgRelayHeaderTimeoutMs = Number(opts.relayHeaderTimeoutMs) > 0 ? Number(opts.relayHeaderTimeoutMs) : 10000;
+  const cfgRelayIdleTimeoutMs = Number(opts.relayStreamIdleTimeoutMs) > 0 ? Number(opts.relayStreamIdleTimeoutMs) : 20000;
+  const cfgRelayHardTimeoutMs = Number(opts.relayMaxHardTimeoutMs) > 0 ? Number(opts.relayMaxHardTimeoutMs) : 120000;
+
+  // 官方第一方原生 CORS 镜像直连地址转换（Archive.org 官方 cors.archive.org 与 Freesound 官方 cdn.freesound.org）
+  function buildOfficialFirstPartyCorsMirrorUrl(normUrl) {
+    const iaMatch = String(normUrl || '').match(/^https?:\/\/archive\.org\/download\/([^?#]+)(\?[^#]*)?$/i);
+    if (iaMatch && iaMatch[1]) {
+      return `https://cors.archive.org/cors/${iaMatch[1]}${iaMatch[2] || ''}`;
+    }
+    const fsMatch = String(normUrl || '').match(/^https?:\/\/(?:www\.)?freesound\.org\/data\/previews\/([^?#]+)(\?[^#]*)?$/i);
+    if (fsMatch && fsMatch[1]) {
+      return `https://cdn.freesound.org/previews/${fsMatch[1]}${fsMatch[2] || ''}`;
+    }
+    return '';
+  }
 
   async function fetchWithTimeout(url, fetchOpts = {}, timeoutMs = 15000) {
     if (!fetchFn) throw new Error('当前运行环境不支持 fetch');
@@ -182,7 +198,14 @@ export function createAudioFetcher(opts = {}) {
       }
     };
 
-    const extractValidatedBlob = async (resp, checkRedirectHost, stageMinPct = 8, stageMaxPct = 88) => {
+    const extractValidatedBlob = async (
+      resp,
+      checkRedirectHost,
+      stageMinPct = 8,
+      stageMaxPct = 88,
+      onChunkHeartbeat = null,
+      idleTimeoutMs = 24000
+    ) => {
       if (!resp || !resp.ok) return null;
       if (resp.type === 'opaque' || resp.type === 'opaqueredirect') return null;
       if (checkRedirectHost && resp.url) {
@@ -195,15 +218,29 @@ export function createAudioFetcher(opts = {}) {
         }
       }
       const ctype = String((resp.headers && resp.headers.get && resp.headers.get('content-type')) || '').trim();
-      if (ctype && REJECTED_NON_AUDIO_MIME_RE.test(ctype)) return null;
+      if (ctype && REJECTED_NON_AUDIO_MIME_RE.test(ctype)) {
+        sawNonAudioPayload = true;
+        return null;
+      }
       const clen = Number(resp.headers && resp.headers.get && resp.headers.get('content-length')) || 0;
       if (maxBytes && clen > maxBytes) throw new Error('too_large');
       emitNetworkPct(stageMinPct);
-      const ab = await readResponseArrayBufferWithCap(resp, maxBytes, (loadedBytes) => {
-        emitNetworkPct(calcStageBytePct(stageMinPct, stageMaxPct, loadedBytes, clen));
-      });
+      const ab = await readResponseArrayBufferWithCap(
+        resp,
+        maxBytes,
+        (loadedBytes) => {
+          if (typeof onChunkHeartbeat === 'function') {
+            try { onChunkHeartbeat(loadedBytes); } catch (_) {}
+          }
+          emitNetworkPct(calcStageBytePct(stageMinPct, stageMaxPct, loadedBytes, clen));
+        },
+        { idleTimeoutMs }
+      );
       if (!ab || ab.byteLength < 128) return null;
-      if (!looksLikeValidAudioArrayBuffer(ab)) return null;
+      if (!looksLikeValidAudioArrayBuffer(ab)) {
+        sawNonAudioPayload = true;
+        return null;
+      }
       emitNetworkPct(Math.max(stageMaxPct, 90));
       const cleanMime =
         (/^audio\//i.test(ctype) ? ctype.split(';')[0].trim() : '') ||
@@ -213,6 +250,9 @@ export function createAudioFetcher(opts = {}) {
 
     // Stage 1: 无凭证直连拉取
     let explicitNotFound = false;
+    let sawHttpAuthOrForbidden = false;
+    let sawNonAudioPayload = false;
+    let sawNetworkTimeout = false;
     emitNetworkPct(3);
     try {
       const resp = await fetchWithTimeout(
@@ -223,7 +263,10 @@ export function createAudioFetcher(opts = {}) {
       if (resp && (resp.status === 404 || resp.status === 410)) {
         explicitNotFound = true;
       } else {
-        const b1 = await extractValidatedBlob(resp, true, 8, 88);
+        if (resp && (resp.status === 401 || resp.status === 403)) {
+          sawHttpAuthOrForbidden = true;
+        }
+        const b1 = await extractValidatedBlob(resp, true, 8, 88, null, 24000);
         if (b1) {
           if (urlCacheManager) await urlCacheManager.writeCachedUrlAudioBlob(normUrl, b1, b1.type);
           return b1;
@@ -231,6 +274,7 @@ export function createAudioFetcher(opts = {}) {
       }
     } catch (e) {
       if (isFatalSecurityFetchError(e)) throw e;
+      if (e && e.isTimeout) sawNetworkTimeout = true;
       if (e && e.message === 'too_large') {
         e.hardNonPlayable = true;
         throw e;
@@ -240,6 +284,38 @@ export function createAudioFetcher(opts = {}) {
       const nfErr = new Error('音频外链已失效 (404)');
       nfErr.hardNonPlayable = true;
       throw nfErr;
+    }
+
+    // Stage 1b: Archive.org / Freesound 官方第一方原生 CORS 镜像直连（无需经过第三方代理，支持 15MB+ 长录音无损满速下载）
+    const officialMirrorUrl = buildOfficialFirstPartyCorsMirrorUrl(normUrl);
+    if (officialMirrorUrl) {
+      try {
+        const mResp = await fetchWithTimeout(
+          officialMirrorUrl,
+          { redirect: 'follow', referrerPolicy: 'no-referrer', credentials: 'omit' },
+          24000
+        );
+        if (mResp && (mResp.status === 404 || mResp.status === 410)) {
+          explicitNotFound = true;
+        } else {
+          const bm = await extractValidatedBlob(mResp, true, 10, 88, null, 24000);
+          if (bm) {
+            if (urlCacheManager) await urlCacheManager.writeCachedUrlAudioBlob(normUrl, bm, bm.type);
+            return bm;
+          }
+        }
+      } catch (me) {
+        if (isFatalSecurityFetchError(me)) throw me;
+        if (me && me.message === 'too_large') {
+          me.hardNonPlayable = true;
+          throw me;
+        }
+      }
+      if (explicitNotFound) {
+        const nfErr2 = new Error('音频外链已失效 (404)');
+        nfErr2.hardNonPlayable = true;
+        throw nfErr2;
+      }
     }
 
     // Stage 2: 酒馆本地同源 /proxy/
@@ -289,6 +365,7 @@ export function createAudioFetcher(opts = {}) {
     const neIdMatch = normUrl.match(/music\.163\.com\/song\/media\/outer\/url\?id=(\d+)/i);
     if (neIdMatch && neIdMatch[1]) {
       relayUrls.push(`https://api.injahow.cn/meting/?type=url&id=${neIdMatch[1]}`);
+      relayUrls.push(`https://meting.qjqq.cn/?type=url&id=${neIdMatch[1]}`);
     }
     relayUrls.push(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(normUrl)}`);
     relayUrls.push(`https://corsproxy.io/?url=${encodeURIComponent(normUrl)}`);
@@ -297,8 +374,9 @@ export function createAudioFetcher(opts = {}) {
     const AbortCtor = typeof globalThis.AbortController === 'function' ? globalThis.AbortController : null;
     const stage3Controllers = new Set();
     const stage3Timers = new Set();
-    const RELAY_CONNECT_HEADER_TIMEOUT_MS = 5000;
-    const RELAY_FULL_STREAM_TIMEOUT_MS = 18000;
+    const RELAY_CONNECT_HEADER_TIMEOUT_MS = cfgRelayHeaderTimeoutMs;
+    const RELAY_STREAM_IDLE_TIMEOUT_MS = cfgRelayIdleTimeoutMs;
+    const RELAY_MAX_HARD_TIMEOUT_MS = cfgRelayHardTimeoutMs;
 
     const tryOneRelay = async (rUrl) => {
       if (!fetchFn) throw new Error('no_fetch');
@@ -308,8 +386,28 @@ export function createAudioFetcher(opts = {}) {
         stage3Controllers.add(legCtrl);
       }
       let legHeaderTimer = null;
-      let legTimer = null;
-      let legFallbackTimer = null;
+      let legIdleTimer = null;
+      let legIdleRejectFn = null;
+      let legHardTimer = null;
+
+      const refreshLegIdleTimer = () => {
+        if (legIdleTimer) {
+          clearTimeout(legIdleTimer);
+          stage3Timers.delete(legIdleTimer);
+        }
+        legIdleTimer = setTimeout(() => {
+          if (legCtrl) {
+            try { legCtrl.abort(); } catch (_) {}
+          }
+          if (legIdleRejectFn) {
+            const te = new Error('relay_stream_idle_timeout');
+            te.isTimeout = true;
+            legIdleRejectFn(te);
+          }
+        }, RELAY_STREAM_IDLE_TIMEOUT_MS);
+        stage3Timers.add(legIdleTimer);
+      };
+
       try {
         const fullLegTask = (async () => {
           legHeaderTimer = setTimeout(() => {
@@ -337,26 +435,33 @@ export function createAudioFetcher(opts = {}) {
           if (legCtrl && legCtrl.signal && legCtrl.signal.aborted) {
             throw new Error('relay_aborted');
           }
-          // 必须完整通过 HTTP 2xx + 音频二进制魔数校验，绝不允许 403/502 或 HTML 错误页抢赢竞速
-          const rb = await extractValidatedBlob(rResp, false, 28, 88);
+          refreshLegIdleTimer();
+          // 必须完整通过 HTTP 2xx + 音频二进制魔数校验；每收到新数据块即滑动续期空闲超时（彻底修复 15MB+ 长音频在下载到 76% 时被固定 18s 掐断的问题）
+          const rb = await extractValidatedBlob(
+            rResp,
+            false,
+            28,
+            88,
+            () => refreshLegIdleTimer(),
+            RELAY_STREAM_IDLE_TIMEOUT_MS
+          );
           if (!rb) throw new Error('relay_invalid_audio');
           return rb;
         })();
 
         const legTimeoutTask = new Promise((_, reject) => {
-          legTimer = setTimeout(() => {
+          legIdleRejectFn = reject;
+          refreshLegIdleTimer();
+
+          legHardTimer = setTimeout(() => {
             if (legCtrl) {
               try { legCtrl.abort(); } catch (_) {}
             }
-          }, RELAY_FULL_STREAM_TIMEOUT_MS);
-          stage3Timers.add(legTimer);
-
-          legFallbackTimer = setTimeout(() => {
-            const te = new Error('relay_stream_timeout');
+            const te = new Error('relay_stream_hard_timeout');
             te.isTimeout = true;
             reject(te);
-          }, RELAY_FULL_STREAM_TIMEOUT_MS + 60);
-          stage3Timers.add(legFallbackTimer);
+          }, RELAY_MAX_HARD_TIMEOUT_MS);
+          stage3Timers.add(legHardTimer);
         });
 
         const validBlob = await Promise.race([fullLegTask, legTimeoutTask]);
@@ -372,13 +477,14 @@ export function createAudioFetcher(opts = {}) {
           clearTimeout(legHeaderTimer);
           stage3Timers.delete(legHeaderTimer);
         }
-        if (legTimer) {
-          clearTimeout(legTimer);
-          stage3Timers.delete(legTimer);
+        legIdleRejectFn = null;
+        if (legIdleTimer) {
+          clearTimeout(legIdleTimer);
+          stage3Timers.delete(legIdleTimer);
         }
-        if (legFallbackTimer) {
-          clearTimeout(legFallbackTimer);
-          stage3Timers.delete(legFallbackTimer);
+        if (legHardTimer) {
+          clearTimeout(legHardTimer);
+          stage3Timers.delete(legHardTimer);
         }
         if (legCtrl) {
           activeControllers.delete(legCtrl);
@@ -415,8 +521,22 @@ export function createAudioFetcher(opts = {}) {
       stage3Controllers.clear();
     }
 
-    const finalCorsErr = new Error('外链源站开启了防盗链或跨域限制');
+    const isNeteaseUrl = /(?:^|\.)music\.163\.com|(?:^|\.)music\.126\.net/i.test(normUrl);
+    const finalMsg = isNeteaseUrl
+      ? '网易云VIP/无版权受限或受海外VPN节点拦截'
+      : sawNonAudioPayload
+      ? '该链接返回了网页而非音频流（可能已失效跳转至 404/登录页）'
+      : sawNetworkTimeout
+      ? '连接音频源站超时（请检查网络或代理节点）'
+      : sawHttpAuthOrForbidden
+      ? '源站开启了防盗链或拒绝访问 (HTTP 403)'
+      : '外链源站开启了防盗链或跨域限制';
+    const finalCorsErr = new Error(finalMsg);
+    finalCorsErr.userReason = finalMsg;
     finalCorsErr.corsBlocked = true;
+    finalCorsErr.sawNonAudioPayload = sawNonAudioPayload;
+    finalCorsErr.sawHttpAuthOrForbidden = sawHttpAuthOrForbidden;
+    finalCorsErr.sawNetworkTimeout = sawNetworkTimeout;
     throw finalCorsErr;
     };
 

@@ -18,15 +18,36 @@ export function safeImportedMime(mime) {
 /**
  * 流式限量读取 HTTP 响应二进制，一旦累计字节超出 maxBytes 立即取消底层流，防止超大响应打爆移动端内存
  */
-export async function readResponseArrayBufferWithCap(resp, maxBytes, onBytesProgress = null) {
+export async function readResponseArrayBufferWithCap(resp, maxBytes, onBytesProgress = null, streamOpts = null) {
   const reportBytes = typeof onBytesProgress === 'function' ? onBytesProgress : null;
+  const idleTimeoutMs = streamOpts && Number(streamOpts.idleTimeoutMs) > 0 ? Number(streamOpts.idleTimeoutMs) : 0;
   if (resp && resp.body && typeof resp.body.getReader === 'function') {
     const reader = resp.body.getReader();
     const chunks = [];
     let total = 0;
     try {
       while (true) {
-        const step = await reader.read();
+        let step;
+        if (idleTimeoutMs > 0) {
+          let idleTimer = null;
+          try {
+            step = await Promise.race([
+              reader.read(),
+              new Promise((_, reject) => {
+                idleTimer = setTimeout(() => {
+                  const stallErr = new Error('stream_idle_timeout');
+                  stallErr.isTimeout = true;
+                  try { reader.cancel('stream_idle_timeout'); } catch (_) {}
+                  reject(stallErr);
+                }, idleTimeoutMs);
+              })
+            ]);
+          } finally {
+            if (idleTimer) clearTimeout(idleTimer);
+          }
+        } else {
+          step = await reader.read();
+        }
         if (!step || step.done) break;
         const val = step.value instanceof Uint8Array ? step.value : new Uint8Array(step.value);
         total += val.byteLength;

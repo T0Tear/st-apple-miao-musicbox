@@ -11,15 +11,15 @@ import {
   SCHEMA_VERSION,
   SETTING_KEYS,
   LEGACY_BUILTIN_REMAP
-} from '../core/constants.js?v=1.1.1';
-import { sanitizeBuiltinOverridesMap } from '../core/utils.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
+import { sanitizeBuiltinOverridesMap } from '../core/utils.js?v=1.2.15';
 import {
   getPackTavernDiskPath,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.1.1';
+} from './tavern-disk-store.js?v=1.2.15';
 
 export function createMigrationManager({ idb, diskStore, trackRepo, folderRepo, settingsRepo }) {
   async function runBootFastMigrations(loadedSettings, rawSavedSettings) {
@@ -29,7 +29,9 @@ export function createMigrationManager({ idb, diskStore, trackRepo, folderRepo, 
       const txRes = await idb.runReadwriteTx(['settings'], ({ settings: settingsStore }, _tx, setResult) => {
         const reqApple = settingsStore.get(SETTING_KEYS.MIGRATED_DEFAULT_ICON_APPLE);
         const req15d = settingsStore.get(SETTING_KEYS.MIGRATED_DEFAULT_URL_CACHE_15D);
-        const reqCardUrlConfirm = settingsStore.get(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_ON);
+        const reqCardUrlSilky = settingsStore.get(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_SILKY_V113);
+        const reqCardUrlConfirmV115 = settingsStore.get(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115);
+        const reqObV124 = settingsStore.get(SETTING_KEYS.MIGRATED_ONBOARDING_V124);
         const reqSchema = settingsStore.get(SETTING_KEYS.DATA_SCHEMA_META);
 
         reqSchema.onsuccess = () => {
@@ -61,20 +63,36 @@ export function createMigrationManager({ idb, diskStore, trackRepo, folderRepo, 
             settingsStore.put({ key: SETTING_KEYS.MIGRATED_DEFAULT_URL_CACHE_15D, value: true });
           }
 
-          const migratedCardUrlConfirm = Boolean(reqCardUrlConfirm.result && reqCardUrlConfirm.result.value);
-          if (!migratedCardUrlConfirm) {
+          const migratedCardUrlSilky = Boolean(reqCardUrlSilky.result && reqCardUrlSilky.result.value);
+          if (!migratedCardUrlSilky) {
+            settingsStore.put({ key: SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_SILKY_V113, value: true });
+          }
+          const migratedCardUrlConfirmV115 = Boolean(reqCardUrlConfirmV115.result && reqCardUrlConfirmV115.result.value);
+          if (!migratedCardUrlConfirmV115) {
             if (rawSavedSettings && rawSavedSettings.requireFirstCardUrlConfirm !== true) {
               nextSettings = Object.assign({}, nextSettings, { requireFirstCardUrlConfirm: true });
               settingsChanged = true;
             }
-            settingsStore.put({ key: SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_ON, value: true });
+            settingsStore.put({ key: SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115, value: true });
+          }
+          const prevSchemaMeta = (reqSchema.result && reqSchema.result.value) || null;
+          const migratedObV124 = Boolean(reqObV124.result && reqObV124.result.value);
+          if (!migratedObV124) {
+            if (
+              prevSchemaMeta &&
+              ['1.2.0', '1.2.1', '1.2.2', '1.2.3'].includes(prevSchemaMeta.extVersion) &&
+              rawSavedSettings &&
+              rawSavedSettings.onboardingDone === true
+            ) {
+              nextSettings = Object.assign({}, nextSettings, { onboardingDone: false });
+              settingsChanged = true;
+            }
+            settingsStore.put({ key: SETTING_KEYS.MIGRATED_ONBOARDING_V124, value: true });
           }
 
           if (settingsChanged) {
             settingsStore.put({ key: SETTING_KEYS.PLAYER_SETTINGS, value: nextSettings });
           }
-
-          const prevSchemaMeta = (reqSchema.result && reqSchema.result.value) || null;
           if (!prevSchemaMeta || prevSchemaMeta.schemaVersion !== SCHEMA_VERSION || prevSchemaMeta.extVersion !== VERSION) {
             settingsStore.put({
               key: SETTING_KEYS.DATA_SCHEMA_META,

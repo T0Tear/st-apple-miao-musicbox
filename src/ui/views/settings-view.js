@@ -14,27 +14,27 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.1.1';
+} from '../../core/constants.js?v=1.2.15';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.1.1';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.1.1';
+} from '../../core/utils.js?v=1.2.15';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.2.15';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.1.1';
-import { el, svgEl } from '../primitives/dom.js?v=1.1.1';
+} from '../theme/palettes.js?v=1.2.15';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.15';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.1.1';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.1.1';
+} from '../primitives/controls.js?v=1.2.15';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.2.15';
 
-function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren) {
+function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren, extraDataset = null) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
-  return el('div', { className: 'sec' }, [
+  return el('div', Object.assign({ className: 'sec' }, extraDataset ? { dataset: extraDataset } : {}), [
     el('div', { className: 'sec-fold-hd', dataset: { act: 'toggle-setting-sec', skey: secKey } }, [
       el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, titleChildren),
       el('span', { className: 'sec-fold-sum' }, [
@@ -68,7 +68,7 @@ function renderControlRow(titleChildren, subChildren, rightNode) {
   ]);
 }
 
-function renderQrCustomButtonsSettingNode(settings) {
+function renderQrCustomButtonsSettingNode(settings, showHints = false) {
   const selectedActs = sanitizeQrCustomActions(settings && settings.qrCustomActions);
   const orderNums = ['① ', '② ', '③ '];
   const isDefaultCombo =
@@ -96,13 +96,19 @@ function renderQrCustomButtonsSettingNode(settings) {
         },
         [
           el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, [
-            el('span', { style: { fontSize: '11.4px', color: 'var(--muted)' } }, [
-              '⚡ QR助手快捷功能按钮组合（最多选 ',
-              el('b', { style: { color: 'var(--fg)' } }, '3'),
-              ' 个，已选 ',
-              el('b', { style: { color: 'var(--fg)' } }, `${selectedActs.length}/${MAX_QR_CUSTOM_ACTIONS}`),
-              '）：'
-            ]),
+            el(
+              'span',
+              { style: { fontSize: '11.4px', color: 'var(--muted)', fontWeight: '600' } },
+              showHints
+                ? [
+                    'QR助手按键组合（最多选 ',
+                    el('b', { style: { color: 'var(--fg)' } }, '3'),
+                    ' 个，已选 ',
+                    el('b', { style: { color: 'var(--fg)' } }, `${selectedActs.length}/${MAX_QR_CUSTOM_ACTIONS}`),
+                    '）：'
+                  ]
+                : 'QR助手按键组合'
+            ),
             !isDefaultCombo
               ? el(
                   'button',
@@ -307,16 +313,16 @@ function renderUserManualFoldNode(state) {
                 el('b', null, '作者模式与随卡打包分享'),
                 '：开启曲库显眼的 ',
                 el('b', null, '🛠️ 作者模式'),
-                '，即可为歌曲设默认曲、编辑单曲音量与跳过前奏、修改触发词、转移分类、收藏至全局、下载外链音频或删除歌曲；写卡作者在 ',
+                '，即可为歌曲设默认曲、编辑单曲音量与跳过前奏、修改触发词、转移分类、下载外链音频或删除歌曲；写卡作者在 ',
                 el('b', null, '📦 打包导出'),
-                ' 页可将角色音乐一键打包进 PNG / JSON 角色卡分享给玩家，也可导出独立音乐包备份曲库。'
+                ' 页点「写入歌曲并打包导出角色卡」可将角色音乐一键写入并导出 PNG / JSON 角色卡分享给玩家，也可导出独立音乐包备份曲库。'
               ]),
               el('div', null, [
                 '6. ',
                 el('b', null, '缓存清理与外观个性化'),
                 '：在 ',
                 el('b', null, '🧹 缓存'),
-                ' 页可搜索筛选并清理外链浏览器缓存（超期未听或超出容量上限的外链自动清旧缓存省空间，歌单保留；音乐包内嵌歌直存酒馆目录防丢）；在 ',
+                ' 页可搜索筛选并清理 URL 缓存（超期未听或超出容量上限的外链自动清旧缓存省空间，歌单保留；音乐包内嵌歌直存酒馆目录防丢）；在 ',
                 el('b', null, '⚙️ 设置'),
                 ' 页可切换跟随酒馆美化或 15 款主题配色、16 款图标及窗口缩放尺寸。'
               ])
@@ -428,12 +434,14 @@ export function renderSettingsTabDom({ state }) {
   const hasSelectedPalette = curTheme !== 'auto' || Boolean(settings.overrideAutoAccent);
   const currentPaletteLabel = hasSelectedPalette ? curPalMeta.label : '未选择';
   const themeLabelMap = { auto: '跟随酒馆', light: '日间', dark: '夜间' };
+  const showHints = Boolean(settings.showDetailedHints);
+  const hint = (val) => (showHints ? val : null);
 
   const appearanceBody = [
     el('div', { className: 'setting-block-row' }, [
       el('div', { className: 'setting-lbl-col' }, [
         el('div', { className: 'setting-title' }, '外观日夜模式'),
-        el('div', { className: 'setting-sub' }, '初始默认跟随酒馆美化，自动提取酒馆主题冷暖底色与玻璃质感')
+        hint(el('div', { className: 'setting-sub' }, '初始默认跟随酒馆美化，自动提取酒馆主题冷暖底色与玻璃质感'))
       ]),
       el('div', { className: 'seg-group' }, [
         el('button', { type: 'button', className: `seg-btn${curTheme === 'auto' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'theme', sval: 'auto' } }, '🎨 跟随酒馆'),
@@ -443,7 +451,7 @@ export function renderSettingsTabDom({ state }) {
     ]),
     el('div', { className: 'setting-block-row' }, [
       el('div', { className: 'row', style: { fontSize: '11.5px', color: 'var(--muted)' } }, [
-        el('span', { style: { fontWeight: '650' } }, '🎨 15 套自带主题配色'),
+        el('span', { style: { fontWeight: '650' } }, '主题配色'),
         el('span', null, `当前：${currentPaletteLabel}`)
       ]),
       el(
@@ -475,7 +483,7 @@ export function renderSettingsTabDom({ state }) {
       ? el('div', { className: 'setting-row' }, [
           el('div', { className: 'setting-lbl-col' }, [
             el('div', { className: 'setting-title' }, '夜间模式悬浮小窗图标颜色'),
-            el('div', { className: 'setting-sub' }, '切换悬浮球内部图标使用纯白色或跟随主题同色')
+            hint(el('div', { className: 'setting-sub' }, '切换悬浮球内部图标使用纯白色或跟随主题同色'))
           ]),
           el('div', { className: 'setting-ctrl-right' }, [
             el('button', { type: 'button', className: `btn${curOrbIcColor === 'white' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'orbIconColor', sval: 'white' } }, '纯白图标'),
@@ -484,7 +492,7 @@ export function renderSettingsTabDom({ state }) {
         ])
       : null,
     el('div', { className: 'setting-block-row' }, [
-      el('div', { style: { fontSize: '11.5px', color: 'var(--muted)', fontWeight: '650' } }, '🐾 16 款悬浮窗与顶栏图标（默认苹果）'),
+      el('div', { style: { fontSize: '11.5px', color: 'var(--muted)', fontWeight: '650' } }, '悬浮窗图标'),
       el(
         'div',
         { className: 'icon-grid' },
@@ -496,16 +504,20 @@ export function renderSettingsTabDom({ state }) {
             {
               type: 'button',
               className: `icon-opt${isSel ? ' active' : ''}`,
-              dataset: { act: 'pick-app-icon', icon: ic.id }
+              dataset: { act: 'pick-app-icon', icon: ic.id },
+              title: ic.label
             },
-            [el('span', { className: 'ic-preview' }, [svgEl(svg22)]), el('span', null, ic.label)]
+            [
+              el('span', { className: 'ic-preview' }, [svgEl(svg22)]),
+              showHints ? el('span', null, ic.label) : null
+            ]
           );
         })
       )
     ]),
     renderControlRow(
       '界面动效与手机防闪屏模式',
-      '「自动」在手机/平板端默认关闭持续循环动效以根除安卓浏览器闪屏与发热，电脑端保留轻柔动效；如遇超长歌名滚动闪屏可选「全关」',
+      hint('「自动」在手机/平板端默认关闭持续循环动效以根除安卓浏览器闪屏与发热，电脑端保留轻柔动效；如遇超长歌名滚动闪屏可选「全关」'),
       [
         el('button', { type: 'button', className: `btn${curAnimMode === 'auto' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'uiAnimationMode', sval: 'auto' } }, '自动'),
         el('button', { type: 'button', className: `btn${curAnimMode === 'on' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'uiAnimationMode', sval: 'on' } }, '开启'),
@@ -513,66 +525,66 @@ export function renderSettingsTabDom({ state }) {
       ]
     ),
     renderSwitchRow(
-      '显示屏幕圆形悬浮音乐盒图标',
-      '关闭后仍可通过 QR助手 快捷按键或魔法棒菜单打开面板，且不影响启动自动播放',
-      'showFloatingOrb',
-      Boolean(settings.showFloatingOrb)
-    ),
-    renderSwitchRow(
       '显示曲库「角色音乐 / 全局音乐」歌曲数量',
-      '关闭后隐藏曲库顶部角色音乐与全局音乐标题后的数字显示',
+      hint('关闭后隐藏曲库顶部角色音乐与全局音乐标题后的数字显示'),
       'showLibraryScopeCount',
       settings.showLibraryScopeCount !== false
     ),
     renderSwitchRow(
+      '屏幕悬浮图标',
+      hint('关闭后仍可通过 QR助手 快捷按键或魔法棒菜单打开面板，且不影响启动自动播放'),
+      'showFloatingOrb',
+      Boolean(settings.showFloatingOrb)
+    ),
+    renderSwitchRow(
+      '魔法棒显示入口',
+      hint('可与 QR助手 同时开启，也可按喜好单独保留其中一项'),
+      'showWandQuickBtn',
+      Boolean(settings.showWandQuickBtn)
+    ),
+    renderSwitchRow(
       '切歌时显示悬浮图标旁歌名小气泡',
-      '在悬浮球旁轻柔浮现当前切换曲目名称',
+      hint('在悬浮球旁轻柔浮现当前切换曲目名称'),
       'showSwitchToast',
       Boolean(settings.showSwitchToast)
     ),
     renderSwitchRow(
       '在输入框上方「QR助手」显示快捷按键',
-      '默认开启，兼容快速回复栏与 TavernHelper，支持自由组合最多 3 个副键',
+      hint('默认开启，兼容快速回复栏与 TavernHelper，支持自由组合最多 3 个副键'),
       'showQrQuickBtn',
       settings.showQrQuickBtn !== false
     ),
-    settings.showQrQuickBtn !== false ? renderQrCustomButtonsSettingNode(settings) : null,
-    renderSwitchRow(
-      '在左下角「魔法棒扩展菜单」显示入口',
-      '可与 QR助手 同时开启，也可按喜好单独保留其中一项',
-      'showWandQuickBtn',
-      Boolean(settings.showWandQuickBtn)
-    )
+    settings.showQrQuickBtn !== false ? renderQrCustomButtonsSettingNode(settings, showHints) : null
   ];
 
   const playbackBody = [
     renderSwitchRow(
-      '进入或刷新页面时自动准备并播放音乐',
-      '电脑端允许网页发声时直接播放；手机端受浏览器系统限制，刷新后首次轻触页面任意处（上下滑动除外）即刻响起',
+      '进入或刷新页面时自动播放音乐',
+      hint('电脑端允许网页发声时直接播放；手机端受浏览器系统限制，刷新后首次轻触页面任意处（上下滑动除外）即刻响起'),
       'autoPlayOnStartup',
       settings.autoPlayOnStartup !== false
     ),
     renderSwitchRow(
-      '切换角色卡时自动开始播放主题曲',
-      '优先播放角色曲库设为「默认首播」的专属配乐',
+      '切换角色卡时自动播放',
+      hint('优先播放角色曲库设为「默认首播」的专属配乐'),
       'autoPlayOnCharSwitch',
       Boolean(settings.autoPlayOnCharSwitch)
     ),
     renderSwitchRow(
       '初次进入新角色卡时需手动确认才加载随卡 URL 外链',
-      '默认开启（进新卡先弹外链域名清单确认）；关闭后进卡将直接自动加载白名单外链',
+      hint('默认开启（首次进入带配乐的新角色卡时先提示载入；关闭或勾选不再提示后，合规卡自动播放，仅在检测到异常链接时提示）'),
       'requireFirstCardUrlConfirm',
       Boolean(settings.requireFirstCardUrlConfirm)
     ),
     renderSwitchRow(
       '退出浏览器 / 切后台瞬时暂停',
-      '关闭则保持 Web Audio 静音节点护航后台持续循环连播',
+      hint('关闭则保持 Web Audio 静音节点护航后台持续循环连播'),
       'pauseOnBackground',
       Boolean(settings.pauseOnBackground)
     ),
     el('div', { className: 'setting-block-row' }, [
       el('div', { className: 'row', style: { fontSize: '12px', color: 'var(--fg)' } }, [
-        el('span', { style: { fontWeight: '650' } }, '🌊 自动切歌淡入淡出时长（手动切歌秒切）'),
+        el('span', { style: { fontWeight: '650' } }, showHints ? '🌊 自动切歌淡入淡出时长（手动切歌秒切）' : '🌊 自动切歌淡入淡出时长'),
         el('span', { style: { color: 'var(--muted)', fontWeight: '600' }, dataset: { role: 'fade-val-lbl' } }, `${Number(settings.crossfadeSec || 0).toFixed(1)} 秒`)
       ]),
       createCustomSlider({
@@ -581,23 +593,40 @@ export function renderSettingsTabDom({ state }) {
         showStepBtns: false
       })
     ]),
+    renderSwitchRow(
+      '角色 TTS 语音说话时自动压低背景音乐',
+      hint('自动侦测酒馆内置与第三方 TTS 朗读，说话结束后柔和恢复原音量'),
+      'enableTtsDucking',
+      Boolean(settings.enableTtsDucking)
+    ),
+    el('div', { className: 'setting-block-row' }, [
+      el('div', { className: 'row', style: { fontSize: '12px', color: 'var(--fg)' } }, [
+        el('span', { style: { fontWeight: '650' } }, '🎙️ 朗读期间压低至原音量的比例'),
+        el('span', { style: { color: 'var(--muted)', fontWeight: '600' }, dataset: { role: 'duck-val-lbl' } }, `${Number(settings.duckingPct || 22)}%`)
+      ]),
+      createCustomSlider({
+        role: 'ducking',
+        valuePct: Number(settings.duckingPct || 22),
+        showStepBtns: false
+      })
+    ]),
     renderControlRow(
       '单曲加载失败时容错策略',
-      '遇到失效外链或损坏文件时自动衔接，绝不卡死断播',
+      hint('遇到失效外链或损坏文件时自动衔接，绝不卡死断播'),
       [
         el('button', { type: 'button', className: `btn${curFailMode === 'skip_next' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'playFailBehavior', sval: 'skip_next' } }, '自动跳下一首'),
         el('button', { type: 'button', className: `btn${curFailMode === 'prev' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'playFailBehavior', sval: 'prev' } }, '回退上一首')
       ]
     ),
     renderSwitchRow(
-      '自动清除超期未播放的 URL 浏览器缓存',
-      '仅释放浏览器离线缓冲空间，100% 保留歌单歌曲链接，下次听自动重缓存',
+      '自动清除超期未播放的 URL 缓存',
+      hint('仅释放离线缓冲空间，100% 保留歌单歌曲链接，下次听自动重缓存'),
       'enableAutoPurgeUrlCache',
       settings.enableAutoPurgeUrlCache !== false
     ),
     renderControlRow(
       'URL 缓存超期自动清理天数',
-      '超过设定天数未播放的外链自动释放本地缓冲（默认 15 天）',
+      hint('超过设定天数未播放的外链自动释放本地缓冲（默认 15 天）'),
       [
         el('input', {
           type: 'number',
@@ -612,14 +641,14 @@ export function renderSettingsTabDom({ state }) {
       ]
     ),
     renderSwitchRow(
-      '启用 URL 浏览器缓存总容量上限',
-      '超出容量上限时按 LRU 自动清理最早听过的旧缓存，绝不删除歌单记录',
+      '启用 URL 缓存总容量上限',
+      hint('超出容量上限时按 LRU 自动清理最早听过的旧缓存，绝不删除歌单记录'),
       'enableUrlCacheCap',
       settings.enableUrlCacheCap !== false
     ),
     renderControlRow(
-      'URL 浏览器缓存容量上限 (LRU)',
-      '建议默认 200 MB，兼顾免流量秒播与手机存储空间',
+      'URL 缓存容量上限 (LRU)',
+      hint('建议默认 200 MB，兼顾免流量秒播与手机存储空间'),
       [
         el('input', {
           type: 'number',
@@ -636,54 +665,36 @@ export function renderSettingsTabDom({ state }) {
     )
   ];
 
-  const ttsBody = [
-    renderSwitchRow(
-      '角色 TTS 语音说话时自动压低背景音乐',
-      '自动侦测酒馆内置与第三方 TTS 朗读，说话结束后柔和恢复原音量',
-      'enableTtsDucking',
-      Boolean(settings.enableTtsDucking)
-    ),
-    el('div', { className: 'setting-block-row' }, [
-      el('div', { className: 'row', style: { fontSize: '12px', color: 'var(--fg)' } }, [
-        el('span', { style: { fontWeight: '650' } }, '🎙️ 朗读期间压低至原音量的比例'),
-        el('span', { style: { color: 'var(--muted)', fontWeight: '600' }, dataset: { role: 'duck-val-lbl' } }, `${Number(settings.duckingPct || 22)}%`)
-      ]),
-      createCustomSlider({
-        role: 'ducking',
-        valuePct: Number(settings.duckingPct || 22),
-        showStepBtns: false
-      })
-    ])
-  ];
+
 
   const plotBody = [
     renderSwitchRow(
       '角色音乐同时混播「全局音乐：通用」',
-      '开启后在角色曲库分类列表中同时展示并参与连播全局自定义分类',
+      hint('开启后播放角色音乐时也将全局音乐纳入自动连播池'),
       'includeGlobalFoldersInChar',
       Boolean(settings.includeGlobalFoldersInChar)
     ),
     renderSwitchRow(
       '未配角色音乐时自动回退播放「全局音乐：通用」',
-      '角色专属曲库为空时自动借用全局通用曲库伴奏',
+      hint('角色专属曲库为空时自动借用全局通用曲库伴奏'),
       'fallbackToGlobal',
       Boolean(settings.fallbackToGlobal)
     ),
     renderSwitchRow(
       '启用时间 / 地点 / 状态栏 & MVU 变量联动',
-      '自动剥离 <think> 思维链，按曲目设定的状态与 MVU 变量规则精准切歌',
+      hint('自动剥离 <think> 思维链，按曲目设定的状态与 MVU 变量规则精准切歌'),
       'enableSceneMvuSync',
       Boolean(settings.enableSceneMvuSync)
     ),
     renderSwitchRow(
       '启用零 Token 剧情关键词感应切歌',
-      '内置中文否定词防误触（「不是/没有/毫无…」不误判）',
+      hint('内置中文否定词防误触（「不是/没有/毫无…」不误判）'),
       'enableKeywordSwitch',
       Boolean(settings.enableKeywordSwitch)
     ),
     renderControlRow(
       '关键词最少命中数（防误触阈值）',
-      '建议设为 2，兼顾剧情响应灵敏度与稳定性',
+      hint('建议设为 2，兼顾剧情响应灵敏度与稳定性'),
       [
         el('input', {
           type: 'number',
@@ -698,14 +709,14 @@ export function renderSettingsTabDom({ state }) {
     ),
     renderSwitchRow(
       ['启用 AI 导演 ', el('code', null, '[BGM: 曲名]'), ' 自动提示词注入'],
-      '无需手写世界书，自动将当前可用歌单注入提示词供 AI 选曲',
+      hint('无需手写世界书，自动将当前可用歌单注入提示词供 AI 选曲'),
       'enableAiTagInject',
       Boolean(settings.enableAiTagInject)
     ),
     el('div', { className: 'setting-block-row' }, [
       el('div', { className: 'setting-lbl-col' }, [
         el('div', { className: 'setting-title' }, ['聊天楼层 ', el('code', null, '[BGM: 曲名]'), ' 标签显示样式']),
-        el('div', { className: 'setting-sub' }, '无需配置酒馆正则，迷你唱片样式支持点击直接回听该楼配乐')
+        hint(el('div', { className: 'setting-sub' }, '无需配置酒馆正则，迷你唱片样式支持点击直接回听该楼配乐'))
       ]),
       el('div', { className: 'seg-group' }, [
         el('button', { type: 'button', className: `seg-btn${curTagMode === 'card' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'tagDisplayMode', sval: 'card' } }, '💿 楼层迷你唱片'),
@@ -715,7 +726,7 @@ export function renderSettingsTabDom({ state }) {
     ]),
     renderSwitchRow(
       '删楼 / 回档时自动退回上一幕配乐',
-      '删除最新回复或 Swipe 重 Roll 时同步回退到上一楼层的背景音乐',
+      hint('删除最新回复或 Swipe 重 Roll 时同步回退到上一楼层的背景音乐'),
       'enableFloorRollback',
       Boolean(settings.enableFloorRollback)
     )
@@ -726,7 +737,7 @@ export function renderSettingsTabDom({ state }) {
     el('div', { className: 'setting-block-row' }, [
       el('div', { className: 'setting-lbl-col' }, [
         el('div', { className: 'setting-title' }, '默认打包导出角色卡格式'),
-        el('div', { className: 'setting-sub' }, '选定 PNG 或 JSON 后，点击一键打包导出角色卡免二次询问弹窗')
+        hint(el('div', { className: 'setting-sub' }, '选定 PNG 或 JSON 后，点击「写入歌曲并打包导出角色卡」免二次询问弹窗'))
       ]),
       el('div', { className: 'seg-group' }, [
         el('button', { type: 'button', className: `seg-btn${defFmt === 'ask' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'defaultCardExportFormat', sval: 'ask' } }, '每次弹窗询问'),
@@ -734,18 +745,20 @@ export function renderSettingsTabDom({ state }) {
         el('button', { type: 'button', className: `seg-btn${defFmt === 'json' ? ' active' : ''}`, dataset: { act: 'set-str-opt', skey: 'defaultCardExportFormat', sval: 'json' } }, '默认 JSON')
       ])
     ]),
-    el('div', { className: 'setting-block-row' }, [
-      el('div', { className: 'sec-desc' }, [
-        '• 随卡打包仅打包当前角色的「角色音乐」歌单与对应分类设置至角色卡数据（',
-        el('code', null, 'data.extensions'),
-        `），已内置支持 ${CARD_TRUSTED_AUDIO_PLATFORMS.length} 类公共音频托管平台白名单（个人自用 URL 导入不受白名单限制），绝不会携带或修改接收玩家的本地设置。`
-      ])
-    ])
+    showHints
+      ? el('div', { className: 'setting-block-row' }, [
+          el('div', { className: 'sec-desc' }, [
+            '• 随卡打包仅打包当前角色的「角色音乐」歌单与对应分类设置至角色卡数据（',
+            el('code', null, 'data.extensions'),
+            `），已内置支持 ${CARD_TRUSTED_AUDIO_PLATFORMS.length} 类公共音频托管平台白名单（个人自用 URL 导入不受白名单限制），绝不会携带或修改接收玩家的本地设置。`
+          ])
+        ])
+      : null
   ];
 
   const factoryResetBody = [
     el('div', { className: 'setting-block-row' }, [
-      el('div', { className: 'sec-desc' }, '一键恢复所有出厂默认配置（默认跟随酒馆、仅在 QR助手 显示快捷按键、开启迷你条、楼层标签无痕隐藏、后台持续循环连播、默认苹果图标与默认分类词库，绝不会删除任何已导入歌曲）。'),
+      hint(el('div', { className: 'sec-desc' }, '一键恢复所有出厂默认配置（默认跟随酒馆、仅在 QR助手 显示快捷按键、开启迷你条、楼层标签无痕隐藏、后台持续循环连播、默认苹果图标与默认分类词库，绝不会删除任何已导入歌曲）。')),
       el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } }, [
         el('button', { type: 'button', className: 'btn danger', style: { flex: '1 1 140px' }, dataset: { act: 'ask-reset-defaults' } }, '🔄 恢复出厂设置'),
         el(
@@ -776,7 +789,7 @@ export function renderSettingsTabDom({ state }) {
   const extUpdateBody = [
     renderSwitchRow(
       '自动检测插件更新',
-      '关闭后启动时不自动检测新版本，且不显示更新小红点',
+      hint('关闭后启动时不自动检测新版本，且不显示更新小红点'),
       'autoCheckExtUpdate',
       Boolean(settings.autoCheckExtUpdate)
     ),
@@ -849,38 +862,63 @@ export function renderSettingsTabDom({ state }) {
               '🔄 立即刷新页面生效'
             )
           : null
-      ]),
+      ])
+    ])
+  ];
+
+  const guideDocsBody = [
+    renderControlRow(
+      '👋 新手指引',
+      hint('重新打开五步模拟界面上手指引'),
+      [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'btn',
+            dataset: { act: 'open-onboarding-guide' }
+          },
+          '查看'
+        )
+      ]
+    ),
+    renderSwitchRow(
+      '💡 显示功能详细说明',
+      hint('已开启说明模式：设置、曲库与打包导出页面将完整显示各开关与按钮的功能解释小字'),
+      'showDetailedHints',
+      showHints
+    ),
+    el('div', { className: 'setting-block-row', style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, [
       renderUserManualFoldNode(state),
       renderDisclaimerFoldNode(state)
     ])
   ];
 
+  const playbackSummary = `${
+    settings.enableTtsDucking
+      ? `语音${Number(settings.duckingPct || 22)}%`
+      : `淡化 ${Number(settings.crossfadeSec || 0).toFixed(1)}s`
+  } · 上限 ${clampSettingNumber(settings.maxUrlBrowserCacheMb, 20, 4096, 200, true)}MB`;
+
   return [
     renderCollapsibleSettingSecNode(
       state,
       'appearance',
-      ['🎨 外观主题、配色与图标'],
+      ['🎨 外观与悬浮窗'],
       `${themeLabelMap[curTheme] || '跟随酒馆'} · ${currentPaletteLabel}`,
       appearanceBody
     ),
     renderCollapsibleSettingSecNode(
       state,
       'playback',
-      ['▶️ 播放与缓存设置'],
-      `淡化 ${Number(settings.crossfadeSec || 0).toFixed(1)}s · 上限 ${clampSettingNumber(settings.maxUrlBrowserCacheMb, 20, 4096, 200, true)}MB`,
+      ['▶️ 播放、语音与缓存'],
+      playbackSummary,
       playbackBody
     ),
     renderCollapsibleSettingSecNode(
       state,
-      'tts',
-      ['🎙️ TTS 语音自动闪避'],
-      settings.enableTtsDucking ? `已开启 · 压低至 ${Number(settings.duckingPct || 22)}%` : '已关闭',
-      ttsBody
-    ),
-    renderCollapsibleSettingSecNode(
-      state,
       'plot',
-      ['🎭 智能切歌、回退与回档'],
+      ['🎭 剧情感应与曲库混播'],
       `${settings.enableSceneMvuSync ? 'MVU开' : 'MVU关'} · ${settings.enableKeywordSwitch ? `关键词≥${Number(settings.keywordThreshold || 2)}` : '关键词关'}`,
       plotBody
     ),
@@ -902,9 +940,9 @@ export function renderSettingsTabDom({ state }) {
       state,
       'ext_update',
       [
-        '🔄 ',
+        '🔍 ',
         el('span', { className: 'sec-title-rel' }, [
-          '检测插件更新与说明书',
+          '检测插件更新',
           showUpdDot
             ? el('span', { className: 'upd-dot', dataset: { role: 'settings-upd-dot' }, title: '检测到插件有新版本可更新' })
             : null
@@ -912,6 +950,14 @@ export function renderSettingsTabDom({ state }) {
       ],
       updSummary,
       extUpdateBody
+    ),
+    renderCollapsibleSettingSecNode(
+      state,
+      'guide_docs',
+      ['📖 新手指引与说明书'],
+      showHints ? '详细说明已开' : '指引与教程',
+      guideDocsBody,
+      { role: 'guide-docs-master-sec' }
     )
   ];
 }

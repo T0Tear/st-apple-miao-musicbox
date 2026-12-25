@@ -12,47 +12,47 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.1.1';
-import { createEventBus } from '../src/core/event-bus.js?v=1.1.1';
-import { createAppStore } from '../src/core/store.js?v=1.1.1';
+} from '../src/core/constants.js?v=1.2.15';
+import { createEventBus } from '../src/core/event-bus.js?v=1.2.15';
+import { createAppStore } from '../src/core/store.js?v=1.2.15';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.1.1';
+} from '../src/storage/idb-adapter.js?v=1.2.15';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.1.1';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.1.1';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.1.1';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.1.1';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.1.1';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.1.1';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.1.1';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.1.1';
+} from '../src/storage/tavern-disk-store.js?v=1.2.15';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.15';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.15';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.15';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.2.15';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.2.15';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.15';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.15';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.1.1';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.1.1';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.1.1';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.1.1';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.1.1';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.1.1';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.1.1';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.1.1';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.1.1';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.1.1';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.1.1';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.1.1';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.1.1';
-import { buildCacheManagerData } from '../src/ui/views/cache-view.js?v=1.1.1';
-import { createHostController } from '../index.js?v=1.1.1';
+} from '../src/audio/audio-deck.js?v=1.2.15';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.2.15';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.2.15';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.2.15';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.2.15';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.2.15';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.2.15';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.2.15';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.2.15';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.2.15';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.2.15';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.2.15';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.2.15';
+import { buildCacheManagerData } from '../src/ui/views/cache-view.js?v=1.2.15';
+import { createHostController } from '../index.js?v=1.2.15';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.1.1';
+} from './helpers/mock-browser-env.js?v=1.2.15';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -302,7 +302,7 @@ test('T07-01: 群聊模式与跨角色检视边界保护：禁止读写残留 th
     const btnBundleCard = queryAct(packDomNodes, 'bundle-card');
     const btnExportPack = queryAct(packDomNodes, 'export-char-pack');
     assert.ok(btnExportCard && btnExportCard.disabled === true, '群聊态下打包导出角色卡按钮必须禁用');
-    assert.ok(btnBundleCard && btnBundleCard.disabled === true, '群聊态下仅打包写入角色卡按钮必须禁用');
+    assert.equal(btnBundleCard, null, '作者专区已精简移除冗余的“仅写入当前角色卡”按钮');
     assert.ok(btnExportPack && !btnExportPack.disabled, '群聊态下独立 .bgmpack.json 导出按钮必须保持可用');
 
     // 切回单人角色卡，测试后端写入失败时 clearBundledCardData 不得虚报成功
@@ -1394,15 +1394,20 @@ test('T07-15: 共享兜底 Blob 引用计数安全删除：原曲与全局收藏
     );
     await client.libService.reloadViewTracks();
 
-    // 收藏至全局曲库（生成副本的 sharedBlobId === 'trk_char_blob_orig'）
-    const colOk = await client.libService.collectCharacterTrackToGlobal('trk_char_blob_orig');
-    assert.equal(colOk, true);
-    const origRec = await client.trackRepo.getTrackById('trk_char_blob_orig');
-    assert.equal(
-      client.libService.isTrackCollectedInGlobalSync(origRec),
-      true,
-      '无 URL/无磁盘路径的纯兜底 Blob 曲目也必须通过 sharedBlobId 精准识别已收藏状态'
-    );
+    // 模拟历史旧版已生成的全局共享兜底 Blob 副本（sharedBlobId === 'trk_char_blob_orig'），验证底层存储引用计数兼容保护
+    await client.trackRepo.saveTrackMeta({
+      id: 'trk_glb_legacy_shared_blob',
+      charKey: '__GLOBAL__',
+      charName: '全局音乐：通用',
+      title: '无磁盘兜底原曲',
+      originType: 'pack',
+      sourceType: 'embedded_card',
+      sharedBlobId: 'trk_char_blob_orig',
+      serverFileName: '',
+      serverPath: '',
+      size: mp3Blob.size
+    });
+    await client.libService.reloadViewTracks();
 
     // 删除角色原曲 trk_char_blob_orig：因为全局收藏副本仍在引用 sharedBlobId='trk_char_blob_orig'，blobs 表中的该键绝不能被连带误删！
     await client.trackRepo.deleteTrackWithRefCleanup('trk_char_blob_orig');
@@ -1478,7 +1483,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.1.1
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.2.15
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -2674,31 +2679,33 @@ test('T07-29: 顶部播放器超长歌名按需滚动 + 设置页标题精简/�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    // 1) 验证出厂默认开启 requireFirstCardUrlConfirm，且旧版 false 存量配置一次性自动迁移开启（之后用户手动关闭不会被反复强改）
-    assert.equal(buildFactoryDefaultSettings().requireFirstCardUrlConfirm, true, '出厂默认必须开启随卡外链手动确认');
+    // 1) v1.1.5 验证出厂默认开启 requireFirstCardUrlConfirm（保障玩家知情权），旧版 false 存量配置升级 v1.1.5 时一次性恢复为 true（之后玩家勾选「不再提示」关闭后不会被强改）
+    assert.equal(buildFactoryDefaultSettings().requireFirstCardUrlConfirm, true, '出厂默认应开启新角色卡首次配乐提示以保障玩家知情权');
+    assert.equal(buildFactoryDefaultSettings().showDetailedHints, false, '出厂默认应关闭详细说明模式以隐藏冗余小字');
 
-    const idb = createIdbAdapter({ customBackend: makeMemoryIdbBackend(), silentMemFallback: true });
+    const rawBackend29 = makeMemoryIdbBackend();
+    const idb = createIdbAdapter({ customBackend: rawBackend29, silentMemFallback: true });
     await idb.setSettingRaw(SETTING_KEYS.PLAYER_SETTINGS, Object.assign({}, buildFactoryDefaultSettings(), {
       requireFirstCardUrlConfirm: false
     }));
 
     ctrl = createHostController({
-      idbOptions: { customBackend: idb, silentMemFallback: true },
+      idbOptions: { customBackend: rawBackend29, silentMemFallback: true },
       fetchFn: async () => ({ ok: false, status: 404 })
     });
     await ctrl.init();
 
     const { store, uiShell, migrationManager, settingsRepo } = ctrl.__internal;
-    assert.equal(store.getState().settings.requireFirstCardUrlConfirm, true, '旧版未迁移配置应在升级 v8.0.6 时自动开启随卡外链手动确认');
+    assert.equal(store.getState().settings.requireFirstCardUrlConfirm, true, '旧版 false 配置应在升级 v1.1.5 时一次性恢复默认开启首次提示');
 
-    // 用户主动关闭后再次模拟重启迁移：必须尊重用户的手动关闭选择
-    store.updateSettings({ requireFirstCardUrlConfirm: false }, 'test:user_turn_off');
+    // 玩家若勾选「以后新卡不再提示」或在设置中关闭后再次重启：必须尊重玩家的关闭选择
+    store.updateSettings({ requireFirstCardUrlConfirm: false }, 'test:user_opt_out');
     await settingsRepo.savePlayerSettings(store.getState().settings);
     const reloaded = await settingsRepo.loadPlayerSettings();
     const afterSecondBoot = migrationManager
       ? await migrationManager.runBootFastMigrations(reloaded.settings, reloaded.rawSaved)
       : reloaded.settings;
-    assert.equal(afterSecondBoot.requireFirstCardUrlConfirm, false, '迁移完成后若用户手动关闭，下次启动不得强行覆盖');
+    assert.equal(afterSecondBoot.requireFirstCardUrlConfirm, false, '迁移完成后若玩家选择不再提示，下次启动不得强行覆盖');
 
     const hostEl = env.document.getElementById(ROOT_HOST_ID);
     const sr = hostEl.shadowRoot;
@@ -2706,13 +2713,13 @@ test('T07-29: 顶部播放器超长歌名按需滚动 + 设置页标题精简/�
     // 2) 检查设置页 UI：精简标题、跟随酒馆「当前：未选择」-> 选配色后显示配色名、创作者自述（by 苹果糖&喵喵）、恢复出厂默认开启外链确认
     ctrl.openModal('plot');
     store.setState({
-      expandedSettingSecs: { appearance: true, playback: true, factory_reset: true, ext_update: true, ext_user_manual: true }
+      expandedSettingSecs: { appearance: true, playback: true, factory_reset: true, ext_update: true, guide_docs: true, ext_user_manual: true }
     });
     uiShell.refreshUI({ forceFullBody: true });
 
     const bodyEl = sr.querySelector('[data-region="body"]');
     const bodyText1 = bodyEl.textContent;
-    assert.equal(bodyText1.includes('▶️ 播放与缓存设置'), true, '设置页标题必须精简为「▶️ 播放与缓存设置」防窄屏换行');
+    assert.equal(bodyText1.includes('▶️ 播放、语音与缓存'), true, '合并 TTS 后的播放分区标题精简为「▶️ 播放、语音与缓存」防窄屏换行');
     assert.equal(bodyText1.includes('播放行为、淡入淡出与缓存上限'), false, '过长旧标题不得再出现');
     assert.equal(bodyText1.includes('💌 创作者自述（by 苹果糖&喵喵）'), true, '说明书创作者署名必须为「苹果糖&喵喵」');
     assert.equal(bodyText1.includes('当前：未选择'), true, '跟随酒馆模式未选 15 套配色时右上角必须显示「当前：未选择」');
@@ -2728,11 +2735,11 @@ test('T07-29: 顶部播放器超长歌名按需滚动 + 设置页标题精简/�
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(sr.querySelector('[data-region="body"]').textContent.includes('当前：未选择'), true);
 
-    // 触发「恢复出厂设置」 -> requireFirstCardUrlConfirm 必须恢复为 true
+    // 触发「恢复出厂设置」 -> requireFirstCardUrlConfirm 必须恢复为出厂默认 true
     sr.querySelector('[data-act="ask-reset-defaults"]').click();
     sr.querySelector('[data-act="confirm-reset-defaults"]').click();
     await new Promise((r) => setTimeout(r, 30));
-    assert.equal(store.getState().settings.requireFirstCardUrlConfirm, true, '恢复出厂设置后随卡外链手动确认必须为开启');
+    assert.equal(store.getState().settings.requireFirstCardUrlConfirm, true, '恢复出厂设置后新卡首次配乐提示应恢复为默认开启');
 
     // 3) 检验顶部播放器歌名按需跑马灯滚动（短歌名静止，超长溢出歌名自动挂载 .is-marquee）
     store.setState({
@@ -3519,7 +3526,7 @@ test('T07-35: v8.0.10 点播全局歌后显式 [BGM: 角色歌] 仍可跨池命�
 
     // 3) 核验新版《免责声明与使用协议》在设置页与 README.md 中均完整呈现原创署名与写卡分享豁免边界
     ctrl.openModal('plot');
-    store.setState({ expandedSettingSecs: { ext_update: true, ext_disclaimer: true } });
+    store.setState({ expandedSettingSecs: { ext_update: true, guide_docs: true, ext_disclaimer: true } });
     uiShell.refreshUI({ forceFullBody: true });
     const sr = uiShell.getShadowRoot();
     const settingsText = sr.querySelector('[data-region="body"]').textContent;
@@ -3880,7 +3887,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
     const defaults = buildFactoryDefaultSettings();
     assert.equal(defaults.autoPlayOnStartup, true, '进入或刷新自动播放必须保持默认开启');
     assert.equal(defaults.autoPlayOnCharSwitch, true, '切换角色卡自动播放必须保持默认开启');
-    assert.equal(defaults.requireFirstCardUrlConfirm, true, '新角色卡首次配乐确认必须保持默认开启');
+    assert.equal(defaults.requireFirstCardUrlConfirm, true, '新角色卡首次配乐确认默认开启以保障玩家知情权（支持底部一键不再提示）');
     assert.equal('allowThirdPartyCorsRelay' in defaults, false, '已移除手动中继开关，实现零门槛内部自动安全兜底');
 
     // 2) P0-1: 个人自用允许带私有预签名的白名单对象存储链接，但随卡打包与随卡解包（classifyCardShareAudioUrl）必须拦截
@@ -3976,15 +3983,23 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
     env.window.AudioContext = SpyLatencyAudioContext;
     globalThis.AudioContext = SpyLatencyAudioContext;
 
+    const rawConfirmBackend = makeMemoryIdbBackend();
+    const preEnabledConfirmIdb = createIdbAdapter({ customBackend: rawConfirmBackend, silentMemFallback: true });
+    await preEnabledConfirmIdb.setSettingRaw(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_SILKY_V113, true);
+    await preEnabledConfirmIdb.setSettingRaw(
+      SETTING_KEYS.PLAYER_SETTINGS,
+      Object.assign({}, buildFactoryDefaultSettings(), { requireFirstCardUrlConfirm: true })
+    );
+
     ctrl = createHostController({
-      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      idbOptions: { customBackend: rawConfirmBackend, silentMemFallback: true },
       fetchFn: mockFetch
     });
     await ctrl.init();
 
     const { store, cardBundleService, trackRepo, playbackEngine } = ctrl.__internal;
-    // 默认开启首次确认时：首次进纯内嵌音频新角色卡也必须停在 pending 待确认态，不得自动往 user/files/ 上传任何文件！
-    assert.equal(uploadedServerFiles.length, 0, '用户点击确认前不得自动把随卡内嵌 Base64 音频上传至酒馆 user/files/');
+    // 开启首次确认时：首次进纯内嵌音频新角色卡也必须停在 pending 待确认态，不得自动往 user/files/ 上传任何文件！
+    assert.equal(uploadedServerFiles.length, 0, '开启手动确认时，点击确认前不得自动把随卡内嵌 Base64 音频上传至酒馆 user/files/');
     assert.equal(store.getState().pendingCardPackConsent && store.getState().pendingCardPackConsent.status, 'pending');
 
     // 用户点击确认载入后：真实 MP3 成功落盘 user/files/，伪造 HTML Base64 被魔数拦截不落盘！
@@ -4029,7 +4044,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.1.1');
+  assert.equal(VERSION, '1.2.15');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4247,7 +4262,7 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.1.1');
+  assert.equal(VERSION, '1.2.15');
   assert.equal(manifestRaw.version, VERSION);
   assert.equal(pkgRaw.version, VERSION);
 
@@ -4470,7 +4485,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.1.1');
+    assert.equal(VERSION, '1.2.15');
     const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
     // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
     const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
@@ -4538,7 +4553,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
     // 2) 检查设置页 UI：展开全部设置分区，确认界面上已彻底移除「允许借道第三方公共跨域中继」开关
     ctrl.openModal('plot');
     store.setState({
-      expandedSettingSecs: { appearance: true, playback: true, tts: true, plot: true, author: true, factory_reset: true, ext_update: true, ext_disclaimer: true }
+      expandedSettingSecs: { appearance: true, playback: true, plot: true, author: true, factory_reset: true, ext_update: true, guide_docs: true, ext_disclaimer: true }
     });
     uiShell.refreshUI({ forceFullBody: true });
     const sr = uiShell.getShadowRoot();
@@ -4999,7 +5014,7 @@ test('T07-48: v1.0.6 原生 HTML5 <audio> 流式外链起播并消隐 100% 标�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.1.1');
+    assert.equal(VERSION, '1.2.15');
     const streamUrl = 'https://videotourl.com/audio/1793787201568-cloudy-day-stream.mp3';
     const mockFetch = async (url) => {
       const u = String(url);
@@ -5083,7 +5098,7 @@ test('T07-49: v1.0.7 移动端 4 首已加载完成的 URL 歌曲（含 IndexedD
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.1.1');
+    assert.equal(VERSION, '1.2.15');
     // 模拟安卓手机触屏环境（pointer: coarse），并令 decodeAudioData 返回 4 分钟立体声长歌（约 84MB PCM > 手机 64MB 缓存上限，迫使每次切歌重走本地缓存解码）
     env.window.matchMedia = (q) => ({ matches: String(q).includes('pointer: coarse'), addEventListener() {}, removeEventListener() {} });
     const origDecode = env.window.AudioContext.prototype.decodeAudioData;
@@ -5252,7 +5267,7 @@ test('T07-50: v1.0.8 防盗链外链（videotourl.com）首次缓冲后刷新浏
   globalThis.fetch = mockFetch;
   let ctrl1 = null;
   try {
-    assert.equal(VERSION, '1.1.1');
+    assert.equal(VERSION, '1.2.15');
     ctrl1 = createHostController({
       idbOptions: { customBackend: sharedIdbBackend },
       fetchFn: mockFetch
@@ -5403,7 +5418,7 @@ test('T07-51: v1.0.9 同网站（如 videotourl.com）只需首曲识别一次�
   globalThis.fetch = mockFetch;
   let ctrl1 = null;
   try {
-    assert.equal(VERSION, '1.1.1');
+    assert.equal(VERSION, '1.2.15');
     ctrl1 = createHostController({
       idbOptions: { customBackend: sharedIdbBackend },
       fetchFn: mockFetch
@@ -5570,7 +5585,7 @@ test('T07-52: v1.1.0 全局作者模式「加入角色音乐」选角色已有�
 
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.1.1');
+    assert.equal(VERSION, '1.2.15');
     ctrl = createHostController({
       idbOptions: { customBackend: makeMemoryIdbBackend() },
       fetchFn: serverFetch
@@ -5619,26 +5634,33 @@ test('T07-52: v1.1.0 全局作者模式「加入角色音乐」选角色已有�
     assert.equal(extSerialized.includes('"charKey"'), false, 'extensionSettings 不得残留 charKey 字段触发钥匙扫描误报');
     assert.equal(env.stContext.extensionSettings.apple_miao_musicbox.libraryMirror.diskBacked, true);
 
-    // 2) 开启全局曲库「作者模式」-> 点击该歌曲上的「➕ 加入角色音乐」-> 下拉菜单展示当前角色已有分类（含「宿命对决」）-> 点击加入！
+    // 2) 开启全局曲库「作者模式」-> 验证已按最新要求移除角色与全局互加/互收藏按钮，且底层共享音源物理去重统计仍保持 100% 兼容
     sr.querySelector('[data-act="toggle-author-mode"]').click();
     uiShell.refreshUI({ forceFullBody: true });
 
-    const addCharBtn = sr.querySelector(`[data-track-card="${globalTrk.id}"] [data-dd="add-to-char:${globalTrk.id}"]`);
-    assert.ok(addCharBtn, '全局曲库作者模式下歌曲操作栏应出现「➕ 加入角色音乐」按钮');
-    assert.ok(addCharBtn.textContent.includes('加入角色音乐'));
-    addCharBtn.click();
-
-    const addCharMenu = sr.querySelector(`[data-track-card="${globalTrk.id}"] .cdrop-menu`);
-    assert.ok(addCharMenu, '点击「加入角色音乐」后应展开下拉菜单');
-    assert.equal(addCharMenu.classList.contains('align-left'), true, '位于最左侧列的「加入角色音乐」下拉栏必须左对齐向右展开，防止在手机端超出屏幕左边缘被遮挡');
-    assert.equal(addCharMenu.classList.contains('align-right'), false, '最左侧列的下拉栏严禁带 align-right');
-
-    const pickDuelItem = sr.querySelector(
-      `[data-track-card="${globalTrk.id}"] [data-act="add-global-track-to-char"][data-fid="char::alice.png::cf_duel"]`
+    assert.equal(
+      sr.querySelector(`[data-track-card="${globalTrk.id}"] [data-dd="add-to-char:${globalTrk.id}"]`),
+      null,
+      '全局曲库已移除「➕ 加入角色音乐」按钮'
     );
-    assert.ok(pickDuelItem, '点击「加入角色音乐」后下拉菜单应列出当前角色已有的分类「宿命对决」');
-    pickDuelItem.click();
-    await new Promise((r) => setTimeout(r, 60));
+    // 模拟历史存档中已存在的共享本地音源记录，验证底层物理去重统计依旧 100% 兼容不双倍计费
+    await ctrl.__internal.trackRepo.saveTrackMeta({
+      id: 'cadd_legacy_shared_sym',
+      charKey: 'char::alice.png',
+      charName: '爱丽丝',
+      title: '全局史诗交响',
+      mood: 'char::alice.png::cf_duel',
+      originType: 'local',
+      sourceType: 'local_file',
+      localFileName: globalTrk.localFileName || 'symphony.mp3',
+      sharedLocalRefId: globalTrk.id,
+      serverFileName: globalTrk.serverFileName,
+      serverPath: globalTrk.serverPath,
+      mime: 'audio/mpeg',
+      size: bigMp3Bytes.byteLength
+    });
+    await libraryService.reloadViewTracks();
+    uiShell.refreshUI({ forceFullBody: true });
 
     // 验证：全局原曲保留 + 角色曲库「宿命对决」新增共享曲目 + 物理文件与缓存统计绝不多占一份内存！
     const audioFilesOnDisk = Array.from(sharedServerFiles.keys()).filter((k) => k.endsWith('.mp3'));
@@ -5659,44 +5681,23 @@ test('T07-52: v1.1.0 全局作者模式「加入角色音乐」选角色已有�
       `缓存物理去重计量必须只算 1 份体积 (${bigMp3Bytes.byteLength})，绝不双倍占用内存（实际=${cacheStats.totalLocalOriginalBytes}）`
     );
 
-    // 3) 验证缓存页「🗑️ 删除本地导入」红色按钮模式在切换主界面或点击左上角「返回」退出时自动关闭！
+    // 3) 验证缓存页已彻底移除汇总级「🗑️ 删除本地导入」按钮，且切换主界面或点击返回时筛选自动重置！
     sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
     await new Promise((r) => setTimeout(r, 40));
     store.setState({ cacheRoleStorageFilter: 'local_import', cacheGlobalStorageFilter: 'local_import' });
     uiShell.refreshUI({ forceFullBody: true });
-    assert.ok(
+    assert.equal(
       sr.querySelector('[data-act="ask-delete-local-import"]'),
-      '筛选「本地导入」时应出现实心红色「🗑️ 删除本地导入」按钮'
+      null,
+      '筛选「本地导入」时不再出现汇总级删除本地歌曲按钮'
     );
 
-    // 3a) 切换到「设置」页，再切回「缓存」页 -> 红色按钮模式已自动退出！
     sr.querySelector('[data-act="switch-tab"][data-tab="plot"]').click();
-    assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__', '切换到设置页时必须自动退出角色缓存红色删除筛选模式');
-    assert.equal(store.getState().cacheGlobalStorageFilter, '__ALL__', '切换到设置页时必须自动退出全局缓存红色删除筛选模式');
-    sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
-    await new Promise((r) => setTimeout(r, 40));
-    assert.equal(sr.querySelector('[data-act="ask-delete-local-import"]'), null, '切回缓存页后红色删除按钮应已自动收起');
+    assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__');
+    assert.equal(store.getState().cacheGlobalStorageFilter, '__ALL__');
 
-    // 3b) 再次打开红色按钮模式，分别测试切到「曲库」「打包导出」与点击左上角「← 返回」退出插件！
-    for (const targetTab of ['library', 'pack']) {
-      sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
-      await new Promise((r) => setTimeout(r, 25));
-      store.setState({ cacheRoleStorageFilter: 'local_import' });
-      sr.querySelector(`[data-act="switch-tab"][data-tab="${targetTab}"]`).click();
-      assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__', `切换到 ${targetTab} 页时必须自动退出红色删除模式`);
-    }
-
-    sr.querySelector('[data-act="switch-tab"][data-tab="cache"]').click();
-    await new Promise((r) => setTimeout(r, 25));
-    store.setState({ cacheRoleStorageFilter: 'local_import', cacheGlobalStorageFilter: 'local_import' });
-    uiShell.refreshUI({ forceFullBody: true });
-    assert.ok(sr.querySelector('[data-act="ask-delete-local-import"]'));
-
-    // 点击左上角「← 返回」退出插件弹窗
     sr.querySelector('[data-act="close-modal"]').click();
     assert.equal(store.getState().modalOpen, false);
-    assert.equal(store.getState().cacheRoleStorageFilter, '__ALL__', '点击左上角返回退出插件时必须自动退出红色删除模式');
-    assert.equal(store.getState().cacheGlobalStorageFilter, '__ALL__', '点击左上角返回退出插件时必须自动退出全局红色删除模式');
 
     // 4) 验证切后台被手机系统挂起 WebAudio（state = 'suspended' / 'interrupted'）后，切回前台瞬间原位无缝续播，且全程零系统任务栏 MediaSession 卡片！
     await playbackEngine.playTrack(addedCharTrk, '手动点播', { forceReplay: true });
@@ -5736,3 +5737,2666 @@ test('T07-52: v1.1.0 全局作者模式「加入角色音乐」选角色已有�
     env.cleanup();
   }
 });
+
+// ============================================================================
+// T07-53: v1.1.2 移动端防杀后台重载（「酒馆初始化中」）专项回归：切后台瞬间清空全部空闲 PCM 内存缓存 + 后台 0 定时器/0 DOM 扫描/0 抢跑 resume 唤醒 + 回前台原位续播
+// ============================================================================
+test('T07-53: v1.1.2 切入后台瞬间主动释放 webAudioBufferLru 全部空闲浮点 PCM 内存（仅保在播音轨），且后台被系统挂起期间 0 次抢跑 resume / 0 次网络请求防止手机系统杀标签页重载，回前台瞬间原位恢复', async () => {
+  const env = installMockBrowserEnv();
+  // 模拟安卓手机触屏环境（如 vivo OriginOS）
+  env.window.matchMedia = (q) => ({ matches: String(q).includes('pointer: coarse'), addEventListener() {}, removeEventListener() {} });
+
+  let resumeCallsWhileHidden = 0;
+  let fetchCallsWhileHidden = 0;
+  const OrigCtx = env.window.AudioContext;
+  class MobileTrackingAudioContext extends OrigCtx {
+    constructor() {
+      super();
+      this.state = 'running';
+      this._stateListeners = [];
+    }
+    addEventListener(type, fn) {
+      if (type === 'statechange' && typeof fn === 'function') {
+        this._stateListeners.push(fn);
+      }
+    }
+    dispatchStateChange() {
+      this._stateListeners.forEach((fn) => fn());
+    }
+    async decodeAudioData(_ab, onOk) {
+      // 每首歌解码约 28MB PCM，两首歌在手机 64MB 上限内驻留 LRU
+      const pcmBytes = 28 * 1024 * 1024;
+      const samples = Math.floor(pcmBytes / 8);
+      const buf = { duration: 150, numberOfChannels: 2, sampleRate: 44100, length: samples, pcmByteLength: pcmBytes };
+      if (onOk) onOk(buf);
+      return buf;
+    }
+    async resume() {
+      if (env.document.hidden) {
+        resumeCallsWhileHidden++;
+      }
+      this.state = 'running';
+    }
+  }
+  env.window.AudioContext = MobileTrackingAudioContext;
+  globalThis.AudioContext = MobileTrackingAudioContext;
+
+  const mp3Bytes = makeValidMp3Bytes(1024);
+  const mockFetch = async (url) => {
+    if (env.document.hidden) {
+      fetchCallsWhileHidden++;
+    }
+    const u = String(url);
+    if (u.startsWith('https://files.catbox.moe/')) {
+      return {
+        ok: true,
+        status: 200,
+        url: u,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+      };
+    }
+    return { ok: false, status: 404, text: async () => '' };
+  };
+  env.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.2.15');
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+    const { store, libraryService, playbackEngine } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+
+    await libraryService.addExternalUrlTracks(
+      [
+        '后台曲目一 | 默认 / 日常 | https://files.catbox.moe/bg_mem_1.mp3',
+        '后台曲目二 | 默认 / 日常 | https://files.catbox.moe/bg_mem_2.mp3'
+      ].join('\n'),
+      '',
+      'default'
+    );
+    const [t1, t2] = store.getState().tracks;
+    await playbackEngine.playTrack(t1, '手动点播', { forceReplay: true });
+    await playbackEngine.playTrack(t2, '手动点播', { forceReplay: true });
+    playbackEngine.getActiveDeck().seekTo(42);
+
+    const sharedCtx = playbackEngine.tryResumeSharedAudioContext();
+    const memBeforeHide = playbackEngine.getMemoryStats();
+    assert.ok(memBeforeHide.lruEntryCount >= 2 && memBeforeHide.lruPcmBytes >= 50 * 1024 * 1024, '前台切歌期间 LRU 持有约 56MB 多曲 PCM 缓存');
+
+    // 1) 用户将手机浏览器切入后台：必须立刻清空 webAudioBufferLru 释放数十 MB 空闲浮点 PCM 内存，同时不打断当前在播的第 2 首歌！
+    env.document.hidden = true;
+    env.document.dispatchEvent({ type: 'visibilitychange' });
+
+    const memAfterHide = playbackEngine.getMemoryStats();
+    assert.equal(memAfterHide.lruEntryCount, 0, '切入后台瞬间必须立即清空 webAudioBufferLru 全部空闲 PCM 缓存防系统杀标签页');
+    assert.equal(memAfterHide.lruPcmBytes, 0, '切入后台后 LRU 空闲 PCM 占用必须归零');
+    assert.ok(memAfterHide.activeDeckPcmBytes >= 28 * 1024 * 1024, '当前在播音轨本身保持不中断');
+    assert.equal(store.getState().isPlaying, true, '释放空闲缓存不得中断当前正在播放的歌曲');
+
+    // 2) 模拟在后台驻留期间手机系统将 AudioContext 省电挂起为 suspended 并触发 statechange
+    resumeCallsWhileHidden = 0;
+    fetchCallsWhileHidden = 0;
+    sharedCtx.state = 'suspended';
+    sharedCtx.dispatchStateChange();
+
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(resumeCallsWhileHidden, 0, '后台隐藏态严禁逆着手机系统轮询抢调 AudioContext.resume()');
+    assert.equal(fetchCallsWhileHidden, 0, '后台隐藏态严禁发起任何探测或重载网络请求');
+
+    // 3) 用户切回酒馆页面（visibilitychange -> hidden = false）：瞬间单次唤醒，从 42s 原进度无缝续播！
+    env.document.hidden = false;
+    env.document.dispatchEvent({ type: 'visibilitychange' });
+    env.window.dispatchEvent({ type: 'focus' });
+    env.window.dispatchEvent({ type: 'pageshow' });
+    await new Promise((r) => setTimeout(r, 40));
+
+    assert.equal(sharedCtx.state, 'running', '切回酒馆前台后应立即恢复 WebAudio 运行态');
+    assert.equal(store.getState().isPlaying, true);
+    assert.ok(playbackEngine.getCurrentTime() >= 42, '切回前台应从原播放秒数无缝接着播');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-54: v1.1.3 作者白名单平台推荐表 + 玩家零弹窗无报错丝滑解包 + Archive/GitHub/Freesound 长音频防 76% 断流与即时缓存回归
+// ============================================================================
+test('T07-54: v1.1.3 作者专区与报错弹窗展示白名单平台推荐表；玩家进卡零确认零安全报错丝滑听歌（伪造恶意外链静默零请求丢弃）；Archive/GitHub/Freesound 四类链接长流不断流且即时写入缓存状态', async () => {
+  const env = installMockBrowserEnv();
+  const mp3Bytes = makeValidMp3Bytes(2048);
+  const networkHits = [];
+  const toasts = [];
+
+  env.window.toastr = {
+    info: (m) => toasts.push({ type: 'info', msg: String(m) }),
+    success: (m) => toasts.push({ type: 'success', msg: String(m) }),
+    warning: (m) => toasts.push({ type: 'warning', msg: String(m) }),
+    error: (m) => toasts.push({ type: 'error', msg: String(m) })
+  };
+
+  // 模拟：archive.org/download 直连因 302 缺 CORS 失败，官方第一方镜像 cors.archive.org 分 6 块慢速流式返回（耗时超过单次 idle 窗口的一半但持续活跃有字节推进）
+  const mockFetch = async (url) => {
+    const u = String(url);
+    networkHits.push(u);
+    if (u.startsWith('https://archive.org/download/')) {
+      throw new TypeError('Failed to fetch (CORS on 302)');
+    }
+    if (u.startsWith('https://cors.archive.org/cors/gd1975-06-17.aud.unknown.87560.flac16/gd75-06-17s1t01_vbr.mp3')) {
+      let idx = 0;
+      const chunkLen = Math.ceil(mp3Bytes.byteLength / 4);
+      return {
+        ok: true,
+        status: 200,
+        url: u,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        body: {
+          getReader() {
+            return {
+              async read() {
+                if (idx >= mp3Bytes.byteLength) return { done: true, value: undefined };
+                await new Promise((r) => setTimeout(r, 25));
+                const slice = mp3Bytes.slice(idx, Math.min(mp3Bytes.byteLength, idx + chunkLen));
+                idx += chunkLen;
+                return { done: false, value: slice };
+              },
+              releaseLock() {}
+            };
+          }
+        }
+      };
+    }
+    if (u.startsWith('https://freesound.org/data/previews/')) {
+      throw new TypeError('Failed to fetch (CORS on 302)');
+    }
+    if (
+      u.startsWith('https://cdn.freesound.org/previews/415/415202_7919598-lq.mp3') ||
+      u.startsWith('https://raw.githubusercontent.com/')
+    ) {
+      return {
+        ok: true,
+        status: 200,
+        url: u,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+      };
+    }
+    return { ok: false, status: 404, url: u, headers: { get: () => '' }, text: async () => '' };
+  };
+  env.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+
+  const { EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
+  const { normalizeAudioUrl } = await import(`../src/security/url-normalizer.js?v=${VERSION}`);
+  const { classifyCardShareAudioUrl } = await import(`../src/security/url-policy-guard.js?v=${VERSION}`);
+
+  // 1) 校验用户反馈的 4 条真实测试链接均通过随卡分享白名单与直链归一化
+  const userTestUrls = [
+    'https://archive.org/download/gd1975-06-17.aud.unknown.87560.flac16/gd75-06-17s1t01_vbr.mp3',
+    'https://github.com/cre8ture/audioFilesForBL/raw/main/1.mp3',
+    'https://raw.githubusercontent.com/benvessely/virtual-piano/main/sounds/c4-virtual-piano.mp3',
+    'https://freesound.org/data/previews/415/415202_7919598-lq.mp3'
+  ];
+  for (const rawU of userTestUrls) {
+    const cls = classifyCardShareAudioUrl(rawU);
+    assert.equal(cls.allowedNow, true, `该合规公共链接应通过随卡白名单校验: ${rawU} (${cls.reason})`);
+  }
+  assert.equal(
+    normalizeAudioUrl('https://github.com/cre8ture/audioFilesForBL/raw/main/1.mp3'),
+    'https://raw.githubusercontent.com/cre8ture/audioFilesForBL/main/1.mp3'
+  );
+
+  // 2) 验证滑动流式活跃超时：即便总传输时长超过单次空闲阈值，只要持续有字节块到达就绝不会在 76% 被掐断！
+  const slowRelayFetcher = createAudioFetcher({
+    relayHeaderTimeoutMs: 120,
+    relayStreamIdleTimeoutMs: 70,
+    relayMaxHardTimeoutMs: 2000,
+    fetchFn: async (u) => {
+      const s = String(u);
+      if (!s.includes('corsproxy.io')) throw new Error('cors_fail');
+      let pos = 0;
+      const stepBytes = Math.ceil(mp3Bytes.byteLength / 5);
+      return {
+        ok: true,
+        status: 200,
+        url: s,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        body: {
+          getReader() {
+            return {
+              async read() {
+                if (pos >= mp3Bytes.byteLength) return { done: true, value: undefined };
+                // 每 35ms 到达一块（总耗时 ~175ms > 单次空闲阈值 70ms，但块间隔 35ms < 70ms！）
+                await new Promise((r) => setTimeout(r, 35));
+                const chunk = mp3Bytes.slice(pos, Math.min(mp3Bytes.byteLength, pos + stepBytes));
+                pos += stepBytes;
+                return { done: false, value: chunk };
+              },
+              releaseLock() {}
+            };
+          }
+        }
+      };
+    }
+  });
+  const streamedBlob = await slowRelayFetcher.fetchExternalAudioBlobWithFallback('https://example-music-cdn.org/live_long.mp3', 'trk_slow');
+  assert.equal(streamedBlob.size, mp3Bytes.byteLength, '持续有字节流推进的长音频不得在 76% 被固定总时长定时器误杀');
+
+  // 3) 玩家端默认进「纯合规角色卡」零弹窗直接丝滑听歌 + 作者专区/报错弹窗白名单推荐表渲染验证
+  env.stContext.characters = [
+    {
+      name: '丝滑听歌角色卡',
+      avatar: 'silky_card.png',
+      data: {
+        extensions: {
+          [EMBED_VAR_KEY]: {
+            packId: 'pack_silky_114_clean',
+            tracks: [
+              {
+                title: 'gd75-06-17s1t01_vbr',
+                mood: 'default',
+                sourceType: 'url',
+                url: 'https://archive.org/download/gd1975-06-17.aud.unknown.87560.flac16/gd75-06-17s1t01_vbr.mp3',
+                isDefault: true
+              },
+              {
+                title: 'freesound_preview',
+                mood: 'default',
+                sourceType: 'url',
+                url: 'https://freesound.org/data/previews/415/415202_7919598-lq.mp3'
+              }
+            ]
+          }
+        }
+      }
+    }
+  ];
+  env.stContext.characterId = 0;
+  env.stContext.this_chid = 0;
+
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.2.15');
+    const rawOptOut54 = makeMemoryIdbBackend();
+    const idb54 = createIdbAdapter({ customBackend: rawOptOut54, silentMemFallback: true });
+    await idb54.setSettingRaw(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115, true);
+    await idb54.setSettingRaw(
+      SETTING_KEYS.PLAYER_SETTINGS,
+      Object.assign({}, buildFactoryDefaultSettings(), { requireFirstCardUrlConfirm: false })
+    );
+    ctrl = createHostController({
+      idbOptions: { customBackend: rawOptOut54 },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+    await new Promise((r) => setTimeout(r, 140));
+
+    const { store, libraryService, cardBundleService, playbackEngine, uiShell } = ctrl.__internal;
+    // 纯合规角色卡：玩家打开无需点击任何确认框，modalOpen 保持关闭零弹窗打扰，直接自动解包 2 首合规歌并开播！
+    assert.equal(store.getState().pendingCardPackConsent, null, '纯合规卡默认不得弹首次确认框');
+    assert.equal(store.getState().activeSubModal, null, '纯合规卡默认不得弹任何异常检测框');
+    assert.equal(store.getState().modalOpen, false, '纯合规卡静默后台起播不强弹主界面');
+    assert.equal(store.getState().tracks.length, 2, '2 首合规白名单曲目自动入库');
+    assert.equal(
+      networkHits.some((u) => u.startsWith('https://cors.archive.org/cors/')),
+      true,
+      'Archive.org 直链遇 302 CORS 限制时应自动走官方 cors.archive.org 镜像完成下载与缓存'
+    );
+    const cachedArchiveTrack = store.getState().tracks.find((t) => t.title === 'gd75-06-17s1t01_vbr');
+    assert.equal(cachedArchiveTrack && cachedArchiveTrack.browserCached, true, '下载完成后应立即标记 browserCached=true，缓存页不再显示失败');
+
+    // 点播 Freesound 预览链接亦应通过 cdn.freesound.org 第一方镜像顺畅播放并缓存
+    const fsTrack = store.getState().tracks.find((t) => t.title === 'freesound_preview');
+    await playbackEngine.playTrack(fsTrack, '手动点播', { forceReplay: true });
+    const updatedFsTrack = store.getState().tracks.find((t) => t.title === 'freesound_preview');
+    assert.equal(updatedFsTrack && updatedFsTrack.browserCached, true);
+
+    // 4) 验证作者打包导出专区 & URL 报错预检弹窗注释说明内均渲染「作者随卡外链推荐平台速查表」
+    env.stContext.characterId = 0;
+    env.window.this_chid = 0;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 80));
+
+    ctrl.openModal('pack');
+    store.setState({ urlGuideOpen: true });
+    uiShell.refreshUI({ forceFullBody: true });
+    const sr = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+    const packTable = sr.querySelector('[data-role="author-whitelist-recommend-table"]');
+    assert.ok(packTable, '打包导出作者专区展开后必须包含作者白名单平台推荐表');
+    assert.ok(packTable.textContent.includes('Catbox 直链床') && packTable.textContent.includes('Archive / Freesound'));
+
+    // 作者往角色曲库添加一首个人非白名单链接并点击「打包写入角色卡」-> 必须在作者打包门槛处拦截，且弹窗注释说明里也有该推荐表！
+    await libraryService.addExternalUrlTracks(
+      '作者私有博客测试曲 | 默认 / 日常 | https://my-author-blog.example.com/ost.mp3',
+      '',
+      'default'
+    );
+    const bundleOk = await cardBundleService.bundleIntoCharacterCard();
+    assert.equal(bundleOk, false, '不安全或非白名单外链必须在作者打包门槛处被严格拦下禁止导出');
+    assert.equal(store.getState().activeSubModal && store.getState().activeSubModal.type, 'pack_check');
+
+    store.setState({ packModalUrlHelpOpen: true });
+    uiShell.refreshUI({ forceFullBody: true });
+    const modalHelpBody = sr.querySelector('[data-role="pack-modal-url-help-body"]');
+    assert.ok(modalHelpBody, '打包报错弹窗展开说明后必须显示注释说明区域');
+    assert.ok(
+      modalHelpBody.querySelector('[data-role="author-whitelist-recommend-table"]'),
+      '打包报错弹窗的注释说明内也必须包含作者白名单平台推荐表'
+    );
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-55: v1.1.4 坏卡/混合卡两档分级温和检测弹窗（必列具体歌名与原因：非白名单公网外链可自选继续导入，高危内网/伪协议/网页死链硬拦截无放行按钮）
+// ============================================================================
+test('T07-55: v1.1.4 默认关闭初次确认时，混合卡与坏卡均自动弹出温和检测框列出具体歌名和原因；第一档非白名单公网外链允许玩家知情自选继续导入并正常播放，第二档高危内网与网页死链严格硬拦截不提供放行按钮', async () => {
+  const env = installMockBrowserEnv();
+  const mp3Bytes = makeValidMp3Bytes(1024);
+  const fetchedUrls = [];
+  const toasts = [];
+
+  env.window.toastr = {
+    info: (m) => toasts.push({ type: 'info', msg: String(m) }),
+    success: (m) => toasts.push({ type: 'success', msg: String(m) }),
+    warning: (m) => toasts.push({ type: 'warning', msg: String(m) }),
+    error: (m) => toasts.push({ type: 'error', msg: String(m) })
+  };
+
+  const mockFetch = async (url) => {
+    const u = String(url);
+    fetchedUrls.push(u);
+    if (u === 'https://files.catbox.moe/compliant_ost.mp3' || u === 'https://cdn.indie-creator.example.org/night_rain.mp3') {
+      return {
+        ok: true,
+        status: 200,
+        url: u,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+      };
+    }
+    return { ok: false, status: 404, url: u, headers: { get: () => '' }, text: async () => '' };
+  };
+  env.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+
+  const { EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
+
+  env.stContext.characters = [
+    // 卡 0：混合卡（1 首白名单合规歌 + 1 首第一档非白名单公网音频外链 + 1 首第二档高危内网攻击链 + 1 首第二档B站网页死链）
+    {
+      name: '混合测试角色卡',
+      avatar: 'mixed_anomaly_card.png',
+      data: {
+        extensions: {
+          [EMBED_VAR_KEY]: {
+            packId: 'pack_mixed_114',
+            tracks: [
+              { title: '白名单晨光曲', mood: 'default', sourceType: 'url', url: 'https://files.catbox.moe/compliant_ost.mp3', isDefault: true },
+              { title: '独立博客夜雨曲', mood: 'default', sourceType: 'url', url: 'https://cdn.indie-creator.example.org/night_rain.mp3' },
+              { title: '伪装内网探测曲', mood: 'default', sourceType: 'url', url: 'https://127.0.0.1:8000/api/settings/get' },
+              { title: 'B站网页误填曲', mood: 'default', sourceType: 'url', url: 'https://www.bilibili.com/video/BV1xx411c7mD' }
+            ]
+          }
+        }
+      }
+    },
+    // 卡 1：纯第二档高危/网页死链卡（0 首合规、0 首可自选公网音频 -> 弹窗仅列原因 + 我知道了，绝无继续导入按钮）
+    {
+      name: '纯死链高危角色卡',
+      avatar: 'hard_blocked_only_card.png',
+      data: {
+        extensions: {
+          [EMBED_VAR_KEY]: {
+            packId: 'pack_hard_only_114',
+            tracks: [
+              { title: '脚本攻击伪曲目', mood: 'default', sourceType: 'url', url: 'javascript:alert(1)' },
+              { title: '路由器内网伪曲目', mood: 'default', sourceType: 'url', url: 'http://192.168.1.1/admin.mp3' }
+            ]
+          }
+        }
+      }
+    }
+  ];
+  env.stContext.characterId = 0;
+  env.stContext.this_chid = 0;
+
+  let ctrl = null;
+  try {
+    const rawOptOut55 = makeMemoryIdbBackend();
+    const idb55 = createIdbAdapter({ customBackend: rawOptOut55, silentMemFallback: true });
+    await idb55.setSettingRaw(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115, true);
+    await idb55.setSettingRaw(
+      SETTING_KEYS.PLAYER_SETTINGS,
+      Object.assign({}, buildFactoryDefaultSettings(), { requireFirstCardUrlConfirm: false })
+    );
+    ctrl = createHostController({
+      idbOptions: { customBackend: rawOptOut55 },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+    await new Promise((r) => setTimeout(r, 120));
+
+    const { store, playbackEngine } = ctrl.__internal;
+    playbackEngine.tryResumeSharedAudioContext();
+    const sr = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+
+    // 1) 进入混合卡：1 首合规歌已自动入库，同时自动弹出温和检测弹窗列出全部 3 首异常曲目的具体歌名与原因！
+    assert.equal(store.getState().tracks.length, 1, '混合卡未确认前仅自动载入 1 首合规白名单曲目');
+    assert.equal(store.getState().tracks[0].title, '白名单晨光曲');
+    assert.equal(
+      fetchedUrls.some((u) => u.includes('indie-creator') || u.includes('127.0.0.1') || u.includes('bilibili')),
+      false,
+      '玩家确认前严禁对非白名单或高危链接发出任何请求'
+    );
+    assert.equal(store.getState().modalOpen, true, '检测到异常歌曲时应自动展开面板呈现温和检测弹窗');
+    const anomalyModal = sr.querySelector('[data-role="card-anomaly-prompt-modal"]');
+    assert.ok(anomalyModal, '必须弹出随卡配乐链接检测提示框');
+    const modalTxt = anomalyModal.textContent;
+    assert.ok(modalTxt.includes('《独立博客夜雨曲》'), '弹窗必须清晰列出第一档非白名单曲目歌名');
+    assert.ok(modalTxt.includes('《伪装内网探测曲》'), '弹窗必须清晰列出第二档内网高危曲目歌名');
+    assert.ok(modalTxt.includes('《B站网页误填曲》'), '弹窗必须清晰列出第二档网页误填曲目歌名');
+    assert.ok(modalTxt.includes('对方网站服务器可见访问网络 IP'), '弹窗必须温和说明非白名单外链的 IP 可见风险');
+
+    const approveRiskyBtn = anomalyModal.querySelector('[data-act="approve-card-risky-urls"]');
+    assert.ok(approveRiskyBtn, '含第一档非白名单公网音频直链时应提供「已知晓风险，继续导入」自选按钮');
+
+    // 2) 玩家点击「已知晓风险，继续导入 (1首)」：第一档公网音频入库且可正常播放，第二档内网与网页死链依旧被硬锁死绝不入库！
+    approveRiskyBtn.click();
+    await new Promise((r) => setTimeout(r, 90));
+
+    assert.equal(store.getState().activeSubModal, null, '确认后检测弹窗应自动关闭');
+    assert.equal(store.getState().pendingCardPackConsent, null);
+    assert.equal(store.getState().tracks.length, 2, '仅第一档非白名单公网音频被放行入库，第二档内网与网页死链严禁入库');
+    const riskyTrack = store.getState().tracks.find((t) => t.title === '独立博客夜雨曲');
+    assert.ok(riskyTrack, '玩家知情放行的非白名单歌曲已在曲库中');
+
+    await playbackEngine.playTrack(riskyTrack, '手动点播', { forceReplay: true });
+    assert.equal(store.getState().isPlaying, true, '玩家知情放行的非白名单公网音频应能顺畅播放');
+    assert.equal(store.getState().currentTrack && store.getState().currentTrack.title, '独立博客夜雨曲');
+    assert.equal(
+      fetchedUrls.some((u) => u.includes('127.0.0.1') || u.includes('bilibili')),
+      false,
+      '高危内网与网页死链全程保持 0 网络请求'
+    );
+
+    // 3) 切换到卡 1（纯第二档高危/死链卡）：弹出温和原因提示框列出具体歌名，但绝不出现「继续导入」按钮！
+    fetchedUrls.length = 0;
+    env.stContext.characterId = 1;
+    env.window.this_chid = 1;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 110));
+
+    assert.equal(store.getState().tracks.length, 0, '纯高危卡 0 首入库');
+    assert.equal(fetchedUrls.length, 0, '纯高危卡 0 网络请求');
+    const hardModal = sr.querySelector('[data-role="card-anomaly-prompt-modal"]');
+    assert.ok(hardModal, '纯高危/死链卡也必须弹出温和说明框告知哪首歌为何未导入');
+    assert.ok(hardModal.textContent.includes('《脚本攻击伪曲目》') && hardModal.textContent.includes('《路由器内网伪曲目》'));
+    assert.equal(
+      hardModal.querySelector('[data-act="approve-card-risky-urls"]'),
+      null,
+      '纯第二档高危攻击/死链严禁提供继续导入放行按钮，防止小白误点中招'
+    );
+    const ackBtn = hardModal.querySelector('[data-act="dismiss-card-anomaly"]');
+    assert.ok(ackBtn && ackBtn.textContent.includes('我知道了'));
+    ackBtn.click();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(store.getState().activeSubModal, null);
+    assert.equal(store.getState().pendingCardPackConsent, null);
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-56: v1.1.5 极简首次随卡配乐提示框（载入/拒绝 + 底部不再提示选项）+ 全局「显示功能详细说明」开关默认隐藏小字 + 缓存页单符号按钮
+// ============================================================================
+test('T07-56: v1.1.5 首次随卡配乐极简提示框（仅载入/拒绝与以后新卡不再提示）、详细说明开关默认隐藏全界面冗余小字与开启恢复、缓存页单符号按钮全链路验证', async () => {
+  const env = installMockBrowserEnv();
+  const mp3Bytes = makeValidMp3Bytes(1024);
+  const mockFetch = async (url, init) => {
+    const clean = String(url).split('?')[0];
+    if (clean === '/api/files/upload') {
+      const bodyObj = init && init.body ? JSON.parse(init.body) : {};
+      return { ok: true, status: 200, json: async () => ({ path: `/user/files/${bodyObj.name || 'ok.mp3'}` }), text: async () => 'ok' };
+    }
+    if (clean === '/api/files/delete') {
+      return { ok: true, status: 200, text: async () => 'ok' };
+    }
+    if (clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+      return { ok: false, status: 404, text: async () => '' };
+    }
+    return {
+      ok: true,
+      status: 200,
+      url: String(url),
+      headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+      arrayBuffer: async () => mp3Bytes.buffer.slice(0),
+      blob: async () => new Blob([mp3Bytes], { type: 'audio/mpeg' })
+    };
+  };
+  env.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+
+  const { EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
+  const { blobToBase64 } = await import(`../src/storage/tavern-disk-store.js?v=${VERSION}`);
+  const realLocalB64 = await blobToBase64(new Blob([mp3Bytes], { type: 'audio/mpeg' }));
+
+  env.stContext.characters = [
+    {
+      name: '[v1.0] 刃带之下',
+      avatar: 'blade_card_1.png',
+      data: {
+        extensions: {
+          [EMBED_VAR_KEY]: {
+            packId: 'pack_blade_115',
+            tracks: [
+              { title: '序章风声', mood: 'default', sourceType: 'url', url: 'https://files.catbox.moe/blade_1.mp3', isDefault: true },
+              { title: '夜巡脚步', mood: 'default', sourceType: 'url', url: 'https://raw.githubusercontent.com/demo/ost/main/blade_2.mp3' },
+              { title: '终局心跳', mood: 'default', mime: 'audio/mpeg', b64: realLocalB64 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      name: '第二张丝滑角色卡',
+      avatar: 'silky_card_2.png',
+      data: {
+        extensions: {
+          [EMBED_VAR_KEY]: {
+            packId: 'pack_silky_115',
+            tracks: [
+              { title: '免提示自动晨曲', mood: 'default', sourceType: 'url', url: 'https://files.catbox.moe/silky_2.mp3', isDefault: true }
+            ]
+          }
+        }
+      }
+    }
+  ];
+  env.stContext.characterId = 0;
+  env.stContext.this_chid = 0;
+
+  let ctrl = null;
+  try {
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+    await new Promise((r) => setTimeout(r, 90));
+
+    const { store, uiShell, libraryService, playbackEngine } = ctrl.__internal;
+    const sr = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+
+    // 1) 检验默认开启首次随卡提示 + 极简文案（无任何技术黑话、仅「拒绝」与「载入」两颗主按钮 + 底部「以后新卡不再提示」选项）
+    assert.equal(store.getState().settings.requireFirstCardUrlConfirm, true);
+    assert.equal(store.getState().pendingCardPackConsent && store.getState().pendingCardPackConsent.status, 'pending');
+
+    ctrl.openModal('library');
+    const banner = sr.querySelector('[data-role="card-consent-banner"]');
+    assert.ok(banner, '曲库顶部应渲染极简随卡配乐提示卡片');
+    const bTxt = banner.textContent;
+    assert.ok(bTxt.includes('发现随卡配乐「[v1.0] 刃带之下」'), '标题应精简为「发现随卡配乐「角色名」」');
+    assert.ok(bTxt.includes('含 2 首外链 + 1 首本地'), '正文应精简展示外链与本地首数');
+    assert.equal(bTxt.includes('no-referrer'), false, '严禁向普通玩家展示 no-referrer 技术实现细节');
+    assert.equal(bTxt.includes('魔数校验'), false, '严禁向普通玩家展示魔数校验技术术语');
+    assert.equal(bTxt.includes('user/files/'), false, '严禁向普通玩家堆砌目录路径文字');
+    assert.equal(banner.querySelector('[data-act="approve-card-pack-local"]'), null, '主操作仅保留载入和拒绝，移除仅载入本地按钮');
+    assert.equal(banner.querySelector('[data-act="reject-card-pack"]').textContent.trim(), '拒绝');
+    assert.equal(banner.querySelector('[data-act="approve-card-pack"]').textContent.trim(), '载入');
+
+    const neverAskBtn = banner.querySelector('[data-act="toggle-card-confirm-never-ask"]');
+    assert.ok(neverAskBtn && neverAskBtn.textContent.includes('以后新卡不再提示（可在设置恢复）'));
+
+    // 勾选「以后新卡不再提示」并点击「载入」 -> 当前卡立即载入 3 首歌，且后续新卡自动免提示直接载入！
+    neverAskBtn.click();
+    assert.equal(store.getState().cardConfirmDontAskAgain, true);
+    sr.querySelector('[data-act="approve-card-pack"]').click();
+    await new Promise((r) => setTimeout(r, 120));
+
+    assert.equal(store.getState().settings.requireFirstCardUrlConfirm, false, '勾选不再提示并载入后应自动关闭首次提示开关');
+    assert.equal(store.getState().tracks.length, 3, '当前卡 3 首配乐应全部载入');
+
+    // 切换到第二张新角色卡 -> 无需确认框直接丝滑入库
+    env.stContext.characterId = 1;
+    env.window.this_chid = 1;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 110));
+    assert.equal(store.getState().pendingCardPackConsent, null, '勾选以后新卡不再提示后，进入第二张合规新卡应零提示直接载入');
+    assert.equal(store.getState().tracks.length, 1);
+    assert.equal(store.getState().tracks[0].title, '免提示自动晨曲');
+
+    // 2) 检验曲库页（URL导入、管理分类）、设置页、打包导出页在默认关闭「显示功能详细说明」时的极简文案，以及开启开关后的完整解释恢复
+    store.setState({ urlDrawerOpen: true, folderDrawerOpen: true, editingFolderId: 'default' });
+    uiShell.refreshUI({ forceFullBody: true });
+
+    const urlDrawerTxtOff = sr.querySelector('[data-role="url-import-drawer"]').textContent;
+    assert.equal(urlDrawerTxtOff.includes('自动转换 GitHub'), false, '默认未开启说明开关时应隐藏 URL 自动转换长串说明');
+
+    const folderEditTxtOff = sr.querySelector('[data-role="folder-manager-drawer"]').textContent;
+    assert.equal(folderEditTxtOff.includes('修改当前选中分类的名称、颜色与触发词'), false, '已有分类下应移除冗余小标题');
+    assert.ok(folderEditTxtOff.includes('名称') && folderEditTxtOff.includes('标签颜色') && folderEditTxtOff.includes('触发词'));
+    assert.equal(folderEditTxtOff.includes('分类标签颜色'), false);
+    assert.equal(folderEditTxtOff.includes('该分类默认触发 Tag 词库'), false);
+
+    // 切换到「➕ 新增分类」模式
+    sr.querySelector('[data-act="folder-mgr-mode"][data-mode="create"]').click();
+    const folderCreateTxtOff = sr.querySelector('[data-role="folder-manager-drawer"]').textContent;
+    assert.equal(folderCreateTxtOff.includes('从默认 8 大分类中选择新增'), false, '新增分类下应默认隐藏 8 大分类提示语');
+    assert.equal(folderCreateTxtOff.includes('或自己另外新建自定义分类'), false);
+    assert.ok(folderCreateTxtOff.includes('自定义分类'));
+
+    // 检查设置页默认隐藏全部 .setting-sub 与 16 个图标小字，且分区与子项标题已精简
+    ctrl.openModal('plot');
+    store.setState({
+      expandedSettingSecs: { appearance: true, playback: true, plot: true, author: true, factory_reset: true, ext_update: true, guide_docs: true }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+    const setBodyOff = sr.querySelector('[data-region="body"]');
+    const setTxtOff = setBodyOff.textContent;
+    assert.ok(setTxtOff.includes('💡 显示功能详细说明'), '设置页顶部应提供显示功能详细说明总开关');
+    assert.ok(setTxtOff.includes('🎨 外观与悬浮窗'));
+    assert.ok(setTxtOff.includes('🎭 剧情感应与曲库混播'));
+    assert.ok(setTxtOff.includes('主题配色') && setTxtOff.includes('悬浮窗图标') && setTxtOff.includes('屏幕悬浮图标'));
+    assert.ok(setTxtOff.includes('QR助手按键组合') && setTxtOff.includes('魔法棒显示入口'));
+    assert.ok(setTxtOff.includes('进入或刷新页面时自动播放音乐') && setTxtOff.includes('切换角色卡时自动播放'));
+    assert.equal(setBodyOff.querySelectorAll('.setting-sub').length, 0, '默认关闭说明模式时设置页不得渲染任何 .setting-sub 小字');
+    const iconOptSpansOff = sr.querySelector('[data-act="pick-app-icon"][data-icon="apple"]').querySelectorAll('span');
+    assert.equal(iconOptSpansOff.length, 1, '16 款悬浮窗图标下方小字名称默认应隐藏，仅保留图标预览');
+
+    // 检查打包导出页精简文案（默认隐藏说明与按钮括号小字）
+    ctrl.openModal('pack');
+    const packBodyOff = sr.querySelector('[data-region="body"]');
+    const packTxtOff = packBodyOff.textContent;
+    assert.equal(packTxtOff.includes('推荐用外链 URL 歌曲打包'), false);
+    assert.equal(sr.querySelector('[data-act="export-char-pack"]').textContent.trim(), '导出当前角色音乐');
+    assert.equal(sr.querySelector('[data-act="export-global-pack"]').textContent.trim(), '导出全局音乐');
+    assert.equal(sr.querySelector('[data-act="export-all"]').textContent.trim(), '导出全酒馆完整备份');
+    assert.equal(sr.querySelector('[data-act="import-pack-keep"]').textContent.trim(), '恢复全酒馆完整备份');
+
+    // 开启「💡 显示功能详细说明」开关 -> 小字说明与括号计数全部呈现！
+    ctrl.openModal('plot');
+    sr.querySelector('[data-cswitch="showDetailedHints"]').click();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(store.getState().settings.showDetailedHints, true);
+    assert.ok(sr.querySelector('[data-region="body"]').querySelectorAll('.setting-sub').length > 10, '开启说明开关后各设置项下方功能解释小字应全部恢复显示');
+    const iconOptSpansOn = sr.querySelector('[data-act="pick-app-icon"][data-icon="apple"]').querySelectorAll('span');
+    assert.equal(iconOptSpansOn.length, 2, '开启说明开关后 16 款图标下方名称小字应显示');
+
+    ctrl.openModal('pack');
+    assert.ok(sr.querySelector('[data-act="export-char-pack"]').textContent.includes('首)'), '开启说明开关后导出按钮括号计数恢复显示');
+
+    // 3) 检验缓存页（角色缓存 & 全局缓存）曲目右上角按钮均精简为纯符号（🧹 / 🛠️）
+    store.setState({ viewScopeKey: '__GLOBAL__' });
+    await libraryService.addExternalUrlTracks('全局已缓存测试歌 | 默认 / 日常 | https://files.catbox.moe/glb_cached_115.mp3', '', 'default');
+    const glbTracks = store.getState().allTracksCache.filter((t) => (t.charKey || '__GLOBAL__') === '__GLOBAL__');
+    assert.equal(glbTracks.length, 1);
+    await playbackEngine.playTrack(glbTracks[0], '手动点播', { forceReplay: true });
+    await libraryService.reloadViewTracks();
+
+    ctrl.openModal('cache');
+    store.setState({
+      cacheSubTab: 'role',
+      expandedCacheGroups: { 'char::blade_card_1.png': true, 'glbcat::default': true }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+
+    const roleTrackActions = Array.from(sr.querySelectorAll('[data-role="cache-track-title-actions"] button'));
+    assert.ok(roleTrackActions.length >= 3, '角色缓存展开后每首歌曲右上角均应有纯符号操作按钮');
+    assert.equal(roleTrackActions.some((b) => b.textContent.includes('跳转作者编辑') || b.textContent.includes('清浏览器缓存')), false, '角色缓存按钮不得再带冗长文字');
+
+    store.setState({ cacheSubTab: 'global', expandedCacheGroups: { 'glbcat::default': true } });
+    uiShell.refreshUI({ forceFullBody: true });
+    const glbActionWrap = sr.querySelector('[data-role="cache-track-title-actions"]');
+    assert.ok(glbActionWrap);
+    const glbBtns = Array.from(glbActionWrap.querySelectorAll('button'));
+    assert.equal(glbBtns.length, 2, '缓存界面所有歌曲右上角均统一显示 🛠️ 与 🗑️ 两个小符号按钮');
+    assert.equal(glbBtns[0].textContent.trim(), '🛠️');
+    assert.equal(glbBtns[1].textContent.trim(), '🗑️');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-57: v1.1.6 五项核心升级全链路验证：
+//   1) 「💡 显示功能详细说明」总开关移至设置页最底部；
+//   2) 移除曲库内角色音乐与全局音乐相互收藏/加入角色音乐 UI；
+//   3) 缓存页共享标签精简（不再长串撑破边框）、移除筛选本地/音乐包后的批量删本地按钮、所有曲目右上角统一 🛠️ + 🗑️ 且删本地仅一次确认弹窗；
+//   4) 彻底根治角色卡生命周期三大 Bug：
+//      a) 删卡时酒馆 /api/characters/all 延迟未返回或漏发事件下的角色音乐零残留自动清理（含批量删卡不丢任务）；
+//      b) SillyTavern 1.12+ 角色卡浅加载（shallow -> 异步水合 data.extensions）导入新卡后自动补检不空歌；
+//      c) 曲库内先删光角色音乐 -> 再删角色卡 -> 重新导入初始带歌角色卡后，旧解包印记已清零并正常恢复角色音乐！
+// ============================================================================
+test('T07-57: v1.1.6 详细说明开关置底、移除角色全局互加UI、缓存页短标签与统一🛠️/🗑️单次确认删本地、删卡零残留与删歌删卡再重导带歌角色卡完整恢复验证', async () => {
+  const env = installMockBrowserEnv();
+  const mp3Bytes = makeValidMp3Bytes(1024);
+  const deletedDiskFiles = [];
+  const mockFetch = async (url, init) => {
+    const clean = String(url).split('?')[0];
+    if (clean === '/api/files/upload') {
+      const bodyObj = init && init.body ? JSON.parse(init.body) : {};
+      return { ok: true, status: 200, json: async () => ({ path: `/user/files/${bodyObj.name || 'ok.mp3'}` }), text: async () => 'ok' };
+    }
+    if (clean === '/api/files/delete') {
+      const bodyObj = init && init.body ? JSON.parse(init.body) : {};
+      if (bodyObj.path) deletedDiskFiles.push(bodyObj.path);
+      return { ok: true, status: 200, text: async () => 'ok' };
+    }
+    if (clean.startsWith('/user/files/stbgm_server_library_v1.json')) {
+      return { ok: false, status: 404, text: async () => '' };
+    }
+    return {
+      ok: true,
+      status: 200,
+      url: String(url),
+      headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+      arrayBuffer: async () => mp3Bytes.buffer.slice(0),
+      blob: async () => new Blob([mp3Bytes], { type: 'audio/mpeg' })
+    };
+  };
+  env.window.fetch = mockFetch;
+  globalThis.fetch = mockFetch;
+
+  const { EMBED_VAR_KEY } = await import(`../src/core/constants.js?v=${VERSION}`);
+  const makeInitialMusicCard = (createDateStr) => ({
+    name: '重导测试角色',
+    avatar: 'reimport_hero.png',
+    create_date: createDateStr,
+    data: {
+      extensions: {
+        [EMBED_VAR_KEY]: {
+          packId: 'pack_hero_init_v1',
+          tracks: [
+            { title: '初始随卡主题曲A', mood: 'default', sourceType: 'url', url: 'https://files.catbox.moe/hero_a.mp3', isDefault: true },
+            { title: '初始随卡战斗曲B', mood: 'battle', sourceType: 'url', url: 'https://files.catbox.moe/hero_b.mp3' }
+          ]
+        }
+      }
+    }
+  });
+
+  env.stContext.characters = [
+    makeInitialMusicCard('2026-12-16 @10h 00m 00s'),
+    {
+      name: '常驻陪练角色',
+      avatar: 'stay_buddy.png',
+      create_date: '2026-12-16 @09h 00m 00s',
+      data: { extensions: {} }
+    }
+  ];
+  env.stContext.characterId = 0;
+  env.stContext.this_chid = 0;
+
+  // 预设玩家已开启免首次确认模式，直接检验导入/删歌/删卡/重导全流程歌单表现
+  const rawBackend57 = makeMemoryIdbBackend();
+  const idb57 = createIdbAdapter({ customBackend: rawBackend57, silentMemFallback: true });
+  await idb57.setSettingRaw(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115, true);
+  await idb57.setSettingRaw(
+    SETTING_KEYS.PLAYER_SETTINGS,
+    Object.assign({}, buildFactoryDefaultSettings(), { requireFirstCardUrlConfirm: false })
+  );
+
+  let ctrl = null;
+  try {
+    assert.equal(VERSION, '1.2.15');
+    ctrl = createHostController({
+      idbOptions: { customBackend: rawBackend57 },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+    await new Promise((r) => setTimeout(r, 110));
+
+    const { store, uiShell, libraryService } = ctrl.__internal;
+    const sr = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+
+    // [验收 1] 「📖 指引、说明与免责协议」文件夹位于设置页最底部最后一个 .sec 区块，总共收敛为 7 个折叠分组
+    ctrl.openModal('plot');
+    const allSettingSecs = Array.from(sr.querySelector('[data-region="body"]').children).filter((n) => n && n.classList && n.classList.contains('sec'));
+    assert.equal(allSettingSecs.length, 7, '合并 TTS 与整合底部四项说明后，设置页收敛为 7 个整洁折叠文件夹');
+    assert.equal(
+      allSettingSecs[allSettingSecs.length - 1].getAttribute('data-role'),
+      'guide-docs-master-sec',
+      '指引、说明与免责协议合集文件夹必须放在设置页最底部'
+    );
+
+    // [验收 2] 角色曲库与全局曲库开启作者模式后，均不再渲染「收藏至全局」或「加入角色音乐」按钮
+    ctrl.openModal('library');
+    store.setState({ authorMode: true });
+    uiShell.refreshUI({ forceFullBody: true });
+    assert.equal(store.getState().tracks.length, 2, '初次进入带歌角色卡应有 2 首随卡音乐');
+    assert.equal(sr.querySelector('[data-act="collect-to-global"]'), null, '角色音乐中已删除收藏至全局按钮');
+
+    store.setState({ viewScopeKey: '__GLOBAL__' });
+    await libraryService.importLocalAudioFiles([
+      { handle: null, file: Object.assign(new Blob([mp3Bytes], { type: 'audio/mpeg' }), { name: '花粥-出山.mp3' }) }
+    ]);
+    uiShell.refreshUI({ forceFullBody: true });
+    assert.equal(sr.querySelector('[data-act="add-global-track-to-char"]'), null, '全局音乐中已删除加入角色音乐按钮');
+    assert.equal(sr.querySelector('[data-act="warn-no-char-for-add"]'), null);
+
+    // [验收 3] 模拟历史存量共享本地歌曲《出山》在缓存界面：标签简短不撑破卡片，筛选本地/音乐包无批量删除按钮，右上角 🛠️+🗑️ 且删本地仅弹 1 次确认框！
+    const glbLocal = store.getState().allTracksCache.find((t) => t.title === '花粥-出山');
+    assert.ok(glbLocal);
+    await ctrl.__internal.trackRepo.saveTrackMeta({
+      id: 'cadd_legacy_chushan',
+      charKey: 'char::reimport_hero.png',
+      charName: '重导勇者',
+      title: '花粥-出山',
+      mood: 'default',
+      originType: 'local',
+      sourceType: 'local_file',
+      localFileName: glbLocal.localFileName || '花粥-出山.mp3',
+      sharedLocalRefId: glbLocal.id,
+      serverFileName: glbLocal.serverFileName,
+      serverPath: glbLocal.serverPath,
+      mime: 'audio/mpeg',
+      size: glbLocal.size
+    });
+    await libraryService.reloadViewTracks();
+
+    ctrl.openModal('cache');
+    store.setState({
+      cacheSubTab: 'role',
+      cacheRoleStorageFilter: 'local_import',
+      expandedCacheGroups: { 'char::reimport_hero.png': true }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+
+    assert.equal(sr.querySelector('[data-act="ask-delete-local-import"]'), null, '筛选本地导入后不得再出现汇总删除本地歌曲按钮');
+    const roleCacheBodyTxt = sr.querySelector('[data-role="cache-role-wrap"]').textContent;
+    assert.equal(roleCacheBodyTxt.includes('共享'), false, '缓存界面标签不得再出现任何“共享”字样');
+    assert.ok(roleCacheBodyTxt.includes('📱 本地导入 · '), '本地歌曲应直接显示真实体积标签');
+
+    // 点击全局缓存《花粥-出山》右上角的 🗑️ -> 仅弹出单步确认提示框，点「确认删除」一次即删，绝无二次弹窗！
+    store.setState({
+      cacheSubTab: 'global',
+      cacheGlobalStorageFilter: '__ALL__',
+      expandedCacheGroups: { 'glbcat::default': true }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+    const glbRowBtns = Array.from(sr.querySelectorAll('[data-role="cache-track-title-actions"] button'));
+    assert.equal(glbRowBtns.map((b) => b.textContent.trim()).join(','), '🛠️,🗑️');
+
+    const delLocalIconBtn = sr.querySelector(`[data-act="ask-delete-cache-local-track"][data-id="${glbLocal.id}"]`);
+    assert.ok(delLocalIconBtn);
+    delLocalIconBtn.click();
+
+    const singleDelModal = sr.querySelector('[data-role="delete-local-modal-single"]');
+    assert.ok(singleDelModal, '点击本地音乐垃圾桶应弹出一次风险提示框');
+    assert.equal(sr.querySelector('[data-role="delete-local-modal-step2"]'), null);
+    const execDelBtn = singleDelModal.querySelector('[data-act="execute-delete-cache-local-track"]');
+    assert.ok(execDelBtn, '单步弹窗内直接提供确认删除按钮，无需二次弹窗');
+    execDelBtn.click();
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(store.getState().activeSubModal, null, '点击确认删除后一次关闭无需二次确认');
+    assert.equal(
+      store.getState().allTracksCache.some((t) => t.id === glbLocal.id),
+      false,
+      '全局本地歌曲已被直接删除'
+    );
+
+    // [验收 4A & 4C] 复现用户反馈经典连环 Bug：
+    //   ① 先在曲库内把「重导测试角色」的角色音乐全部删光 ->
+    //   ② 再删除「重导测试角色」角色卡（甚至模拟酒馆 /api/characters/all 在 120ms 时还未刷新完的慢响应竞态！）->
+    //   ③ 角色音乐 0 残留 ->
+    //   ④ 重新导入这张初始带歌的角色卡 -> 角色音乐完整恢复 2 首随卡配乐！
+    store.setState({ viewScopeKey: null });
+    await libraryService.reloadViewTracks();
+    const heroTracksBefore = store.getState().tracks.slice();
+    assert.equal(heroTracksBefore.length, 3); // 2 首随卡 + 1 首刚刚共享测试曲
+    // 先在曲库内删掉其中 2 首，留 1 首测删卡零残留（同时也测删光后的重导恢复）
+    await libraryService.deleteSingleTrackAndCache(heroTracksBefore[0].id, false);
+    await libraryService.deleteSingleTrackAndCache(heroTracksBefore[1].id, false);
+    assert.equal(store.getState().tracks.length, 1);
+
+    // 模拟酒馆触发 CHARACTER_DELETED 时 ctx.characters 尚未异步移除第 0 项（旧版会因 aliveNow.has 误判存活而放弃清理导致音乐残留！）
+    env.eventSource.emit('character_deleted', { character: { avatar: 'reimport_hero.png', name: '重导测试角色' } });
+    await new Promise((r) => setTimeout(r, 40));
+    // 随后酒馆角色列表才真正移除该卡并切到常驻角色
+    env.stContext.characters.splice(0, 1);
+    env.stContext.characterId = 0;
+    env.window.this_chid = 0;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 120));
+
+    assert.equal(
+      store.getState().allTracksCache.some((t) => t.charKey === 'char::reimport_hero.png'),
+      false,
+      '删除角色卡后该卡残余角色音乐必须 100% 彻底清零，绝不残留'
+    );
+
+    // 现在重新导入初始带歌的「重导测试角色」并进入该卡！
+    env.stContext.characters.push(makeInitialMusicCard('2026-12-16 @23h 59m 00s'));
+    env.stContext.characterId = 1;
+    env.window.this_chid = 1;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 140));
+
+    const heroReimportedTracks = store.getState().allTracksCache.filter((t) => t.charKey === 'char::reimport_hero.png');
+    assert.equal(
+      heroReimportedTracks.length,
+      2,
+      '删歌+删卡后重新导入初始带歌角色卡，必须重新解包并完整显示 2 首随卡角色音乐'
+    );
+
+    // [验收 4B] 模拟 SillyTavern 1.12+ 浅加载（刚导入并打开新角色卡时 data.extensions 尚未水合为空，250ms 后才异步水合完成）
+    const shallowNewCard = {
+      name: '异步水合新角色',
+      avatar: 'lazy_hydrated_card.png',
+      shallow: true,
+      data: {}
+    };
+    env.stContext.characters.push(shallowNewCard);
+    env.stContext.characterId = 2;
+    env.window.this_chid = 2;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(
+      store.getState().allTracksCache.filter((t) => t.charKey === 'char::lazy_hydrated_card.png').length,
+      0,
+      '水合完成前暂为 0 首'
+    );
+
+    // 200ms 后酒馆后台完成完整角色数据水合（无额外事件发出），我们的 360ms 自动水合复核探针必须自动捕获并解包配乐！
+    shallowNewCard.shallow = false;
+    shallowNewCard.data = {
+      extensions: {
+        [EMBED_VAR_KEY]: {
+          packId: 'pack_lazy_hydrated_v1',
+          tracks: [
+            { title: '延迟水合自动现身曲', mood: 'default', sourceType: 'url', url: 'https://files.catbox.moe/lazy_ok.mp3', isDefault: true }
+          ]
+        }
+      }
+    };
+    await new Promise((r) => setTimeout(r, 420));
+    const lazyTracks = store.getState().allTracksCache.filter((t) => t.charKey === 'char::lazy_hydrated_card.png');
+    assert.equal(lazyTracks.length, 1, '角色卡异步水合完成后应自动检出并载入随卡音乐，不再出现导入新卡没歌的问题');
+    assert.equal(lazyTracks[0].title, '延迟水合自动现身曲');
+
+    // 再测试即使漏发 CHARACTER_DELETED 事件（例如外部批量删卡），存活快照对账也能自动清零已消失角色卡的残留音乐！
+    env.stContext.characters.pop(); // 静默移除 lazy_hydrated_card.png 且故意不发 character_deleted 事件
+    env.stContext.characterId = 0;
+    env.window.this_chid = 0;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 130));
+    assert.equal(
+      store.getState().allTracksCache.some((t) => t.charKey === 'char::lazy_hydrated_card.png'),
+      false,
+      '即使酒馆漏发删卡事件，存活角色快照对比也必须自动清理已消失角色卡的残留音乐'
+    );
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-58: v1.1.7 三项专项验收：
+//   1) 彻底去除“共享”字样并严格隔离角色音乐与全局音乐（全局分类筛选隐藏历史「角色卡收藏」并透明归入默认/日常、
+//      全局排序移除「相同角色卡分类排序」、全局搜索移除「仅搜角色名」、缓存页同链接歌曲各自显示真实体积无“共享 0 B”）；
+//   2) 缓存页标签统一简化为「🌐 URL缓存」（不再称“URL浏览器缓存”）；
+//   3) 角色缓存与全局缓存：清除本地音乐（🗑️）弹一次确认框，清除缓存音乐（单曲 🗑️ 或分组「清空」）免确认一键直清且保留歌单！
+// ============================================================================
+test('T07-58: v1.1.7 去除全部共享字样与跨界分类排序搜索残留、标签简化为URL缓存、角色与全局缓存清本地需确认而清缓存音乐免确认', async () => {
+  const env = installMockBrowserEnv();
+  const mp3Bytes = makeValidMp3Bytes(4096);
+  const mockFetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes('/api/files/upload')) {
+      const bodyObj = JSON.parse(init.body);
+      return { ok: true, status: 200, json: async () => ({ path: `/user/files/${bodyObj.name}` }) };
+    }
+    if (u.includes('/api/files/delete')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    if (u.includes('cloud_same.mp3') || u.includes('cloud_other.mp3') || u.includes('cloud_global.mp3') || u.includes('/user/files/')) {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : String(mp3Bytes.byteLength)) },
+        arrayBuffer: async () => mp3Bytes.buffer.slice(0)
+      };
+    }
+    return { ok: false, status: 404, text: async () => 'Not Found' };
+  };
+  env.window.fetch = mockFetch;
+  env.stContext.characters = [
+    { name: '海德', avatar: 'hyde.png', data: { extensions: {} } },
+    { name: '蔚轶', avatar: 'weiyi.png', data: { extensions: {} } }
+  ];
+  env.stContext.characterId = 0;
+  env.window.this_chid = 0;
+  env.stContext.chatId = 'hyde_chat_1';
+
+  const memBackend = makeMemoryIdbBackend();
+  let ctrl = null;
+  try {
+    ctrl = createHostController({
+      idbOptions: { customBackend: memBackend },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { store, uiShell, libraryService, playbackEngine, folderRepo } = ctrl.__internal;
+    const sr = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+
+    // 模拟历史旧版残留了一个「角色卡收藏」分类及一首归属其中的全局歌，外加海德与蔚轶都导入了同一条 URL 外链
+    await folderRepo.mutateFolderStateAtomic(
+      (draft) => {
+        draft.customFolders.push({
+          id: GLOBAL_CHAR_FAV_FOLDER_ID,
+          label: '角色卡收藏',
+          color: '#f472b6',
+          scopeKey: '__GLOBAL__',
+          keywords: ''
+        });
+      },
+      { touchCustoms: true, touchOverrides: false, touchDeletedBuiltins: false, touchCharBound: false }
+    );
+
+    // 海德导入 1 首本地歌 + 2 首 URL 歌；蔚轶导入同 URL 的歌曲
+    await libraryService.importLocalAudioFiles([
+      { handle: null, file: Object.assign(new Blob([mp3Bytes], { type: 'audio/mpeg' }), { name: '小雅鹿鸣.mp3' }) }
+    ]);
+    await libraryService.addExternalUrlTracks(
+      '云音乐_1927693811 | 默认 / 日常 | https://files.catbox.moe/cloud_same.mp3\n云音乐_1283518 | 默认 / 日常 | https://files.catbox.moe/cloud_other.mp3',
+      '',
+      'default'
+    );
+    const hydeTracks = store.getState().tracks.slice();
+    for (const ht of hydeTracks) {
+      if (ht.url) await playbackEngine.playTrack(ht, '手动点播', { forceReplay: true });
+    }
+
+    // 切到蔚轶导入同一条 URL 链接
+    env.stContext.characterId = 1;
+    env.window.this_chid = 1;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 80));
+    await libraryService.addExternalUrlTracks(
+      '云音乐_1927693811 | 默认 / 日常 | https://files.catbox.moe/cloud_same.mp3',
+      '',
+      'default'
+    );
+    await playbackEngine.playTrack(store.getState().tracks[0], '手动点播', { forceReplay: true });
+
+    // 切回海德，并向全局音乐写入一首旧 mood === GLOBAL_CHAR_FAV_FOLDER_ID 的外链歌
+    env.stContext.characterId = 0;
+    env.window.this_chid = 0;
+    env.eventSource.emit('chat_id_changed');
+    await new Promise((r) => setTimeout(r, 80));
+    store.setState({ viewScopeKey: '__GLOBAL__' });
+    await libraryService.addExternalUrlTracks('全局旧收藏曲 | 默认 / 日常 | https://files.catbox.moe/cloud_global.mp3', '', 'default');
+    await libraryService.reloadViewTracks();
+    const glbTrk = store.getState().tracks[0];
+    await ctrl.__internal.trackRepo.updateTrackMeta(glbTrk.id, (rec) => {
+      rec.mood = GLOBAL_CHAR_FAV_FOLDER_ID;
+    });
+    await playbackEngine.playTrack(glbTrk, '手动点播', { forceReplay: true });
+    await libraryService.reloadViewTracks();
+
+    // [验收 1] 全局曲库分类下拉框、排序菜单、搜索范围筛选器均彻底清除角色卡交叉残留
+    ctrl.openModal('library');
+    store.setState({ viewScopeKey: '__GLOBAL__', openDropdownKey: 'folder' });
+    uiShell.refreshUI({ forceFullBody: true });
+    const folderMenuTxt = sr.querySelector('.folder-sel .cdrop-menu').textContent;
+    assert.equal(folderMenuTxt.includes('角色卡收藏'), false, '全局分类筛选下拉框不得再出现“角色卡收藏”');
+    const trackBadgeTxt = sr.querySelector('[data-role="track-sub-badges"]').textContent;
+    assert.equal(trackBadgeTxt.includes('角色卡收藏'), false, '历史旧收藏分类曲目标签应自动归入默认/日常，不再显示角色卡收藏');
+    assert.ok(trackBadgeTxt.includes('默认 / 日常'));
+
+    store.setState({ openDropdownKey: 'global-sort' });
+    uiShell.refreshUI({ forceFullBody: true });
+    const glbSortTxt = sr.querySelector('.sort-dd .cdrop-menu').textContent;
+    assert.equal(glbSortTxt.includes('角色卡'), false, '全局排序菜单不得再包含“相同角色卡分类排序”');
+
+    const searchModeOpts = Array.from(sr.querySelectorAll('[data-role="search-mode"] option')).map((o) => o.textContent.trim());
+    assert.equal(searchModeOpts.includes('仅搜角色名'), false, '全局搜索范围不得再包含“仅搜角色名”');
+    assert.equal(
+      sr.querySelector('[data-role="search-input"]').getAttribute('placeholder').includes('角色名'),
+      false,
+      '全局搜索输入框占位提示不得再包含“角色名”'
+    );
+
+    // [验收 2 & 3] 缓存页：无“共享”字样、标签叫「🌐 URL缓存」、清缓存音乐（单曲🗑️与分组清空）免确认直清、清本地音乐弹确认框
+    ctrl.openModal('cache');
+    store.setState({
+      cacheSubTab: 'role',
+      expandedCacheGroups: { 'char::hyde.png': true, 'char::weiyi.png': true }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+
+    const roleWrapTxt = sr.querySelector('[data-role="cache-role-wrap"]').textContent;
+    assert.equal(roleWrapTxt.includes('共享'), false, '缓存界面严禁再出现“共享”或“共享 0 B”字样');
+    assert.equal(roleWrapTxt.includes('URL浏览器缓存'), false, '缓存标签不得再叫“URL浏览器缓存”');
+    assert.ok(roleWrapTxt.includes('🌐 URL缓存 · '), '已缓存 URL 歌曲标签应直接显示“🌐 URL缓存 · 体积”');
+
+    // 点单首 URL 缓存歌曲（云音乐_1927693811）右上角的 🗑️ -> 免确认直接清除该首 URL 缓存，歌曲链接保留！
+    const hydeSameUrlTrk = store.getState().allTracksCache.find(
+      (t) => t.charKey === 'char::hyde.png' && t.title === '云音乐_1927693811'
+    );
+    assert.ok(hydeSameUrlTrk && hydeSameUrlTrk.browserCached);
+    const clearSingleUrlBtn = sr.querySelector(`[data-act="clear-cache-url-track"][data-id="${hydeSameUrlTrk.id}"]`);
+    assert.ok(clearSingleUrlBtn, 'URL 歌曲右上角垃圾桶应为免确认直清按钮');
+    clearSingleUrlBtn.click();
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(store.getState().activeSubModal, null, '清除单首 URL 缓存音乐不得弹窗确认');
+    assert.equal(store.getState().confirmingKey, '', '清除单首 URL 缓存音乐不得出现二次行内确认');
+    const hydeSameAfter = store.getState().allTracksCache.find((t) => t.id === hydeSameUrlTrk.id);
+    assert.ok(hydeSameAfter, '清除 URL 缓存后曲库中的歌曲链接必须完好保留');
+    assert.equal(hydeSameAfter.browserCached, false, '单首 URL 缓存已被一键直清');
+
+    // 点海德角色分组标题上的「清空」-> 免确认直接清空海德剩余 URL 缓存！
+    const hydeGrpClearBtn = sr.querySelector('.cache-clear-grp-btn[data-act="exec-clear-cache-group"][data-ckey="char::hyde.png"]');
+    assert.ok(hydeGrpClearBtn);
+    hydeGrpClearBtn.click();
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(store.getState().activeSubModal, null, '角色分组清空 URL 缓存不得弹窗确认');
+    const hydeOtherAfter = store.getState().allTracksCache.find(
+      (t) => t.charKey === 'char::hyde.png' && t.title === '云音乐_1283518'
+    );
+    assert.equal(hydeOtherAfter.browserCached, false, '角色分组内剩余 URL 缓存已免确认清空');
+
+    // 点海德本地歌曲（小雅鹿鸣）右上角的 🗑️ -> 必须弹出确认提示框（未点确认前不误删）！
+    const hydeLocalTrk = store.getState().allTracksCache.find(
+      (t) => t.charKey === 'char::hyde.png' && t.title === '小雅鹿鸣'
+    );
+    assert.ok(hydeLocalTrk);
+    sr.querySelector(`[data-act="ask-delete-cache-local-track"][data-id="${hydeLocalTrk.id}"]`).click();
+    assert.ok(sr.querySelector('[data-role="delete-local-modal-single"]'), '清除本地音乐必须弹出确认框');
+    assert.equal(
+      store.getState().allTracksCache.some((t) => t.id === hydeLocalTrk.id),
+      true,
+      '未点击确认前本地音乐绝不提前删除'
+    );
+    sr.querySelector('[data-act="close-submodal"]').click();
+
+    // 切到全局缓存：点全局分类「清空」同样免确认一键清空 URL 缓存
+    store.setState({ cacheSubTab: 'global', expandedCacheGroups: { 'glbcat::default': true } });
+    uiShell.refreshUI({ forceFullBody: true });
+    const glbGrpClearBtn = sr.querySelector('.cache-clear-grp-btn[data-act="exec-clear-cache-group"][data-fid="default"]');
+    assert.ok(glbGrpClearBtn);
+    glbGrpClearBtn.click();
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(store.getState().activeSubModal, null, '全局缓存清空 URL 缓存同样免确认');
+    const glbAfter = store.getState().allTracksCache.find((t) => t.id === glbTrk.id);
+    assert.equal(glbAfter.browserCached, false, '全局分类 URL 缓存已免确认清空');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-59: v1.1.8 打包导出界面文案精简验收：
+//   1) 作者专区「当前卡片写入状态」删去“几乎零额外体积”字样；
+//   2) 写入按钮文案由“仅打包写入当前角色卡”精简为“📌 仅写入当前角色卡”（保留“📦 打包并导出角色卡”）；
+//   3) 音乐包导入导出区域共 6 个按钮全部对齐无前置符号（「导出当前角色音乐」「导入到当前角色音乐」去掉 📤 / 📥 符号）。
+// ============================================================================
+test('T07-59: v1.1.8 打包导出页删去几乎零额外体积、仅写入当前角色卡改名、音乐包导入导出首行按钮去除前置符号验收', async () => {
+  const env = installMockBrowserEnv();
+  env.stContext.characters = [
+    { name: '打包文案角色', avatar: 'pack_text_card.png', data: { extensions: {} } }
+  ];
+  env.stContext.characterId = 0;
+  env.window.this_chid = 0;
+  env.stContext.chatId = 'pack_text_chat_1';
+
+  const mockFetch = async (url) => {
+    if (String(url).includes('/api/characters/merge-attributes')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    return { ok: false, status: 404, text: async () => 'Not Found' };
+  };
+  env.window.fetch = mockFetch;
+
+  let ctrl = null;
+  try {
+    ctrl = createHostController({
+      idbOptions: { customBackend: makeMemoryIdbBackend() },
+      fetchFn: mockFetch
+    });
+    await ctrl.init();
+
+    const { uiShell, libraryService, cardBundleService } = ctrl.__internal;
+    const sr = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+
+    await libraryService.addExternalUrlTracks(
+      '外链测试曲 | 默认 / 日常 | https://files.catbox.moe/pack_v118.mp3',
+      '',
+      'default'
+    );
+    const bundledOk = await cardBundleService.bundleIntoCharacterCard();
+    assert.equal(bundledOk, true);
+
+    ctrl.openModal('pack');
+    uiShell.refreshUI({ forceFullBody: true });
+
+    const overviewBoxTxt = sr.querySelector('[data-role="author-pack-char-overview"]').textContent;
+    assert.ok(overviewBoxTxt.includes('已写入 1 首随卡配乐'), '应显示已写入曲数状态');
+    assert.equal(overviewBoxTxt.includes('几乎零额外体积'), false, '当前卡片写入状态不得再包含“几乎零额外体积”');
+
+    const bundleExportBtnTxt = sr.querySelector('[data-act="bundle-export-trigger"]').textContent.trim();
+    assert.ok(bundleExportBtnTxt.includes('写入歌曲并打包导出角色卡'), '作者专区保留唯一主按钮“写入歌曲并打包导出角色卡”');
+    assert.equal(sr.querySelector('[data-act="bundle-card"]'), null, '已移除“仅写入当前角色卡”按钮');
+    assert.ok(
+      sr.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]'),
+      '卡内已写入配乐时显示“清除已写入的随卡配乐”按钮'
+    );
+
+    const expCharTxt = sr.querySelector('[data-act="export-char-pack"]').textContent.trim();
+    const expGlobalTxt = sr.querySelector('[data-act="export-global-pack"]').textContent.trim();
+    const expAllTxt = sr.querySelector('[data-act="export-all"]').textContent.trim();
+    const impCharTxt = sr.querySelector('[data-act="import-pack-char"]').textContent.trim();
+    const impGlobalTxt = sr.querySelector('[data-act="import-pack-global"]').textContent.trim();
+    const impKeepTxt = sr.querySelector('[data-act="import-pack-keep"]').textContent.trim();
+
+    assert.equal(expCharTxt, '导出当前角色音乐', '导出首键已去掉 📤 符号');
+    assert.equal(expGlobalTxt, '导出全局音乐');
+    assert.equal(expAllTxt, '导出全酒馆完整备份');
+    assert.equal(impCharTxt, '导入到当前角色音乐', '导入首键已去掉 📥 符号');
+    assert.equal(impGlobalTxt, '导入到全局音乐');
+    assert.equal(impKeepTxt, '恢复全酒馆完整备份');
+  } finally {
+    if (ctrl) ctrl.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-60: v1.1.9 全局代码自检四项工程优化全链路验证：
+//   1) 酒馆冷启动懒加载首卡（CHARACTER_FIRST_LOAD 阶段 ctx.characters 仅 1 张卡）绝不误清其他未加载角色的配乐，
+//      待 APP_READY 全量角色表就绪后精准清理真正离线删除的角色卡配乐；
+//   2) 音乐包导出与导入彻底剔除退役「角色卡收藏」分类与废弃字段，旧音乐包导入到角色卡时平滑归入「默认 / 日常」不冒出旧分类；
+//   3) 桌面端 Escape 键逐层关闭（下拉框 -> 子弹窗 -> 行内确认 -> 主面板 -> 迷你条），且后台 document.hidden 时 DOM 观察器零唤醒延迟至回前台刷新；
+//   4) 全部 48 模块零死分支、零未使用导入，destroy() 后监听器零残留。
+// ============================================================================
+test('T07-60: v1.1.9 冷启动首卡懒加载防误清与APP_READY精准对账、音乐包导入导出剔除退役收藏分类、Escape逐层关闭与后台观察器休眠验收', async () => {
+  const env = installMockBrowserEnv();
+  const memBackend = makeMemoryIdbBackend();
+  const mockFetch = async () => ({ ok: false, status: 404, text: async () => 'Not Found' });
+  env.window.fetch = mockFetch;
+
+  // 第一阶段：建立包含 3 张角色卡（alice、bob、offline_deleted）的持久化库与 KNOWN_SEEN_CHAR_KEYS
+  env.stContext.characters = [
+    { name: '爱丽丝', avatar: 'alice.png', data: { extensions: {} } },
+    { name: '鲍勃', avatar: 'bob.png', data: { extensions: {} } },
+    { name: '离线被删角色', avatar: 'offline_deleted.png', data: { extensions: {} } }
+  ];
+  env.stContext.characterId = 0;
+  env.window.this_chid = 0;
+  env.stContext.chatId = 'alice_boot_1';
+
+  let ctrl1 = createHostController({
+    idbOptions: { customBackend: memBackend },
+    fetchFn: mockFetch
+  });
+  await ctrl1.init();
+  await ctrl1.__internal.libraryService.addExternalUrlTracks(
+    '爱丽丝主题曲 | 默认 / 日常 | https://files.catbox.moe/alice_119.mp3',
+    '',
+    'default'
+  );
+  env.stContext.characterId = 1;
+  env.window.this_chid = 1;
+  env.eventSource.emit('chat_id_changed');
+  await new Promise((r) => setTimeout(r, 110));
+  await ctrl1.__internal.libraryService.addExternalUrlTracks(
+    '鲍勃主题曲 | 默认 / 日常 | https://files.catbox.moe/bob_119.mp3',
+    '',
+    'default'
+  );
+  env.stContext.characterId = 2;
+  env.window.this_chid = 2;
+  env.eventSource.emit('chat_id_changed');
+  await new Promise((r) => setTimeout(r, 110));
+  await ctrl1.__internal.libraryService.addExternalUrlTracks(
+    '离线待删曲 | 默认 / 日常 | https://files.catbox.moe/gone_119.mp3',
+    '',
+    'default'
+  );
+  ctrl1.destroy();
+
+  // 第二阶段：模拟网页刷新冷启动！CHARACTER_FIRST_LOAD 阶段酒馆仅先把 alice.png 1 张卡放进 ctx.characters（bob 尚未加载完！）
+  env.stContext.characters = [
+    { name: '爱丽丝', avatar: 'alice.png', data: { extensions: {} } }
+  ];
+  env.stContext.characterId = 0;
+  env.window.this_chid = 0;
+
+  let ctrl2 = null;
+  try {
+    ctrl2 = createHostController({
+      idbOptions: { customBackend: memBackend },
+      fetchFn: mockFetch
+    });
+    await ctrl2.init();
+    env.eventSource.emit('character_first_load');
+    await new Promise((r) => setTimeout(r, 120));
+
+    // 关键断言：冷启动全量角色表尚未就绪前，尚未加载进 ctx.characters 的 bob.png 配乐必须 100% 完好无损！
+    const tracksDuringLazyBoot = await ctrl2.__internal.trackRepo.getAllTracks();
+    assert.equal(
+      tracksDuringLazyBoot.some((t) => t.charKey === 'char::bob.png' && t.title === '鲍勃主题曲'),
+      true,
+      '冷启动懒加载首卡窗口期内，尚未加载出来的其他角色卡配乐绝不能被误判为已删卡而误清'
+    );
+
+    // 1 秒后酒馆完成 /api/characters/all 全量加载（包含 alice 与 bob，而 offline_deleted 确实已被删）并触发 app_ready！
+    env.stContext.characters = [
+      { name: '爱丽丝', avatar: 'alice.png', data: { extensions: {} } },
+      { name: '鲍勃', avatar: 'bob.png', data: { extensions: {} } }
+    ];
+    env.eventSource.emit('app_ready');
+    await new Promise((r) => setTimeout(r, 150));
+
+    const tracksAfterAppReady = await ctrl2.__internal.trackRepo.getAllTracks();
+    assert.equal(
+      tracksAfterAppReady.some((t) => t.charKey === 'char::bob.png' && t.title === '鲍勃主题曲'),
+      true,
+      'APP_READY 全量角色表就绪后，存活角色 bob.png 的配乐完好保留'
+    );
+    assert.equal(
+      tracksAfterAppReady.some((t) => t.charKey === 'char::offline_deleted.png'),
+      false,
+      'APP_READY 全量角色表就绪后，真正已消失的 offline_deleted.png 残留配乐被自动精准清零'
+    );
+
+    // [验收 2] 音乐包导出与导入彻底剥离退役「角色卡收藏」分类及旧字段
+    const { store, uiShell, libraryService, musicPackService, folderRepo, trackRepo } = ctrl2.__internal;
+    await folderRepo.mutateFolderStateAtomic(
+      (draft) => {
+        draft.customFolders.push({
+          id: GLOBAL_CHAR_FAV_FOLDER_ID,
+          label: '角色卡收藏',
+          color: '#f472b6',
+          scopeKey: '__GLOBAL__',
+          keywords: ''
+        });
+      },
+      { touchCustoms: true, touchOverrides: false, touchDeletedBuiltins: false, touchCharBound: false }
+    );
+    store.setState({ viewScopeKey: '__GLOBAL__' });
+    await libraryService.addExternalUrlTracks('旧版全局收藏歌 | 默认 / 日常 | https://files.catbox.moe/legacy_fav_119.mp3', '', 'default');
+    const glbAdded = (await trackRepo.getTracksByChar('__GLOBAL__'))[0];
+    await trackRepo.updateTrackMeta(glbAdded.id, (rec) => {
+      rec.mood = GLOBAL_CHAR_FAV_FOLDER_ID;
+      rec.favOriginTrackId = 'old_char_trk_1';
+      rec.favFromCharName = '旧角色';
+    });
+
+    const expRes = await musicPackService.exportMusicPack('global', { embedLocalFiles: false });
+    assert.ok(expRes && expRes.ok && expRes.blob);
+    const exportedJsonStr = await expRes.blob.text();
+    assert.equal(exportedJsonStr.includes('角色卡收藏'), false, '导出的音乐包 JSON 不得再携带已退役的“角色卡收藏”分类');
+    assert.equal(exportedJsonStr.includes('favOriginTrackId'), false, '导出的音乐包 JSON 不得再携带废弃的 favOriginTrackId 字段');
+
+    // 即使玩家手头有一份旧版本导出的含「角色卡收藏」的 .bgmpack.json，点「导入到当前角色音乐」也必须自动归入默认/日常，绝不在角色分类中冒出「角色卡收藏」！
+    const legacyBgmPackPayload = JSON.stringify({
+      signature: 'ST_BGM_STUDIO_PACK',
+      version: '1.1.0',
+      mode: 'global',
+      customFolders: [
+        { id: GLOBAL_CHAR_FAV_FOLDER_ID, label: '角色卡收藏', color: '#f472b6', scopeKey: '__GLOBAL__', keywords: '' }
+      ],
+      tracks: [
+        {
+          layer: 'bgm',
+          charKey: '__GLOBAL__',
+          title: '旧备份导入角色歌',
+          mood: GLOBAL_CHAR_FAV_FOLDER_ID,
+          sourceType: 'url',
+          url: 'https://files.catbox.moe/legacy_import_to_char.mp3',
+          favOriginTrackId: 'old_1',
+          favFromCharName: '旧卡'
+        }
+      ]
+    });
+    const legacyFile = Object.assign(new Blob([legacyBgmPackPayload], { type: 'application/json' }), {
+      name: 'legacy_global.bgmpack.json'
+    });
+    store.setState({ viewScopeKey: null });
+    const impCnt = await musicPackService.importMusicPackFile(legacyFile, 'char');
+    assert.equal(impCnt, 1);
+    await libraryService.reloadViewTracks();
+    const aliceTracksNow = store.getState().tracks;
+    const importedTrack = aliceTracksNow.find((t) => t.title === '旧备份导入角色歌');
+    assert.ok(importedTrack);
+    assert.equal(importedTrack.mood, 'default', '旧音乐包中的角色卡收藏曲目导入角色曲库时应自动归入 default');
+    const aliceFolders = store.getState().allFolders.filter((f) => f.scopeKey === 'char::alice.png');
+    assert.equal(
+      aliceFolders.some((f) => f.label === '角色卡收藏' || String(f.id).includes('cf_char_favorites')),
+      false,
+      '导入旧音乐包绝不在角色曲库中生成“角色卡收藏”自定义分类'
+    );
+
+    // [验收 3] 验证桌面端 Escape 键逐层收起（下拉菜单 -> 子弹窗 -> 主面板）
+    ctrl2.openModal('library');
+    store.setState({
+      openDropdownKey: 'folder',
+      activeSubModal: { type: 'reset_confirm' }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+
+    const fireEscape = () => {
+      env.window.dispatchEvent({
+        type: 'keydown',
+        key: 'Escape',
+        defaultPrevented: false,
+        stopPropagation() {
+          this._propagationStopped = true;
+        },
+        preventDefault() {
+          this.defaultPrevented = true;
+        }
+      });
+    };
+
+    fireEscape();
+    assert.equal(store.getState().openDropdownKey, '', '第 1 次按 Esc 优先收起打开的下拉框');
+    assert.ok(store.getState().activeSubModal, '此时子弹窗仍保持，未越级全关');
+
+    fireEscape();
+    assert.equal(store.getState().activeSubModal, null, '第 2 次按 Esc 关闭子弹窗');
+    assert.equal(store.getState().modalOpen, true, '此时主面板仍保持打开');
+
+    fireEscape();
+    assert.equal(store.getState().modalOpen, false, '第 3 次按 Esc 关闭主面板');
+
+    // [验收 4] 验证 document.hidden 后台期间 chat-chip-decorator 零 DOM 扫描延迟装饰，切回前台一次性触发补齐
+    store.updateSettings({ tagDisplayMode: 'card' });
+    const chatEl = env.document.getElementById('chat');
+    const mesDiv = env.document.createElement('div');
+    mesDiv.className = 'mes';
+    mesDiv.setAttribute('mesid', '0');
+    const mesText = env.document.createElement('div');
+    mesText.className = 'mes_text';
+    mesText.appendChild(env.document.createTextNode('夜风拂过庭院 [BGM: 欢快]'));
+    mesDiv.appendChild(mesText);
+    chatEl.appendChild(mesDiv);
+
+    let domScanCalls = 0;
+    const origQsa = env.document.querySelectorAll.bind(env.document);
+    env.document.querySelectorAll = (sel) => {
+      if (sel === '#chat .mes_text') domScanCalls++;
+      return origQsa(sel);
+    };
+
+    const standaloneDecorator = createChatChipDecorator({
+      store,
+      getEffectivePoolAsync: async () => [],
+      findTrackByWantedTag: () => null,
+      playTrack: async () => {},
+      stopPlayback: () => {}
+    });
+    standaloneDecorator.mount();
+    try {
+      domScanCalls = 0;
+      env.document.hidden = true;
+      standaloneDecorator.decorateChatMessageTags(false);
+      assert.equal(
+        domScanCalls,
+        0,
+        '浏览器处于后台隐藏态（document.hidden=true）时零次查询扫描聊天楼层 DOM'
+      );
+
+      env.document.hidden = false;
+      env.document.dispatchEvent({ type: 'visibilitychange' });
+      assert.equal(
+        domScanCalls,
+        1,
+        '切回前台触发 visibilitychange 后自动执行一次性楼层扫描补齐'
+      );
+    } finally {
+      standaloneDecorator.destroy();
+      env.document.querySelectorAll = origQsa;
+    }
+  } finally {
+    if (ctrl2) ctrl2.destroy();
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// T07-61: v1.2.5 删歌联动角色卡自动瘦身 + 作者专区单键极简 + 后台标签页防偷播/防双播/关插件秒停 + 新手指引第五步高亮验收
+// ============================================================================
+test('T07-61: v1.2.5 删歌联动角色卡自动瘦身、作者专区单键与按需显隐、后台隐藏防偷播/防双播/关插件秒停及指引第五步验收', async () => {
+  const sharedServer = createSharedTavernServer();
+  const memBackend = makeMemoryIdbBackend();
+  const env = installMockBrowserEnv({
+    characters: [
+      { name: '爱丽丝', avatar: 'alice.png', data: { extensions: {} } }
+    ],
+    characterId: 0
+  });
+  let ctrl1 = null;
+  let ctrl2 = null;
+  let ctrlEmpty = null;
+  let ctrlDelTest = null;
+  try {
+    assert.equal(VERSION, '1.2.15');
+    ctrl1 = createHostController({
+      idbOptions: { customBackend: memBackend },
+      fetchFn: sharedServer.fetchFn
+    });
+    await ctrl1.init();
+
+    const { store, uiShell } = ctrl1.__internal;
+    ctrl1.openPrimarySurface();
+    assert.equal(store.getState().modalOpen, true);
+    assert.deepEqual(store.getState().activeSubModal, { type: 'onboarding', step: 0 });
+
+    const hostEl = env.document.getElementById(ROOT_HOST_ID);
+    let obModal = hostEl.shadowRoot.querySelector('[data-role="onboarding-guide-modal"]');
+    assert.ok(obModal);
+
+    // 第 1 步：听歌 —— “写卡作者”使用 .ob-em 微加深色号，“用户可以随时自定义。”
+    assert.equal(obModal.querySelector('.ob-em').textContent, '写卡作者');
+    assert.equal(obModal.textContent.includes('这张角色卡专属的歌，写卡作者也可以在这里导入歌曲~'), true);
+    assert.equal(obModal.textContent.includes('所有卡都可以听的通用歌曲，用户可以随时自定义。'), true);
+
+    // 第 2 步：导入 —— “上传手机或电脑里的音乐文件...”，“推荐”使用 .ob-em 微加深色号
+    obModal.querySelector('[data-act="onboarding-next"]').click();
+    obModal = hostEl.shadowRoot.querySelector('[data-role="onboarding-guide-modal"]');
+    assert.equal(obModal.textContent.includes('上传手机或电脑里的音乐文件，没网也能听。'), true);
+    assert.equal(obModal.textContent.includes('粘贴音乐链接，缓存至浏览器，写卡作者推荐用这个哦~'), true);
+    assert.equal(obModal.querySelector('.ob-em').textContent, '推荐');
+
+    // 第 3 步：作者模式 —— 仅保留第一条蓝色“点开后可编辑管理歌曲”，不再显示第二条橘色项
+    obModal.querySelector('[data-act="onboarding-next"]').click();
+    obModal = hostEl.shadowRoot.querySelector('[data-role="onboarding-guide-modal"]');
+    assert.equal(obModal.querySelector('[data-role="ob-guide-svg"]').getAttribute('data-dash-count'), '1');
+    assert.equal(obModal.querySelectorAll('.ob-legend-row').length, 1);
+    assert.equal(obModal.textContent.includes('点开后可编辑管理歌曲'), true);
+    assert.equal(obModal.querySelectorAll('.ob-legend-row.tone-b').length, 0);
+
+    // 第 4 步：缓存 —— 小锤子改为“一键跳回歌曲进行编辑”
+    obModal.querySelector('[data-act="onboarding-next"]').click();
+    obModal = hostEl.shadowRoot.querySelector('[data-role="onboarding-guide-modal"]');
+    assert.equal(obModal.textContent.includes('一键跳回歌曲进行编辑'), true);
+    assert.equal(obModal.textContent.includes('清除歌曲缓存或文件'), true);
+
+    // 第 5 步：打包 —— 缩略图顶部「📌 作者专区」高亮、仅单颗打包按钮，本地歌打包文案更新
+    obModal.querySelector('[data-act="onboarding-next"]').click();
+    obModal = hostEl.shadowRoot.querySelector('[data-role="onboarding-guide-modal"]');
+    const step5AuthorHd = obModal.querySelector('[data-role="ob-step5-author-hd"]');
+    assert.ok(step5AuthorHd && step5AuthorHd.textContent === '📌 作者专区', '第五步缩略图顶部「📌 作者专区」独立高亮');
+    assert.equal(obModal.textContent.includes('仅写入当前角色卡'), false, '第五步缩略图同步移除已删的仅写入按钮');
+    assert.equal(obModal.textContent.includes('只写入链接，角色卡依旧轻巧，写卡作者推荐用这个哦~'), true);
+    assert.equal(obModal.textContent.includes('把歌曲文件塞进卡里，但导出后角色卡会变大很多。'), true);
+
+    hostEl.shadowRoot.querySelector('[data-act="onboarding-finish"]').click();
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(store.getState().activeSubModal, null);
+
+    // 验证随卡打包/导出检测到本地歌曲的弹窗中，清晰提示 PNG 卡体积翻约 3.5 倍（而独立音乐包导出弹窗不误加 PNG 角色卡字样）
+    store.setState({
+      activeSubModal: {
+        type: 'local_embed',
+        kind: 'card_bundle_and_export',
+        items: [{ id: 't1', title: '测试本地歌', bytes: 3145728, readable: true }],
+        totalBytes: 3145728,
+        unreadableCount: 0
+      }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+    const pngTip = hostEl.shadowRoot.querySelector('[data-role="local-embed-png-inflate-tip"]');
+    assert.ok(pngTip, '角色卡打包导出检测到本地歌时必须显示 PNG 体积翻倍简明提示');
+    assert.equal(pngTip.textContent.includes('3.5倍'), true);
+
+    store.setState({
+      activeSubModal: {
+        type: 'local_embed',
+        kind: 'music_pack',
+        items: [{ id: 't1', title: '测试本地歌', bytes: 3145728, readable: true }],
+        totalBytes: 3145728,
+        unreadableCount: 0
+      }
+    });
+    uiShell.refreshUI({ forceFullBody: true });
+    assert.equal(hostEl.shadowRoot.querySelector('[data-role="local-embed-png-inflate-tip"]'), null);
+    store.setState({ activeSubModal: null });
+    ctrl1.destroy();
+    ctrl1 = null;
+
+    // 验证第二次刷新酒馆后立即点开新手指引绝不闪退
+    ctrl2 = createHostController({
+      idbOptions: { customBackend: memBackend },
+      fetchFn: sharedServer.fetchFn
+    });
+    await ctrl2.init();
+    ctrl2.openModal('plot');
+    const sr2 = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+    sr2.querySelector('[data-act="toggle-setting-sec"][data-skey="guide_docs"]').click();
+    sr2.querySelector('[data-act="open-onboarding-guide"]').click();
+    env.eventSource.emit('app_ready');
+    env.eventSource.emit('chat_id_changed', 'alice_chat_after_refresh');
+    await new Promise((r) => setTimeout(r, 1100));
+    assert.deepEqual(ctrl2.__internal.store.getState().activeSubModal, { type: 'onboarding', step: 0 });
+
+    // [v1.2.5 验收 A] 干净卡隐藏「清除已写入的随卡配乐」，写入后自动出现；在曲库删歌后角色卡扩展字段自动同步瘦身清零！
+    ctrl2.__internal.store.setState({ activeSubModal: null });
+    ctrl2.openModal('pack');
+    ctrl2.__internal.uiShell.refreshUI({ forceFullBody: true });
+    assert.equal(
+      sr2.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]'),
+      null,
+      '未写入随卡配乐的干净角色卡不显示瘦身清除按钮'
+    );
+
+    await ctrl2.__internal.libraryService.addExternalUrlTracks(
+      '随卡联动曲A | 默认 / 日常 | https://files.catbox.moe/slim_a.mp3\n随卡联动曲B | 默认 / 日常 | https://files.catbox.moe/slim_b.mp3',
+      '',
+      'default'
+    );
+    const packOk = await ctrl2.__internal.cardBundleService.bundleIntoCharacterCard();
+    assert.equal(packOk, true);
+    ctrl2.__internal.uiShell.refreshUI({ forceFullBody: true });
+    assert.ok(
+      sr2.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]'),
+      '角色卡存在内嵌配乐时自动显示瘦身清除按钮'
+    );
+    assert.equal(env.stContext.characters[0].data.extensions.__st_bgm_embedded_pack__.tracks.length, 2);
+
+    const charTrks = await ctrl2.__internal.trackRepo.getTracksByChar('char::alice.png', '');
+    const trkA = charTrks.find((t) => t.title === '随卡联动曲A');
+    const trkB = charTrks.find((t) => t.title === '随卡联动曲B');
+    await ctrl2.__internal.libraryService.deleteSingleTrackAndCache(trkA.id, false);
+    assert.equal(
+      env.stContext.characters[0].data.extensions.__st_bgm_embedded_pack__.tracks.length,
+      1,
+      '在曲库删除其中 1 首角色歌后，角色卡内嵌配乐自动同步剔除该曲瘦身'
+    );
+    await ctrl2.__internal.libraryService.deleteSingleTrackAndCache(trkB.id, false);
+    assert.equal(
+      env.stContext.characters[0].data.extensions.__st_bgm_embedded_pack__,
+      undefined,
+      '将角色曲库最后一首歌删空后，角色卡内嵌配乐扩展字段自动彻底清空还原轻量卡'
+    );
+    ctrl2.__internal.uiShell.refreshUI({ forceFullBody: true });
+    assert.equal(
+      sr2.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]'),
+      null,
+      '自动瘦身清空后瘦身按钮再次自动隐藏'
+    );
+    ctrl2.destroy();
+    ctrl2 = null;
+
+    // [v1.2.5 验收 B] Bug 1 & Bug 3 回归：手机浏览器后台恢复未打开的酒馆标签页（document.hidden=true）绝不偷跑放歌，点进酒馆（hidden=false）才起播；酒馆扩展管理器停用插件瞬间 0ms 停音销毁
+    await ctrl1_seedTrackForBgBoot(memBackend);
+    env.document.hidden = true;
+    env.document.visibilityState = 'hidden';
+    ctrl2 = createHostController({
+      idbOptions: { customBackend: memBackend },
+      fetchFn: sharedServer.fetchFn
+    });
+    await ctrl2.init();
+    env.eventSource.emit('app_ready');
+    await new Promise((r) => setTimeout(r, 260));
+    assert.equal(ctrl2.__internal.store.getState().isPlaying, false, 'Bug 1 修复：酒馆处于未打开的后台标签页时绝不抢先放音乐');
+    assert.equal(ctrl2.__internal.playbackEngine.isWantPlaying(), false, 'Bug 1 修复：后台隐藏冷启动期间 wantPlaying 保持 false');
+
+    // 用户从浏览器历史记录点进酒馆页面（变为前台可见）-> 立即无缝起播
+    env.document.hidden = false;
+    env.document.visibilityState = 'visible';
+    env.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(
+      Boolean(ctrl2.__internal.store.getState().isPlaying || ctrl2.__internal.playbackEngine.isWantPlaying()),
+      true,
+      '用户真正切入酒馆标签页后立即唤醒启动自播'
+    );
+
+    // [v1.2.6 验收 C] 个人 URL 导入失败原因展示（全失败保留输入并展示红字原因、部分失败导入有效项并仅留失败项展示原因）+ 设置页五开关顺序与分组命名校验
+    ctrl2.openModal('plot');
+    ctrl2.__internal.store.setState({ expandedSettingSecs: { appearance: true, playback: true, ext_update: true, guide_docs: true } });
+    ctrl2.__internal.uiShell.refreshUI({ forceFullBody: true });
+    const srCheck = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+    const setBodyHtml = srCheck.querySelector('[data-region="body"]').textContent;
+    assert.equal(setBodyHtml.includes('▶️ 播放、语音与缓存'), true, 'TTS 已合并入播放、语音与缓存文件夹');
+    assert.equal(setBodyHtml.includes('🎙️ TTS 语音自动闪避'), false, '独立的旧 TTS 文件夹已移除');
+    assert.equal(setBodyHtml.includes('检测插件更新与说明书'), false, '更新文件夹已移除“与说明书”字样');
+    assert.equal(setBodyHtml.includes('📖 新手指引与说明书'), true, '底部四项帮助文档文件夹已命名为新手指引与说明书');
+    assert.equal(setBodyHtml.includes('指引、说明与免责协议'), false, '旧底部文件夹名已替换');
+
+    // 校验外观与悬浮窗中 5 个开关的严格顺序：1.歌曲数量 -> 2.悬浮图标 -> 3.魔法棒入口 -> 4.切歌气泡 -> 5.QR助手快捷按键
+    const switchKeysInOrder = Array.from(srCheck.querySelectorAll('[data-cswitch]')).map((n) => n.getAttribute('data-cswitch'));
+    const idxCount = switchKeysInOrder.indexOf('showLibraryScopeCount');
+    const idxOrb = switchKeysInOrder.indexOf('showFloatingOrb');
+    const idxWand = switchKeysInOrder.indexOf('showWandQuickBtn');
+    const idxToast = switchKeysInOrder.indexOf('showSwitchToast');
+    const idxQr = switchKeysInOrder.indexOf('showQrQuickBtn');
+    assert.ok(
+      idxCount >= 0 && idxCount < idxOrb && idxOrb < idxWand && idxWand < idxToast && idxToast < idxQr,
+      `五项外观入口开关顺序必须严格依次排列，实际索引：${[idxCount, idxOrb, idxWand, idxToast, idxQr].join(',')}`
+    );
+
+    // 校验个人 URL 导入失败时在抽屉内展示明确失败原因（如网易云歌单网页 / B站视频页 / 缺少 https://）
+    ctrl2.openModal('library');
+    srCheck.querySelector('[data-act="open-url-drawer"]').click();
+    const draftArea = srCheck.querySelector('[data-role="url-draft-text"]');
+    draftArea.value = '错误歌单链接 | 默认 / 日常 | https://music.163.com/#/playlist?id=12345';
+    srCheck.querySelector('[data-act="confirm-add-url"]').click();
+    await new Promise((r) => setTimeout(r, 40));
+    const failBox1 = srCheck.querySelector('[data-role="url-import-fail-box"]');
+    assert.ok(failBox1, '个人 URL 导入失败时必须在导入框内显示红色失败原因卡片');
+    assert.equal(failBox1.textContent.includes('歌单') && failBox1.textContent.includes('失败原因'), true);
+
+    // 批量导入 1 条有效 + 1 条 B站网页失败 -> 有效歌入库，抽屉保留失败行并显示具体原因
+    const draftArea2 = srCheck.querySelector('[data-role="url-draft-text"]');
+    draftArea2.value =
+      '正常Catbox歌 | 默认 / 日常 | https://files.catbox.moe/ok_v126.mp3\nB站网页错误链接 | 默认 / 日常 | https://www.bilibili.com/video/BV1xx411c7mD';
+    srCheck.querySelector('[data-act="confirm-add-url"]').click();
+    await new Promise((r) => setTimeout(r, 40));
+    const failBox2 = srCheck.querySelector('[data-role="url-import-fail-box"]');
+    assert.ok(failBox2, '批量导入存在部分失败链接时应保留抽屉展示未通过原因');
+    assert.equal(failBox2.textContent.includes('视频/音乐网页'), true);
+    assert.equal(ctrl2.__internal.store.getState().urlDraftText.includes('bilibili.com'), true, '输入框仅保留失败行方便用户直接修改');
+
+    // [v1.2.7 验收 D] QR助手快捷按钮纯内存/DOM动态挂载：自动清除旧版 TavernHelper 持久化脚本库残留（含文件夹内残留），绝不写回持久化脚本树，停用或卸载刷新后 100% 零残留
+    const { TH_QR_BRIDGE_SCRIPT_ID, QR_GROUP_DOM_ID, QR_BTN_DOM_ID } = await import(`../src/integrations/qr-helper-bridge.js?v=${VERSION}`);
+    let persistedThTrees = [
+      { id: TH_QR_BRIDGE_SCRIPT_ID, type: 'script', name: '苹果喵音乐盒旧持久脚本' },
+      {
+        id: 'user_folder_1',
+        type: 'folder',
+        name: '我的文件夹',
+        scripts: [
+          { id: 'st-apple-miao-qr-bridge-v5', type: 'script', name: '旧v5残留' },
+          { id: 'user_keep_in_folder', type: 'script', name: '保留的脚本' }
+        ]
+      },
+      { id: 'user_top_script', type: 'script', name: '用户顶层脚本' }
+    ];
+    const thBusListeners = new Map();
+    const origGetEnabledBtns = () => ({ user_top_script: [{ button_id: 'u_btn_1', button_name: '用户按钮' }] });
+    env.window.TavernHelper = {
+      getScriptTrees: ({ type }) => (type === 'global' ? persistedThTrees : []),
+      updateScriptTreesWith: (updater, { type }) => {
+        if (type === 'global') persistedThTrees = updater(persistedThTrees);
+      },
+      getAllEnabledScriptButtons: origGetEnabledBtns,
+      eventOn: (evtId, fn) => {
+        thBusListeners.set(evtId, fn);
+        return { stop: () => thBusListeners.delete(evtId) };
+      }
+    };
+    const sendForm = env.document.createElement('form');
+    sendForm.id = 'send_form';
+    env.document.body.appendChild(sendForm);
+
+    ctrl2.syncQrHelperQuickButton();
+    assert.equal(
+      persistedThTrees.some((it) => it.id === TH_QR_BRIDGE_SCRIPT_ID),
+      false,
+      '启动或同步 QR 按钮时必须自动清除旧版写入酒馆助手全局脚本库的持久化脚本'
+    );
+    const folderAfterPurge = persistedThTrees.find((it) => it.id === 'user_folder_1');
+    assert.equal(folderAfterPurge.scripts.length, 1, '文件夹内的旧版桥接脚本也必须一并清理且保留用户脚本');
+    assert.equal(folderAfterPurge.scripts[0].id, 'user_keep_in_folder');
+    assert.equal(persistedThTrees.length, 2, '绝不再向 TavernHelper 持久化脚本树写入任何新脚本');
+
+    // 运行期间通过内存级 getAllEnabledScriptButtons 垫片与 #qr--bar DOM 正常暴露快捷按钮并响应点击
+    assert.ok(env.document.getElementById(QR_GROUP_DOM_ID), '运行态 #qr--bar 内正常挂载按钮组');
+    assert.ok(env.document.getElementById(QR_BTN_DOM_ID), '运行态正常挂载主按钮');
+    assert.equal(env.document.getElementById(QR_GROUP_DOM_ID).style.display || '', '', '无 QR助手 读取前原生 #qr--bar 按钮组默认可见');
+    const liveEnabledMap = env.window.TavernHelper.getAllEnabledScriptButtons();
+    assert.ok(Array.isArray(liveEnabledMap[QR_GROUP_DOM_ID]) && liveEnabledMap[QR_GROUP_DOM_ID].length >= 1, '内存垫片向 QR助手 暴露当前启用按钮');
+    assert.equal(
+      env.document.getElementById(QR_GROUP_DOM_ID).style.display,
+      'none',
+      '当 QR助手 调用 getAllEnabledScriptButtons 收纳按钮后，自动隐藏输入框上方原生 #qr--bar 按钮组杜绝上下双重显示'
+    );
+    ctrl2.syncQrHelperQuickButton();
+    assert.equal(
+      env.document.getElementById(QR_GROUP_DOM_ID).style.display,
+      'none',
+      '后续定时重试刷新也不得把已折叠入 QR助手 的 #qr--bar 按钮组强行设回可见'
+    );
+    assert.equal(thBusListeners.has(QR_BTN_DOM_ID), true, 'TavernHelper 事件总线已监听按钮点击事件');
+
+    // [v1.2.8 验收 E] 定向瘦身清理：已退役的角色/全局互加收藏、批量删本地导入、旧排序辅助函数已从运行时服务彻底连根拔除
+    assert.equal(typeof ctrl2.__internal.libraryService.collectCharacterTrackToGlobal, 'undefined');
+    assert.equal(typeof ctrl2.__internal.libraryService.addGlobalTrackToCharacter, 'undefined');
+    assert.equal(typeof ctrl2.__internal.libraryService.executeBatchDeleteLocalImportTracks, 'undefined');
+    assert.equal(typeof ctrl2.__internal.libraryService.moveTrackOrder, 'undefined');
+
+    // 用户在酒馆原生扩展管理器将本插件加入 disabledExtensions（或卸载前销毁）并触发 settings_updated -> 立即 0ms 停音销毁且彻底移除 QR 按钮与内存垫片
+    env.stContext.extensionSettings.disabledExtensions = ['third-party/st-apple-miao-musicbox'];
+    env.eventSource.emit('settings_updated');
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(ctrl2.__internal.store.getState().isPlaying, false, 'Bug 3 修复：酒馆停用扩展后立即停止一切音乐播放');
+    assert.equal(env.document.getElementById(QR_GROUP_DOM_ID), null, '销毁/卸载后 DOM 快捷按钮组彻底移除');
+    const afterDestroyMap = env.window.TavernHelper.getAllEnabledScriptButtons();
+    assert.equal(Boolean(afterDestroyMap[QR_GROUP_DOM_ID]), false, '销毁后 getAllEnabledScriptButtons 恢复原状不留任何按钮');
+    assert.equal(thBusListeners.size, 0, '销毁后 TavernHelper 按钮事件监听全部解绑');
+
+    // [v1.2.9 验收 F] 空曲库角色卡下切入「🌐 全局音乐」：2.5s 看门狗与手机选文件返回焦点绝不自动抢跳回「角色音乐」，且本地导入严格落入「全局音乐」
+    env.stContext.extensionSettings.disabledExtensions = [];
+    const emptyServer = createSharedTavernServer();
+    const emptyMemBackend = makeMemoryIdbBackend();
+    env.stContext.characters = [{ name: '徐甘甘', avatar: 'xugangan.png', data: { extensions: {} } }];
+    env.stContext.characterId = 0;
+    env.stContext.this_chid = 0;
+    ctrlEmpty = createHostController({
+      idbOptions: { customBackend: emptyMemBackend },
+      fetchFn: emptyServer.fetchFn
+    });
+    await ctrlEmpty.init();
+    ctrlEmpty.openModal('library');
+    const srEmpty = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+    srEmpty.querySelector('[data-act="view-global"]').click();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(ctrlEmpty.__internal.store.getState().viewScopeKey, '__GLOBAL__', '点击全局音乐后处于全局视图');
+
+    // 模拟等待超过 2.6 秒触发播放引擎 2.5s 看门狗轮询 + 安卓弹出本地文件选择器再返回浏览器窗口焦点 (focus / visibilitychange)
+    const lockedGlobalTarget = {
+      targetScope: { isGlobal: true, key: '__GLOBAL__', name: '全局音乐：通用', isCharacter: false },
+      viewScopeKey: '__GLOBAL__',
+      selectedFolderFilter: '__ALL__'
+    };
+    await new Promise((r) => setTimeout(r, 2600));
+    env.window.dispatchEvent({ type: 'focus' });
+    env.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(
+      ctrlEmpty.__internal.store.getState().viewScopeKey,
+      '__GLOBAL__',
+      '空曲库角色下 2.5s 看门狗与窗口焦点恢复绝不能擅自将全局音乐跳回角色音乐'
+    );
+
+    const chushanBytes = makeValidMp3Bytes(512);
+    const chushanFile = Object.assign(new Blob([chushanBytes], { type: 'audio/mpeg' }), { name: '花粥-出山.mp3' });
+    await ctrlEmpty.__internal.libraryService.importLocalAudioFiles([{ handle: null, file: chushanFile }], lockedGlobalTarget);
+    assert.equal(ctrlEmpty.__internal.store.getState().viewScopeKey, '__GLOBAL__', '导入完成后视图继续停留在全局音乐');
+    const allAfterEmptyImp = await ctrlEmpty.__internal.trackRepo.getAllTracks();
+    assert.equal(allAfterEmptyImp.length, 1);
+    assert.equal(allAfterEmptyImp[0].charKey, '__GLOBAL__', '在全局音乐点击本地导入的歌曲必须 100% 存入全局音乐，绝不误入徐甘甘角色曲库');
+    ctrlEmpty.destroy();
+    ctrlEmpty = null;
+
+    // [v1.2.10 验收 G] 1) PNG vs JSON 角色卡导出本地歌差异化体积提示；2) 曲库删除正在播放的本地歌曲 0ms 立即停音（即使删文件接口慢响应或剩余外链失效开启回播上一首也绝不继续播放已删歌曲）
+    let delayDeleteResolve = null;
+    const baseDelServer = createSharedTavernServer();
+    const baseDelFetch = typeof baseDelServer.fetchFn === 'function' ? baseDelServer.fetchFn : baseDelServer.makeFetch();
+    const slowDeleteFetch = async (url, init) => {
+      const uStr = String(url || '');
+      if (uStr.includes('/api/files/delete') && delayDeleteResolve === 'arm') {
+        await new Promise((resolve) => {
+          delayDeleteResolve = resolve;
+        });
+      }
+      if (uStr.includes('broken_after_del.mp3')) {
+        return { ok: false, status: 404, headers: { get: () => 'text/plain' }, text: async () => 'Not Found' };
+      }
+      return baseDelFetch(url, init);
+    };
+    const delMemBackend = makeMemoryIdbBackend();
+    env.stContext.characters = [{ name: '陆时宴', avatar: 'lushiyan.png', data: { extensions: {} } }];
+    env.stContext.characterId = 0;
+    env.stContext.this_chid = 0;
+
+    ctrlDelTest = createHostController({
+      idbOptions: { customBackend: delMemBackend },
+      fetchFn: slowDeleteFetch
+    });
+    await ctrlDelTest.init();
+    ctrlDelTest.openModal('pack');
+    const srDel = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+
+    // G-1: 校验 PNG 导出 vs JSON 导出的本地歌体积提示文案区分精准
+    ctrlDelTest.__internal.store.setState({
+      activeSubModal: {
+        type: 'local_embed',
+        kind: 'card_bundle_and_export',
+        formatChoice: 'png',
+        items: [{ id: 't_loc_tip', title: '海市蜃楼-一颗狼星', bytes: 2736783, readable: true }],
+        totalBytes: 2736783,
+        unreadableCount: 0
+      }
+    });
+    ctrlDelTest.__internal.uiShell.refreshUI({ forceFullBody: true });
+    const pngTipEl = srDel.querySelector('[data-role="local-embed-png-inflate-tip"]');
+    assert.equal(
+      pngTipEl && pngTipEl.textContent,
+      '💡 本地歌写入PNG卡体积约翻3.5倍，更推荐用URL歌。',
+      '导出 PNG 卡弹窗提示文案必须严格简洁为：本地歌写入PNG卡体积约翻3.5倍，更推荐用URL歌。'
+    );
+    const pngConfirmSubEl = srDel.querySelector('[data-role="local-embed-size-subline"]');
+    assert.ok(
+      pngConfirmSubEl &&
+        pngConfirmSubEl.textContent.includes('预计导出约') &&
+        !pngConfirmSubEl.textContent.includes('2.61 MB'),
+      `PNG 继续导出按钮副行必须显示翻约3.5倍后的预计导出卡体积而非原曲体积，实际: ${pngConfirmSubEl && pngConfirmSubEl.textContent}`
+    );
+
+    ctrlDelTest.__internal.store.setState({
+      activeSubModal: {
+        type: 'local_embed',
+        kind: 'card_bundle_and_export',
+        formatChoice: 'json',
+        items: [{ id: 't_loc_tip', title: '海市蜃楼-一颗狼星', bytes: 2736783, readable: true }],
+        totalBytes: 2736783,
+        unreadableCount: 0
+      }
+    });
+    ctrlDelTest.__internal.uiShell.refreshUI({ forceFullBody: true });
+    const jsonTipEl = srDel.querySelector('[data-role="local-embed-png-inflate-tip"]');
+    assert.equal(
+      jsonTipEl && jsonTipEl.textContent,
+      '💡 本地歌写入JSON卡体积约翻1.3倍，更推荐用URL歌。',
+      '导出 JSON 卡弹窗提示文案必须严格简洁为：本地歌写入JSON卡体积约翻1.3倍，更推荐用URL歌。'
+    );
+    const jsonConfirmSubEl = srDel.querySelector('[data-role="local-embed-size-subline"]');
+    assert.ok(
+      jsonConfirmSubEl &&
+        jsonConfirmSubEl.textContent.includes('预计导出约') &&
+        !jsonConfirmSubEl.textContent.includes('2.61 MB'),
+      `JSON 继续导出按钮副行必须显示翻约1.3倍后的预计导出卡体积而非原曲体积，实际: ${jsonConfirmSubEl && jsonConfirmSubEl.textContent}`
+    );
+    ctrlDelTest.__internal.store.setState({ activeSubModal: null });
+
+    // G-2: 角色音乐中导入本地歌正在播放（同时含 1 首失效外链且设置为失败回播上一首），在曲库删除该正在播放的本地歌 -> 0ms 立即停音且绝不回播已删歌曲！
+    ctrlDelTest.openModal('library');
+    ctrlDelTest.__internal.store.updateSettings({ playFailBehavior: 'prev' }, 'test:prefer_prev');
+    await ctrlDelTest.__internal.libraryService.addExternalUrlTracks(
+      '失效陪跑外链 | 默认 / 日常 | https://files.catbox.moe/broken_after_del.mp3',
+      '',
+      'default'
+    );
+    const mirageFile = Object.assign(new Blob([makeValidMp3Bytes(640)], { type: 'audio/mpeg' }), {
+      name: '海市蜃楼-一颗狼星.mp3'
+    });
+    await ctrlDelTest.__internal.libraryService.importLocalAudioFiles([{ handle: null, file: mirageFile }]);
+    const charTracksBeforeDel = await ctrlDelTest.__internal.trackRepo.getTracksByChar('char::lushiyan.png', '');
+    const playingLocalTrk = charTracksBeforeDel.find((t) => t.title.includes('海市蜃楼'));
+    const brokenUrlTrk = charTracksBeforeDel.find((t) => t.title === '失效陪跑外链');
+    assert.ok(playingLocalTrk && brokenUrlTrk, '角色曲库应含本地歌与陪跑外链');
+
+    await ctrlDelTest.__internal.playbackEngine.playTrack(playingLocalTrk, '手动点播', { forceReplay: true });
+    assert.equal(ctrlDelTest.__internal.store.getState().isPlaying, true, '删除前本地歌曲正在播放');
+    assert.equal(ctrlDelTest.__internal.store.getState().currentTrack.id, playingLocalTrk.id);
+    assert.equal(ctrlDelTest.__internal.playbackEngine.getActiveDeck().isPaused(), false, '删除前音频卡座处于发声态');
+
+    // 挂起 /api/files/delete 模拟手机 Termux 后端慢响应，直接触发曲库删歌
+    delayDeleteResolve = 'arm';
+    const delPromise = ctrlDelTest.__internal.libraryService.deleteSingleTrackAndCache(playingLocalTrk.id, false);
+    await new Promise((r) => setTimeout(r, 15));
+
+    // 即使后端磁盘删除请求尚未返回，音频卡座也必须在 0ms 内已被彻底切断停音！
+    assert.equal(
+      ctrlDelTest.__internal.playbackEngine.getActiveDeck().isPaused(),
+      true,
+      '确认删除瞬间（磁盘接口返回前）必须 0ms 立即切断音频卡座发声'
+    );
+    assert.equal(
+      ctrlDelTest.__internal.playbackEngine.getActiveDeck().hasLoadedSource(),
+      false,
+      '确认删除瞬间主卡座缓冲与音源已彻底释放'
+    );
+    assert.equal(ctrlDelTest.__internal.store.getState().isPlaying, false, '删除瞬间播放状态立即置为 false');
+    assert.equal(ctrlDelTest.__internal.store.getState().currentTrack, null, '删除瞬间清空已删 currentTrack 引用');
+
+    if (typeof delayDeleteResolve === 'function') delayDeleteResolve();
+    await delPromise;
+    await new Promise((r) => setTimeout(r, 60));
+
+    const remainingAfterDel = await ctrlDelTest.__internal.trackRepo.getAllTracks();
+    assert.equal(remainingAfterDel.some((t) => t.id === playingLocalTrk.id), false, '被删本地歌已从曲库与缓存彻底移除');
+    assert.notEqual(
+      ctrlDelTest.__internal.store.getState().currentTrack && ctrlDelTest.__internal.store.getState().currentTrack.id,
+      playingLocalTrk.id,
+      '即便续播候选失败且开启失败回播上一首，也绝不能死灰复燃回播已删除的本地歌曲'
+    );
+    assert.equal(ctrlDelTest.__internal.playbackEngine.getActiveDeck().isPaused(), true, '无其他可播曲目时保持完全静音停止');
+
+    // 清掉失效外链后，再导入两首正常本地歌：删掉正在播放的第一首时，立即停掉第一首并无缝续播第二首
+    await ctrlDelTest.__internal.libraryService.deleteSingleTrackAndCache(brokenUrlTrk.id, false);
+    const locFile1 = Object.assign(new Blob([makeValidMp3Bytes(512)], { type: 'audio/mpeg' }), { name: '角色本地歌A.mp3' });
+    const locFile2 = Object.assign(new Blob([makeValidMp3Bytes(512)], { type: 'audio/mpeg' }), { name: '角色本地歌B.mp3' });
+    await ctrlDelTest.__internal.libraryService.importLocalAudioFiles([
+      { handle: null, file: locFile1 },
+      { handle: null, file: locFile2 }
+    ]);
+    const twoLocals = await ctrlDelTest.__internal.trackRepo.getTracksByChar('char::lushiyan.png', '');
+    const trkLocA = twoLocals.find((t) => t.title === '角色本地歌A');
+    const trkLocB = twoLocals.find((t) => t.title === '角色本地歌B');
+    await ctrlDelTest.__internal.playbackEngine.playTrack(trkLocA, '手动点播', { forceReplay: true });
+    assert.equal(ctrlDelTest.__internal.store.getState().currentTrack.id, trkLocA.id);
+    assert.equal(ctrlDelTest.__internal.store.getState().isPlaying, true);
+
+    await ctrlDelTest.__internal.libraryService.deleteSingleTrackAndCache(trkLocA.id, false);
+    assert.equal(ctrlDelTest.__internal.store.getState().currentTrack.id, trkLocB.id, '删除正在播放的本地歌A后应平滑切换至剩余有效歌B');
+    assert.equal(ctrlDelTest.__internal.store.getState().isPlaying, true);
+    assert.equal(ctrlDelTest.__internal.playbackEngine.getActiveDeck().trackId, trkLocB.id, '卡座实际发声曲目已切换为歌B');
+
+    await ctrlDelTest.__internal.libraryService.deleteSingleTrackAndCache(trkLocB.id, false);
+    assert.equal(ctrlDelTest.__internal.store.getState().currentTrack, null, '删空最后一首在播本地歌后 currentTrack 清空');
+    assert.equal(ctrlDelTest.__internal.store.getState().isPlaying, false, '删空最后一首在播本地歌后彻底停止播放');
+    assert.equal(ctrlDelTest.__internal.playbackEngine.getActiveDeck().isPaused(), true, '删空最后一首后声卡彻底静默');
+
+    // [v1.2.11 验收 H-1 & H-2] 作者专区红色清除按钮显示检测曲数与体积 + JSON/PNG 角色卡导出 100% 写入本地歌与 URL 链接（即便后端 merge-attributes 因大体积 413 静默失败绝不导出空歌 300KB 卡！）
+    await ctrlDelTest.__internal.libraryService.addExternalUrlTracks(
+      '随卡白名单曲 | 默认 / 日常 | https://files.catbox.moe/lushiyan_ost.mp3',
+      '',
+      'default'
+    );
+    const bigMp3Bytes = makeValidMp3Bytes(65536); // 64KB 有效 MP3 载荷模拟大体积本地歌
+    const bigLocFile = Object.assign(new Blob([bigMp3Bytes], { type: 'audio/mpeg' }), { name: '花粥-出山.mp3' });
+    await ctrlDelTest.__internal.libraryService.importLocalAudioFiles([{ handle: null, file: bigLocFile }]);
+
+    // 模拟酒馆后端 writeExtensionField 在体积过大时静默失败（未写入服务器磁盘卡片），且 /api/characters/export 仅返回不含扩展字段的裸角色卡
+    const exportedBlobs = [];
+    const origCreateObjUrl = globalThis.URL.createObjectURL;
+    globalThis.URL.createObjectURL = (blobArg) => {
+      exportedBlobs.push(blobArg);
+      return origCreateObjUrl ? origCreateObjUrl(blobArg) : 'blob:mock-card-export';
+    };
+    const origWriteExtField = env.stContext.writeExtensionField;
+    env.stContext.writeExtensionField = async () => {
+      // 模拟 SillyTavern writeExtensionField 遇到 HTTP 413 时仅 console.warn 不抛错、磁盘角色卡未被写入配乐
+    };
+
+    const rawFetchForExport = baseDelFetch;
+    const barePngHeader = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00,
+      0x90, 0x77, 0x53, 0xde,
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+      0xae, 0x42, 0x60, 0x82
+    ]);
+    let ctrlExportTest = null;
+    try {
+      const exportMockFetch = async (url, init = {}) => {
+        const u = String(url || '');
+        if (u.includes('/api/characters/merge-attributes')) {
+          return { ok: false, status: 413 };
+        }
+        if (u.includes('/api/characters/export')) {
+          const reqBody = JSON.parse(init.body || '{}');
+          if (reqBody.format === 'json') {
+            const bareCardJson = JSON.stringify({
+              name: '陆时宴',
+              description: '裸角色卡（模拟后端磁盘未写入随卡配乐）',
+              spec: 'chara_card_v2',
+              spec_version: '2.0',
+              data: { name: '陆时宴', description: '裸角色卡', extensions: {} }
+            });
+            return {
+              ok: true,
+              status: 200,
+              blob: async () => new Blob([bareCardJson], { type: 'application/json' })
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            blob: async () => new Blob([barePngHeader], { type: 'image/png' })
+          };
+        }
+        return rawFetchForExport(url, init);
+      };
+
+      ctrlDelTest.destroy();
+      ctrlDelTest = null;
+
+      ctrlExportTest = createHostController({
+        idbOptions: { customBackend: delMemBackend },
+        fetchFn: exportMockFetch
+      });
+      await ctrlExportTest.init();
+      const expOkJson = await ctrlExportTest.__internal.cardBundleService.bundleAndExportCharacterCard('json', false, {
+        embedLocalFiles: true
+      });
+      assert.equal(expOkJson, true, '即使后端 merge-attributes 返回 413，JSON 角色卡导出依然必须成功');
+      assert.equal(exportedBlobs.length, 1, '已触发 JSON 角色卡文件下载');
+      const jsonCardBlob = exportedBlobs[0];
+      assert.ok(jsonCardBlob.size > 85000, `导出的 JSON 卡必须包含完整 Base64 本地音频（实际 ${jsonCardBlob.size} B）`);
+      const exportedCardObj = JSON.parse(await jsonCardBlob.text());
+      const embeddedInJson =
+        exportedCardObj &&
+        exportedCardObj.data &&
+        exportedCardObj.data.extensions &&
+        exportedCardObj.data.extensions.__st_bgm_embedded_pack__;
+      assert.ok(embeddedInJson && Array.isArray(embeddedInJson.tracks), '导出的 JSON 角色卡内必须含有 __st_bgm_embedded_pack__');
+      assert.equal(embeddedInJson.tracks.length, 2, '导出的 JSON 角色卡内必须完整包含本地歌 + URL 外链共 2 首歌');
+      assert.equal(embeddedInJson.localEmbeddedCount, 1, 'JSON 卡内本地内嵌曲数为 1');
+      assert.equal(embeddedInJson.urlCount, 1, 'JSON 卡内 URL 外链曲数为 1');
+      assert.ok(
+        embeddedInJson.tracks.some((t) => t.title.includes('花粥-出山') && t.b64 && t.b64.length > 80000),
+        'JSON 卡内本地歌 Base64 音频数据完整无缺'
+      );
+      assert.ok(
+        embeddedInJson.tracks.some((t) => t.url === 'https://files.catbox.moe/lushiyan_ost.mp3'),
+        'JSON 卡内 URL 歌曲链接完整无缺'
+      );
+
+      // 同时验证 PNG 导出在后端未写入时同样客户端自愈注入 tEXt(chara) 块
+      const expOkPng = await ctrlExportTest.__internal.cardBundleService.bundleAndExportCharacterCard('png', false, {
+        embedLocalFiles: true
+      });
+      assert.equal(expOkPng, true, 'PNG 角色卡导出客户端兜底注入同样成功');
+      assert.equal(exportedBlobs.length, 2);
+      assert.ok(exportedBlobs[1].size > 85000, '导出的 PNG 角色卡已写入完整 tEXt 配乐块');
+
+      // [v1.2.12 验收 I] 验证真实触发 PNG / JSON 导出弹窗时预计导出体积精准推算（PNG 约3.5倍+底卡，JSON 约1.3倍+底卡），以及红色清除按钮清晰显示当前卡体积、内嵌曲数、点此清除与“清除后不影响曲库里的歌”
+      const triggerResPng = await ctrlExportTest.__internal.cardBundleService.bundleAndExportCharacterCard('png', false);
+      assert.equal(triggerResPng, false, '未指定 embedLocalFiles 时应先弹出本地音乐导出确认窗');
+      const pngSubState = ctrlExportTest.__internal.store.getState().activeSubModal;
+      assert.ok(
+        pngSubState &&
+          pngSubState.type === 'local_embed' &&
+          pngSubState.estimatedExportBytes > pngSubState.totalBytes * 3.4,
+        `PNG 预计导出体积 (${pngSubState && pngSubState.estimatedExportBytes}) 必须包含双层 Base64 双块约 3.55 倍膨胀与角色卡底包`
+      );
+      ctrlExportTest.__internal.store.setState({ activeSubModal: null });
+
+      const triggerResJson = await ctrlExportTest.__internal.cardBundleService.bundleAndExportCharacterCard('json', false);
+      assert.equal(triggerResJson, false, 'JSON 导出未指定 embedLocalFiles 时同样先弹出确认窗');
+      const jsonSubState = ctrlExportTest.__internal.store.getState().activeSubModal;
+      assert.ok(
+        jsonSubState &&
+          jsonSubState.type === 'local_embed' &&
+          jsonSubState.estimatedExportBytes > jsonSubState.totalBytes * 1.3 &&
+          jsonSubState.estimatedExportBytes < jsonSubState.totalBytes * 2.2,
+        `JSON 预计导出体积 (${jsonSubState && jsonSubState.estimatedExportBytes}) 必须准确反映约 1.33 倍 Base64 + JSON 卡底包`
+      );
+      ctrlExportTest.__internal.store.setState({ activeSubModal: null });
+
+      ctrlExportTest.openModal('pack');
+      ctrlExportTest.__internal.uiShell.refreshUI({ forceFullBody: true });
+      const srExp = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+      const clearBundleBtn = srExp.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]');
+      assert.ok(clearBundleBtn, '卡内存在配乐时显示红色清除按钮');
+      assert.ok(
+        clearBundleBtn.textContent.includes('当前卡约') &&
+          clearBundleBtn.textContent.includes('内嵌 2 首歌') &&
+          clearBundleBtn.textContent.includes('点此清除') &&
+          clearBundleBtn.textContent.includes('清除后不影响曲库里的歌'),
+        `红色清除按钮应简洁显示当前卡大小、内嵌首数、点此清除与不影响曲库提示，实际为: ${clearBundleBtn.textContent}`
+      );
+    } finally {
+      globalThis.URL.createObjectURL = origCreateObjUrl;
+      env.stContext.writeExtensionField = origWriteExtField;
+      if (ctrlExportTest) {
+        ctrlExportTest.destroy();
+        ctrlExportTest = null;
+      }
+    }
+
+    // [v1.2.11 验收 H-3] 模拟朋友重装插件后打开浏览器：
+    // 1) 酒馆 #preloader 全屏加载遮罩尚未消失前绝不提前偷唱；
+    // 2) 页面出来起播后点击暂停立即 0ms 停唱，即便随后酒馆派发 character_selected / chat_id_changed 也绝不死灰复燃继续唱！
+    const preloaderEl = env.document.createElement('div');
+    preloaderEl.id = 'preloader';
+    preloaderEl.style.display = 'block';
+    env.document.body.appendChild(preloaderEl);
+
+    let ctrlPreloadBoot = null;
+    try {
+      ctrlPreloadBoot = createHostController({
+        idbOptions: { customBackend: delMemBackend },
+        fetchFn: baseDelFetch
+      });
+      await ctrlPreloadBoot.init();
+      assert.equal(
+        ctrlPreloadBoot.__internal.store.getState().isPlaying,
+        false,
+        '浏览器正在加载酒馆（#preloader 尚未消失、APP_READY 未触发）时绝不能提前唱起来'
+      );
+
+      // 酒馆页面加载完成：隐藏 #preloader 并触发 app_ready -> 此时才正常自动起播角色本地歌
+      preloaderEl.style.display = 'none';
+      env.eventSource.emit('app_ready');
+      await new Promise((r) => setTimeout(r, 220));
+      assert.equal(
+        ctrlPreloadBoot.__internal.store.getState().isPlaying,
+        true,
+        '酒馆加载完毕显示界面后自动起播角色歌曲'
+      );
+
+      // 模拟用户在启动初期点击暂停，且紧接着酒馆异步派发 character_selected 与 chat_id_changed
+      await ctrlPreloadBoot.togglePlayPause();
+      assert.equal(ctrlPreloadBoot.__internal.store.getState().isPlaying, false, '点击暂停后立即停音');
+      assert.equal(ctrlPreloadBoot.__internal.playbackEngine.getActiveDeck().isPaused(), true, '点击暂停后卡座立即静默');
+
+      // 重置 startupCharAutoplaySettled 前状态并发射酒馆迟到的角色聊天就绪事件，验证绝不会被误判为切卡而复活播放
+      env.eventSource.emit('character_selected', 0);
+      env.eventSource.emit('chat_id_changed', 'lushiyan_boot_chat');
+      await new Promise((r) => setTimeout(r, 260));
+      assert.equal(
+        ctrlPreloadBoot.__internal.store.getState().isPlaying,
+        false,
+        '用户点击暂停后，酒馆后续角色/聊天加载完成事件绝不能覆盖暂停锁重新唱起来'
+      );
+      assert.equal(
+        ctrlPreloadBoot.__internal.playbackEngine.getActiveDeck().isPaused(),
+        true,
+        '声卡保持彻底暂停静默'
+      );
+    } finally {
+      try { preloaderEl.remove(); } catch (_) {}
+      if (ctrlPreloadBoot) {
+        ctrlPreloadBoot.destroy();
+        ctrlPreloadBoot = null;
+      }
+    }
+
+    // [v1.2.13 验收 J]
+    // J-1: 作者专区红色按钮下方新增「查看卡库中已写入音乐的角色卡」汇总与跨卡一键清理（不伤曲库歌）；
+    // J-2: 随卡分享白名单网易云外链（fromEmbeddedCard: true）在中继全部失败时无缝回退原生 HTML5 <audio> 直接播放；
+    // J-3: 用户手动点击无法播放的歌曲（如网易云 VIP/404 或海外 VPN 拦截）时立即弹出「⚠️ 这首歌暂时无法播放」原因排查弹窗！
+    env.stContext.characters = [
+      {
+        name: '徐甘卿',
+        avatar: 'xuganqing.png',
+        data: {
+          extensions: {
+            __st_bgm_embedded_pack__: {
+              packId: 'pk_xgq_1',
+              totalBytes: 0,
+              localEmbeddedCount: 0,
+              urlCount: 1,
+              tracks: [
+                {
+                  title: 'snow man',
+                  sourceType: 'url',
+                  originType: 'url',
+                  url: 'https://music.163.com/song/media/outer/url?id=1931154980.mp3',
+                  mood: 'default'
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        name: '陆时宴（大体积本地歌卡）',
+        avatar: 'lushiyan_big.png',
+        shallow: true,
+        data: { extensions: {} }
+      },
+      {
+        name: '纯净无歌角色卡',
+        avatar: 'clean_card.png',
+        data: { extensions: {} }
+      }
+    ];
+    env.stContext.characterId = 0;
+    env.stContext.this_chid = 0;
+
+    const clearedMergeAvatars = [];
+    let simulateHtmlAudioErrorOnVipNetease = false;
+    const OrigMockAudio = env.window.Audio;
+    class DiagTestAudio extends OrigMockAudio {
+      async play() {
+        if (simulateHtmlAudioErrorOnVipNetease && String(this.src || '').includes('420401511')) {
+          this.error = { code: 4, message: 'MEDIA_ERR_SRC_NOT_SUPPORTED' };
+          this.dispatchEvent({ type: 'error', bubbles: false });
+          const mediaErr = new Error('Failed to load because no supported source was found.');
+          mediaErr.name = 'NotSupportedError';
+          throw mediaErr;
+        }
+        return super.play();
+      }
+    }
+    env.window.Audio = DiagTestAudio;
+    globalThis.Audio = DiagTestAudio;
+
+    let ctrlV1213 = null;
+    try {
+      const v1213Idb = makeMemoryIdbBackend();
+      const v1213Fetch = async (url, init = {}) => {
+        const u = String(url || '');
+        if (u.includes('/api/characters/get')) {
+          const req = JSON.parse(init.body || '{}');
+          if (req.avatar_url === 'lushiyan_big.png') {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                name: '陆时宴（大体积本地歌卡）',
+                avatar: 'lushiyan_big.png',
+                data: {
+                  extensions: {
+                    __st_bgm_embedded_pack__: {
+                      packId: 'pk_lsy_big',
+                      totalBytes: 8021606,
+                      localEmbeddedCount: 1,
+                      urlCount: 1,
+                      tracks: [
+                        { title: '花粥-出山', sourceType: 'local', b64: 'SUQzBAAAAAA=' },
+                        { title: '配乐二', sourceType: 'url', url: 'https://files.catbox.moe/lsy2.mp3' }
+                      ]
+                    }
+                  }
+                }
+              })
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ name: '纯净无歌角色卡', avatar: req.avatar_url, data: { extensions: {} } })
+          };
+        }
+        if (u.includes('/api/characters/merge-attributes')) {
+          const req = JSON.parse(init.body || '{}');
+          if (req && req.data && req.data.extensions && req.data.extensions.__st_bgm_embedded_pack__ === null) {
+            clearedMergeAvatars.push(req.avatar);
+          }
+          return { ok: true, status: 200, json: async () => ({ ok: true }) };
+        }
+        // 模拟朋友手机环境：网易云直连无 CORS 头抛错，且海外公共中继全部被网易云 403/404 拒绝
+        if (
+          u.includes('music.163.com') ||
+          u.includes('injahow.cn') ||
+          u.includes('meting.qjqq.cn') ||
+          u.includes('codetabs.com') ||
+          u.includes('corsproxy.io') ||
+          u.includes('allorigins.win')
+        ) {
+          if (u.startsWith('https://music.163.com/')) {
+            throw new TypeError('Failed to fetch (CORS)');
+          }
+          return {
+            ok: true,
+            status: 200,
+            url: 'https://music.163.com/404',
+            headers: { get: () => 'text/html; charset=utf-8' },
+            arrayBuffer: async () => new TextEncoder().encode('<html>404 Not Found</html>').buffer
+          };
+        }
+        return baseDelFetch(url, init);
+      };
+
+      ctrlV1213 = createHostController({
+        idbOptions: { customBackend: v1213Idb },
+        fetchFn: v1213Fetch,
+        AudioCtor: DiagTestAudio
+      });
+      await ctrlV1213.init();
+      // 为非当前卡「陆时宴」预先在曲库里存 1 首歌，验证清理卡片内嵌数据绝不误删曲库歌曲
+      await ctrlV1213.__internal.trackRepo.saveTrackMeta({
+        id: 'trk_lsy_keep_in_lib',
+        charKey: 'char::lushiyan_big.png',
+        charName: '陆时宴（大体积本地歌卡）',
+        title: '花粥-出山（曲库保留验证）',
+        originType: 'url',
+        sourceType: 'url',
+        url: 'https://files.catbox.moe/lsy_keep.mp3',
+        mood: 'default'
+      });
+
+      // J-1: 展开作者专区的「查看卡库中已写入音乐的角色卡」板块，自动检出徐甘卿 + 浅加载的陆时宴大卡（排除纯净卡），且陆时宴大卡排第一！
+      ctrlV1213.openModal('pack');
+      ctrlV1213.__internal.uiShell.refreshUI({ forceFullBody: true });
+      const sr13 = env.document.getElementById(ROOT_HOST_ID).shadowRoot;
+      const toggleScanBtn = sr13.querySelector('[data-act="toggle-bundled-cards-panel"]');
+      assert.ok(toggleScanBtn, '作者专区红色按钮下方必须提供「查看卡库中已写入音乐的角色卡」入口');
+      toggleScanBtn.click();
+      await new Promise((r) => setTimeout(r, 90));
+
+      const cardRows = Array.from(sr13.querySelectorAll('[data-role="bundled-card-summary-item"]'));
+      assert.equal(cardRows.length, 2, '应精准汇总卡库中所有写入了本地歌或 URL 歌的角色卡（共 2 张，不含纯净无歌卡）');
+      assert.equal(cardRows[0].getAttribute('data-avatar'), 'lushiyan_big.png', '体积更大的内嵌本地歌角色卡应排在最上方方便清理');
+      assert.ok(cardRows[0].textContent.includes('MB') && cardRows[0].textContent.includes('本地 1 首 / URL 1 首'));
+      assert.equal(cardRows[1].getAttribute('data-avatar'), 'xuganqing.png');
+      assert.ok(cardRows[1].textContent.includes('当前卡') && cardRows[1].textContent.includes('URL 1 首'));
+
+      // 点击清理非当前打开的「陆时宴」角色卡：两步确认后成功瘦身且曲库歌曲 100% 保留！
+      cardRows[0].querySelector('[data-act="ask-confirm"]').click();
+      await new Promise((r) => setTimeout(r, 210));
+      sr13.querySelector('[data-act="clear-target-card-bundle"][data-avatar="lushiyan_big.png"]').click();
+      await new Promise((r) => setTimeout(r, 60));
+      assert.ok(clearedMergeAvatars.includes('lushiyan_big.png'), '应调用 merge-attributes 清除目标非当前角色卡的内嵌配乐');
+      assert.equal(
+        sr13.querySelectorAll('[data-role="bundled-card-summary-item"]').length,
+        1,
+        '清除后该卡片立即从已写入配乐汇总列表中移除'
+      );
+      const lsyLibTracksAfterClear = await ctrlV1213.__internal.trackRepo.getTracksByChar('char::lushiyan_big.png', '');
+      assert.equal(lsyLibTracksAfterClear.length, 1, '清除角色卡内嵌配乐绝不能删除曲库里的歌曲');
+
+      // J-2: 玩家同意载入随卡配乐后，随卡分享的白名单网易云外链（snow man, id=1931154980）在所有中继失败时自动回退 Stage 4 原生 <audio> 正常播放！
+      await ctrlV1213.__internal.cardBundleService.checkAndUnpackEmbedded(
+        { key: 'char::xuganqing.png', name: '徐甘卿', avatar: 'xuganqing.png', isCharacter: true },
+        { action: 'approve' }
+      );
+      await ctrlV1213.__internal.libraryService.reloadViewTracks();
+      const xgqTracks = await ctrlV1213.__internal.trackRepo.getTracksByChar('char::xuganqing.png', '');
+      const snowmanTrk = xgqTracks.find((t) => t.title === 'snow man');
+      assert.ok(snowmanTrk && snowmanTrk.fromEmbeddedCard === true, '随卡解包的网易云曲目带有 fromEmbeddedCard 标记');
+      await ctrlV1213.__internal.playbackEngine.playTrack(snowmanTrk, '手动点播', { forceReplay: true });
+      assert.equal(
+        ctrlV1213.__internal.store.getState().isPlaying,
+        true,
+        '随卡分享的白名单网易云公开可播单曲在中继受阻时必须回退原生 HTML5 <audio> 成功播放'
+      );
+      assert.equal(ctrlV1213.__internal.playbackEngine.getActiveDeck().mode, 'html5');
+
+      // J-3: 当另一首网易云歌曲属于 VIP/无版权或受海外 VPN 拦截（连原生 <audio> 也被重定向至 404 报错）时，在曲库点击该歌曲立即弹出具体原因排查框！
+      simulateHtmlAudioErrorOnVipNetease = true;
+      await ctrlV1213.__internal.libraryService.addExternalUrlTracks(
+        'VIP受限测试曲 | 默认 / 日常 | https://music.163.com/song/media/outer/url?id=420401511.mp3',
+        '',
+        'default'
+      );
+      ctrlV1213.openModal('library');
+      ctrlV1213.__internal.uiShell.refreshUI({ forceFullBody: true });
+      const vipTrk = (await ctrlV1213.__internal.trackRepo.getTracksByChar('char::xuganqing.png', '')).find(
+        (t) => t.title === 'VIP受限测试曲'
+      );
+      assert.ok(vipTrk);
+      const vipCardEl = sr13.querySelector(`.tcard[data-track-card="${vipTrk.id}"]`);
+      assert.ok(vipCardEl, '曲库中应渲染 VIP 受限测试曲卡片');
+      vipCardEl.click();
+      await new Promise((r) => setTimeout(r, 120));
+
+      const diagModal = sr13.querySelector('[data-role="play-fail-diag-modal"]');
+      assert.ok(diagModal, '点击无法播放的歌曲时必须弹出「⚠️ 这首歌暂时无法播放」原因排查框');
+      assert.ok(
+        diagModal.textContent.includes('VIP') &&
+          diagModal.textContent.includes('VPN') &&
+          diagModal.textContent.includes('420401511'),
+        `原因排查框应清晰列出网易云 VIP/无版权及海外 VPN 排查指引与原链接，实际: ${diagModal.textContent}`
+      );
+
+      // [v1.2.14 验收 K]
+      // K-1: 作者专区主按钮文案更新为「📦 写入歌曲并打包导出角色卡」，且格式选择弹窗、新手指引第 5 步缩略图与设置说明书同步更新；
+      // K-2: 已写入音乐的角色卡面板说明精简直观（写明写入歌曲会让角色卡体积变大、点清除可恢复原本大小且不会删除曲库里的歌）。
+      diagModal.querySelector('[data-act="close-submodal"]').click();
+      ctrlV1213.openModal('pack');
+      ctrlV1213.__internal.uiShell.refreshUI({ forceFullBody: true });
+      const mainPackExportBtn = sr13.querySelector('[data-act="bundle-export-trigger"]');
+      assert.ok(
+        mainPackExportBtn && mainPackExportBtn.textContent.includes('📦 写入歌曲并打包导出角色卡'),
+        `主按钮文案应为「📦 写入歌曲并打包导出角色卡」，实际: ${mainPackExportBtn && mainPackExportBtn.textContent}`
+      );
+      const bundledDescEl = sr13.querySelector('[data-role="bundled-cards-desc"]');
+      assert.equal(
+        bundledDescEl && bundledDescEl.textContent.trim(),
+        '写入歌曲会让角色卡体积变大，点「清除」可恢复卡片原本大小，不会删除曲库里的歌。',
+        '清理说明应简洁讲清角色卡体积变大的原因且不会删除曲库里的歌'
+      );
+      mainPackExportBtn.click();
+      const fmtModal14 = sr13.querySelector('[data-role="export-format-modal"]');
+      assert.ok(
+        fmtModal14 &&
+          fmtModal14.textContent.includes('写入歌曲并打包导出为 PNG 角色卡') &&
+          fmtModal14.textContent.includes('写入歌曲并打包导出为 JSON 角色卡'),
+        '格式选择弹窗按钮文案须同步为「写入歌曲并打包导出为 PNG/JSON 角色卡」'
+      );
+      fmtModal14.querySelector('[data-act="close-submodal"]').click();
+
+      ctrlV1213.__internal.store.setState(
+        { activeSubModal: { type: 'onboarding', step: 4 } },
+        'test:check_ob_step5_v1214'
+      );
+      ctrlV1213.__internal.uiShell.refreshUI({ forceFullBody: true });
+      const obPreview14 = sr13.querySelector('[data-role="ob-mock-preview"]');
+      assert.ok(
+        obPreview14 && obPreview14.textContent.includes('📦 写入歌曲并打包导出角色卡'),
+        '新手指引第 5 步缩略图按钮文案须同步为「📦 写入歌曲并打包导出角色卡」'
+      );
+      ctrlV1213.__internal.store.setState({ activeSubModal: null }, 'test:close_ob_v1214');
+      await new Promise((r) => setTimeout(r, 25));
+
+      // [v1.2.15 验收 L]
+      // 模拟酒馆底层 $('html').on('touchstart mousedown click pointerdown pointerup touchend mouseup') 抽屉外部点击自动关闭监听：
+      // 用户打开酒馆其他抽屉（如用户设置 / 背景工坊）时按住并拖动音乐盒悬浮球移开遮挡，
+      // 所有并发的 touchstart/touchmove/touchend/mousedown/mouseup/pointer*/click 事件均在音乐盒宿主边界被彻底隔离，0 次冒泡到 body/html/document！
+      ctrlV1213.__internal.store.setState({ modalOpen: false, miniOpen: false }, 'test:close_modal_for_orb_drag');
+      ctrlV1213.__internal.uiShell.refreshUI();
+      const hostNode15 = env.document.getElementById(ROOT_HOST_ID);
+      const orbEl15 = sr13.querySelector('.orb');
+      assert.ok(hostNode15 && orbEl15, '应存在宿主节点与圆形悬浮球');
+
+      // 模拟真实浏览器 Composed Shadow DOM 事件跨边界冒泡路径：orbEl -> ... -> shadowRoot -> hostEl -> body -> html -> document
+      const prevSrParent = sr13.parentNode;
+      sr13.parentNode = hostNode15;
+      const leakedHostEvents = [];
+      const stDrawerCloseGuard = (ev) => {
+        leakedHostEvents.push(ev.type);
+      };
+      const stWatchedEvents = [
+        'pointerdown',
+        'pointermove',
+        'pointerup',
+        'touchstart',
+        'touchmove',
+        'touchend',
+        'mousedown',
+        'mouseup',
+        'click'
+      ];
+      for (const evtName of stWatchedEvents) {
+        env.document.body.addEventListener(evtName, stDrawerCloseGuard, false);
+        env.document.documentElement.addEventListener(evtName, stDrawerCloseGuard, false);
+        env.document.addEventListener(evtName, stDrawerCloseGuard, false);
+      }
+      const makeBubblingEv = (type, extra = {}) =>
+        Object.assign(
+          {
+            type,
+            bubbles: true,
+            composed: true,
+            button: 0,
+            pointerId: 1,
+            defaultPrevented: false,
+            preventDefault() {
+              this.defaultPrevented = true;
+            },
+            stopPropagation() {
+              this._propagationStopped = true;
+            },
+            stopImmediatePropagation() {
+              this._immediateStopped = true;
+              this._propagationStopped = true;
+            }
+          },
+          extra
+        );
+
+      try {
+        // 模拟安卓手机按住悬浮球（圆心附近 160, 24）并拖动到 (100, 90) 移开遮挡
+        orbEl15.dispatchEvent(makeBubblingEv('pointerdown', { clientX: 160, clientY: 24 }));
+        orbEl15.dispatchEvent(makeBubblingEv('touchstart', { touches: [{ clientX: 160, clientY: 24 }] }));
+        orbEl15.dispatchEvent(makeBubblingEv('mousedown', { clientX: 160, clientY: 24 }));
+
+        orbEl15.dispatchEvent(makeBubblingEv('pointermove', { clientX: 100, clientY: 90 }));
+        orbEl15.dispatchEvent(makeBubblingEv('touchmove', { touches: [{ clientX: 100, clientY: 90 }] }));
+
+        orbEl15.dispatchEvent(makeBubblingEv('pointerup', { clientX: 100, clientY: 90 }));
+        orbEl15.dispatchEvent(makeBubblingEv('touchend', { changedTouches: [{ clientX: 100, clientY: 90 }] }));
+        orbEl15.dispatchEvent(makeBubblingEv('mouseup', { clientX: 100, clientY: 90 }));
+        orbEl15.dispatchEvent(makeBubblingEv('click', { clientX: 100, clientY: 90 }));
+
+        assert.deepEqual(
+          leakedHostEvents,
+          [],
+          `拖动悬浮球期间不得有任何触摸/鼠标/指针/点击事件冒泡到酒馆 body/html/document 导致其他界面自动退出，实际泄漏: ${leakedHostEvents.join(',')}`
+        );
+        assert.equal(
+          Boolean(ctrlV1213.__internal.store.getState().modalOpen || ctrlV1213.__internal.store.getState().miniOpen),
+          false,
+          '拖动悬浮球移开遮挡后松手不得误打开音乐盒主弹窗或迷你条'
+        );
+        const movedOrbPos = ctrlV1213.__internal.store.getState().settings.orbPos;
+        assert.ok(
+          movedOrbPos && (movedOrbPos.right !== 16 || movedOrbPos.bottom !== 130),
+          '悬浮球拖动后应正常更新坐标位置'
+        );
+
+        // 等待拖拽防误触保护窗口过后，原地轻点悬浮球应正常唤出音乐盒（默认迷你条或主面板），且依然 0 事件泄漏到酒馆底层抽屉！
+        await new Promise((r) => setTimeout(r, 275));
+        orbEl15.dispatchEvent(makeBubblingEv('pointerdown', { clientX: 160, clientY: 24 }));
+        orbEl15.dispatchEvent(makeBubblingEv('touchstart', { touches: [{ clientX: 160, clientY: 24 }] }));
+        orbEl15.dispatchEvent(makeBubblingEv('pointerup', { clientX: 160, clientY: 24 }));
+        orbEl15.dispatchEvent(makeBubblingEv('touchend', { changedTouches: [{ clientX: 160, clientY: 24 }] }));
+        orbEl15.dispatchEvent(makeBubblingEv('click', { clientX: 160, clientY: 24 }));
+        const stAfterOrbTap = ctrlV1213.__internal.store.getState();
+        assert.equal(
+          Boolean(stAfterOrbTap.modalOpen || stAfterOrbTap.miniOpen),
+          true,
+          '原地轻点悬浮球仍可正常唤出音乐盒主界面或迷你条'
+        );
+        assert.deepEqual(leakedHostEvents, [], '轻点悬浮球打开音乐盒时同样不得关闭酒馆底层已打开的界面');
+        await new Promise((r) => setTimeout(r, 90));
+      } finally {
+        sr13.parentNode = prevSrParent;
+        for (const evtName of stWatchedEvents) {
+          env.document.body.removeEventListener(evtName, stDrawerCloseGuard, false);
+          env.document.documentElement.removeEventListener(evtName, stDrawerCloseGuard, false);
+          env.document.removeEventListener(evtName, stDrawerCloseGuard, false);
+        }
+      }
+    } finally {
+      env.window.Audio = OrigMockAudio;
+      globalThis.Audio = OrigMockAudio;
+      if (ctrlV1213) {
+        ctrlV1213.destroy();
+        ctrlV1213 = null;
+      }
+    }
+  } finally {
+    if (ctrl1) ctrl1.destroy();
+    if (ctrl2) ctrl2.destroy();
+    if (ctrlEmpty) ctrlEmpty.destroy();
+    if (ctrlDelTest) ctrlDelTest.destroy();
+    env.cleanup();
+  }
+});
+
+async function ctrl1_seedTrackForBgBoot(memBackend) {
+  const seedEnv = getCurrentSeedHelper();
+  const c = createHostController({
+    idbOptions: { customBackend: memBackend },
+    fetchFn: seedEnv
+  });
+  await c.init();
+  await c.__internal.libraryService.addExternalUrlTracks(
+    '后台防偷播测试曲 | 默认 / 日常 | https://files.catbox.moe/bg_guard.mp3',
+    '',
+    'default'
+  );
+  c.destroy();
+}
+
+function getCurrentSeedHelper() {
+  return async () => ({ ok: false, status: 404, text: async () => 'Not Found' });
+}

@@ -14,10 +14,10 @@ import {
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   SAME_ORIGIN_AUDIO_FETCH_TIMEOUT_MS
-} from '../core/constants.js?v=1.1.1';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.1.1';
-import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=1.1.1';
-import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.2.15';
+import { isSafeSameOriginAudioPath } from '../security/url-policy-guard.js?v=1.2.15';
+import { safeImportedMime, REJECTED_NON_AUDIO_MIME_RE, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.15';
 
 export function stripDataUrlBase64Prefix(rawStr) {
   const s = String(rawStr || '').trim();
@@ -515,16 +515,23 @@ export function createTavernDiskStore(opts = {}) {
     const fn = String(canonicalFileName || '').trim();
     if (!/^stbgm_[a-zA-Z0-9_-]+\.[a-zA-Z0-9]{2,5}$/.test(fn)) return false;
     const serverPath = `/user/files/${fn}`;
+    const AbortCtor = typeof globalThis.AbortController === 'function' ? globalThis.AbortController : null;
+    const ac = AbortCtor ? new AbortCtor() : null;
+    const timer = setTimeout(() => { if (ac) { try { ac.abort(); } catch (_) {} } }, 8000);
     try {
-      const resp = await fetchFn('/api/files/delete', {
+      const reqOpts = {
         method: 'POST',
         headers: buildJsonHeaders(),
         credentials: 'same-origin',
         body: JSON.stringify({ path: serverPath })
-      });
+      };
+      if (ac) reqOpts.signal = ac.signal;
+      const resp = await fetchFn('/api/files/delete', reqOpts);
       return Boolean(resp && resp.ok);
     } catch (_) {
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

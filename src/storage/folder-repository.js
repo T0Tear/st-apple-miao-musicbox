@@ -12,15 +12,16 @@
 import {
   BUILTIN_FOLDERS,
   LEGACY_BUILTIN_REMAP,
+  GLOBAL_CHAR_FAV_FOLDER_ID,
   SETTING_KEYS
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   isUnsafeObjKey,
   safeCssColor,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -33,7 +34,7 @@ import {
   extractTrackFieldGroupValue,
   deepEqualSyncVal,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=1.1.1';
+} from './idb-adapter.js?v=1.2.15';
 
 export function normalizeFolderKeywordsForCompare(rawKw) {
   const tokens = String(rawKw || '')
@@ -69,6 +70,7 @@ export function getFoldersVisibleForScope(allFolders, scopeKey, charBoundFolders
   if (isGlobalView) {
     return dedupeFolderListBySignatureSync(
       (allFolders || []).filter((f) => {
+        if (!f || f.id === GLOBAL_CHAR_FAV_FOLDER_ID) return false;
         if (f.builtin) return true;
         return f.scopeKey === '__GLOBAL__' || f.scopeKey === '__ALL__' || !f.scopeKey;
       })

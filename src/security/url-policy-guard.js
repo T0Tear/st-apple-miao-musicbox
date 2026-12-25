@@ -5,8 +5,9 @@
  * @dependencies ../core/constants.js, ./url-normalizer.js, ./platform-whitelist.js, ./audio-content-validator.js
  * @publicExports FORBIDDEN_HTTP_PORTS, FORBIDDEN_INTERNAL_HOST_SUFFIXES, SENSITIVE_URL_QUERY_KEYS,
  *   hasSensitiveUrlCredentialsOrSignature, inspectPublicHttpUrlSecurity, detectWebpageOrNonAudioUrlReason,
- *   isPublicHttpUrl, isSafeSameOriginAudioPath, isValidAudioUrl, buildTrustedPlatformHttpsUpgradeCandidate,
- *   classifyCardShareAudioUrl, isTrustedPublicCardAudioUrl, inspectEmbeddedCardPack, validateEmbeddedPack
+ *   isPublicHttpUrl, isSafeSameOriginAudioPath, isValidAudioUrl, inspectPersonalImportAudioUrl,
+ *   buildTrustedPlatformHttpsUpgradeCandidate, classifyCardShareAudioUrl, isTrustedPublicCardAudioUrl,
+ *   inspectEmbeddedCardPack, validateEmbeddedPack
  */
 
 import {
@@ -15,10 +16,10 @@ import {
   MAX_IMPORT_PACK_AUDIO_BYTES,
   MAX_BACKUP_TRACKS,
   MAX_BACKUP_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.1.1';
-import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.1.1';
-import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.1.1';
-import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
+import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.2.15';
+import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.2.15';
+import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.2.15';
 
 // 70+ 高危非 HTTP 与内网服务端口（即使在个人自用模式也严禁连接）
 export const FORBIDDEN_HTTP_PORTS = new Set([
@@ -111,7 +112,13 @@ export function detectWebpageOrNonAudioUrlReason(parsed, cleanHost) {
     host === 'kuwo.cn' || host === 'www.kuwo.cn' ||
     host === 'open.spotify.com' ||
     host === 'soundcloud.com' || host === 'm.soundcloud.com' ||
-    host === 'pan.baidu.com' || host === 'www.aliyundrive.com' || host === 'www.alipan.com' || host === 'pan.quark.cn'
+    host === 'pan.baidu.com' || host === 'www.aliyundrive.com' || host === 'www.alipan.com' || host === 'pan.quark.cn' ||
+    ((host === 'douyin.com' || host.endsWith('.douyin.com') || host === 'iesdouyin.com' || host.endsWith('.iesdouyin.com') ||
+      host === 'xiaohongshu.com' || host.endsWith('.xiaohongshu.com') || host === 'xhslink.com' ||
+      host === 'weibo.com' || host.endsWith('.weibo.com') || host === 'share.weiyun.com' ||
+      host === '123pan.com' || host === 'www.123pan.com' || host === '123865.com' || host === 'www.123865.com' ||
+      /(?:^|\.)lanzou[a-z0-9]*\.com$/i.test(host)) &&
+      !/\.(?:mp3|ogg|oga|opus|wav|flac|m4a|aac|mp4|webm)$/i.test(pathname))
   ) {
     return '该链接是普通视频/音乐网页或网盘分享页，并非可直接播放的音频直链';
   }
@@ -125,7 +132,7 @@ export function detectWebpageOrNonAudioUrlReason(parsed, cleanHost) {
       return '网易云歌单或专辑网页不能作为单曲音频直链';
     }
   }
-  if (host === 'github.com' && !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/download\/.+/i.test(pathname)) {
+  if (host === 'github.com' && !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:releases\/download|raw)\/.+/i.test(pathname)) {
     return 'GitHub 仓库主页或目录网页不是音频直链，请复制具体音频文件的链接';
   }
   if (host === 'gitlab.com' && /^\/[A-Za-z0-9_./-]+\/-\/(?:tree|blob|issues|merge_requests)(?:\/|$)/i.test(pathname)) {
@@ -296,7 +303,57 @@ export function isSafeSameOriginAudioPath(rawPath) {
   return true;
 }
 
-// 场景一：用户个人自用 URL 导入校验（宽兼容公网 HTTP/HTTPS 音频直链 + 可选酒馆安全同源路径，零陌生域名弹窗）
+// 场景一：用户个人自用 URL 导入校验（宽兼容公网 HTTP/HTTPS 音频直链 + 可选酒馆安全同源路径，零陌生域名弹窗，返回明确中文失败原因）
+export function inspectPersonalImportAudioUrl(rawInput, allowSafeLocalPath = true) {
+  const rawStr = typeof rawInput === 'string' ? rawInput.trim() : '';
+  if (!rawStr) {
+    return { ok: false, normalizedUrl: '', host: '空地址', reason: '未填写链接地址' };
+  }
+  const norm = normalizeAudioUrl(rawStr);
+  if (rawStr.startsWith('/') || norm.startsWith('/')) {
+    if (allowSafeLocalPath && isSafeSameOriginAudioPath(norm)) {
+      return { ok: true, normalizedUrl: norm, host: '酒馆本地路径', reason: '' };
+    }
+    return {
+      ok: false,
+      normalizedUrl: norm || rawStr,
+      host: '本地路径',
+      reason: '非法的酒馆本地路径（仅允许 /user/files/、/assets/ 或扩展静态音频路径）'
+    };
+  }
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(norm)) {
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(?:[/:?#]|$)/i.test(norm)) {
+      return {
+        ok: false,
+        normalizedUrl: norm,
+        host: extractHostForDisplay(`https://${norm}`) || '缺少协议',
+        reason: '链接缺少 https:// 或 http:// 开头，请粘贴完整的音频直链网址'
+      };
+    }
+    return {
+      ok: false,
+      normalizedUrl: norm,
+      host: '格式无效',
+      reason: '不是有效的网址（需以 https:// 或 http:// 开头）'
+    };
+  }
+  const sec = inspectPublicHttpUrlSecurity(norm, { requireHttps443: false, rejectWebpages: true });
+  if (sec.ok) {
+    return {
+      ok: true,
+      normalizedUrl: norm,
+      host: sec.host || extractHostForDisplay(norm),
+      reason: ''
+    };
+  }
+  return {
+    ok: false,
+    normalizedUrl: norm,
+    host: extractHostForDisplay(norm || rawStr) || '异常地址',
+    reason: sec.reason || '不是有效的公网音频直链'
+  };
+}
+
 export function isValidAudioUrl(u, allowSafeLocalPath = false) {
   if (typeof u !== 'string' || !u.trim()) return false;
   const value = u.trim();
@@ -477,12 +534,15 @@ export function inspectEmbeddedCardPack(pack) {
   let blockedB64Count = 0;
   const hostCounts = Object.create(null);
   const blockedHosts = [];
+  const riskyUrlItems = [];
+  const hardBlockedItems = [];
 
   for (let i = 0; i < pack.tracks.length; i++) {
     const item = pack.tracks[i];
     if (!item || typeof item !== 'object') continue;
     if (item.layer && item.layer !== 'bgm') continue;
 
+    const itemTitle = String(item.title || `曲目 #${i + 1}`).trim().slice(0, 160) || `曲目 #${i + 1}`;
     let b64MagicValid = true;
     let itemApproxB64 = 0;
     if (item.b64 != null) {
@@ -496,22 +556,55 @@ export function inspectEmbeddedCardPack(pack) {
       }
     }
 
-    const isUrlTrack = Boolean((item.sourceType === 'url' || !item.b64) && item.url);
+    const rawUrlStr = typeof item.url === 'string' ? item.url.trim() : '';
+    const isUrlTrack = Boolean((item.sourceType === 'url' || !item.b64) && rawUrlStr);
     if (isUrlTrack) {
-      const cls = classifyCardShareAudioUrl(item.url);
+      const cls = classifyCardShareAudioUrl(rawUrlStr);
       if (cls.tier === 'trusted_platform' && cls.allowedNow) {
         trustedUrlCount++;
         hostCounts[cls.host] = (hostCounts[cls.host] || 0) + 1;
       } else {
         blockedUrlCount++;
-        const hostLbl = cls.host || extractHostForDisplay(item.url);
-        if (!blockedHosts.includes(hostLbl) && blockedHosts.length < 6) {
+        const hostLbl = cls.host || extractHostForDisplay(rawUrlStr);
+        if (hostLbl && !blockedHosts.includes(hostLbl) && blockedHosts.length < 6) {
           blockedHosts.push(hostLbl);
+        }
+        const normCand = cls.normalizedUrl || normalizeAudioUrl(rawUrlStr);
+        const isSafePublicAudio = Boolean(normCand && isValidAudioUrl(normCand, false));
+        if (isSafePublicAudio) {
+          let gentleRiskReason = '该域名不在 23 类公共托管白名单内，加载音频时对方网站服务器可见访问网络 IP';
+          if (cls.hasPrivateSignature) {
+            gentleRiskReason = '链接带有云存储临时签名参数，仅建议个人自用（未来签名过期后可能失效）';
+          } else if (normCand.startsWith('http://')) {
+            gentleRiskReason = cls.platformName
+              ? `可信平台「${cls.platformName}」使用了未加密的 HTTP 链接`
+              : '使用了非白名单域名的未加密 HTTP 链接（加载时对方网站可见访问请求）';
+          }
+          riskyUrlItems.push({
+            trackIndex: i,
+            title: itemTitle,
+            host: hostLbl || '外部网站',
+            normalizedUrl: normCand,
+            reason: gentleRiskReason
+          });
+        } else {
+          hardBlockedItems.push({
+            trackIndex: i,
+            title: itemTitle,
+            host: hostLbl || '异常地址',
+            reason: cls.reason || '该链接存在安全风险或并非可直接播放的音频直链，无法导入'
+          });
         }
       }
     } else if (item.b64 != null) {
       if (!b64MagicValid) {
         blockedB64Count++;
+        hardBlockedItems.push({
+          trackIndex: i,
+          title: itemTitle,
+          host: '内嵌数据',
+          reason: '内嵌数据不是有效的音频文件格式，无法作为音频导入'
+        });
       } else {
         totalB64Bytes += itemApproxB64;
         if (totalB64Bytes > MAX_IMPORT_PACK_AUDIO_BYTES) return { validStructure: false };
@@ -519,6 +612,14 @@ export function inspectEmbeddedCardPack(pack) {
       }
     } else if (item.sourceType === 'local_file' || item.originType === 'local') {
       localCount++;
+    } else if (item.sourceType === 'url' && !rawUrlStr) {
+      blockedUrlCount++;
+      hardBlockedItems.push({
+        trackIndex: i,
+        title: itemTitle,
+        host: '空地址',
+        reason: '该曲目未填写有效的音频链接地址，已跳过'
+      });
     }
   }
 
@@ -533,7 +634,9 @@ export function inspectEmbeddedCardPack(pack) {
     blockedB64Count,
     approxLocalBytes: totalB64Bytes,
     hostEntries,
-    blockedHosts
+    blockedHosts,
+    riskyUrlItems,
+    hardBlockedItems
   };
 }
 

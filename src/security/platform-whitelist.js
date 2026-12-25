@@ -3,7 +3,7 @@
  * @layer Security (Layer 2A)
  * @responsibility 角色卡分享与自动解包场景的已验证公共音频托管平台白名单注册表（23 大合规分类，严禁短链与内网端点）
  * @dependencies (none)
- * @publicExports CARD_TRUSTED_AUDIO_PLATFORMS, matchTrustedCardAudioPlatform, getTrustedPlatformGuideGroups
+ * @publicExports CARD_TRUSTED_AUDIO_PLATFORMS, AUTHOR_RECOMMENDED_CARD_PLATFORMS, matchTrustedCardAudioPlatform, getTrustedPlatformGuideGroups
  */
 
 const STATIC_AUDIO_PATH_OR_FILE_RE = /^\/[A-Za-z0-9_./~%+-]+$/;
@@ -48,6 +48,7 @@ export const CARD_TRUSTED_AUDIO_PLATFORMS = Object.freeze([
     category: '代码与静态仓库',
     label: 'GitHub Raw / Releases / Gist',
     exampleHost: 'raw.githubusercontent.com',
+    allowCorsRelayFallback: true,
     match(host, pathname) {
       if (
         host === 'raw.githubusercontent.com' ||
@@ -58,7 +59,10 @@ export const CARD_TRUSTED_AUDIO_PLATFORMS = Object.freeze([
       ) {
         return pathname.length > 1;
       }
-      return host === 'github.com' && /^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/download\/.+/i.test(pathname);
+      return (
+        host === 'github.com' &&
+        /^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:releases\/download|raw)\/.+/i.test(pathname)
+      );
     }
   },
   {
@@ -194,21 +198,29 @@ export const CARD_TRUSTED_AUDIO_PLATFORMS = Object.freeze([
     category: '公共音频社区',
     label: 'Internet Archive 档案馆直链',
     exampleHost: 'archive.org/download/...',
+    allowCorsRelayFallback: true,
     match(host, pathname) {
       if (host === 'archive.org') {
-        return /^\/download\/[A-Za-z0-9_.-]+\/.+/i.test(pathname);
+        return /^\/(?:download|cors)\/[A-Za-z0-9_.-]+\/.+/i.test(pathname);
       }
-      return /^(?:ia\d+|dn\d+)(?:\.[a-z0-9-]+)?\.archive\.org$/i.test(host) && pathname.length > 1;
+      if (host === 'cors.archive.org') {
+        return /^\/cors\/[A-Za-z0-9_.-]+\/.+/i.test(pathname);
+      }
+      return /^(?:ia\d+|dn\d+|s3)(?:\.[a-z0-9-]+)?\.archive\.org$/i.test(host) && pathname.length > 1;
     }
   },
   {
     id: 'public_audio_commons',
     category: '公共音频社区',
     label: 'Wikimedia / Freesound / Pixabay / Newgrounds / OpenGameArt / SoundBible',
-    exampleHost: 'upload.wikimedia.org / cdn.pixabay.com',
+    exampleHost: 'upload.wikimedia.org / freesound.org / cdn.pixabay.com',
+    allowCorsRelayFallback: true,
     match(host, pathname) {
       if (host === 'upload.wikimedia.org' || host === 'cdn.freesound.org' || host === 'audio.ngfiles.com') {
         return pathname.length > 1;
+      }
+      if (host === 'freesound.org' || host === 'www.freesound.org') {
+        return /^\/data\/previews\/.+/i.test(pathname);
       }
       if (host === 'cdn.pixabay.com') {
         return /^\/(?:download\/)?audio\/.+/i.test(pathname);
@@ -395,6 +407,40 @@ export function matchTrustedCardAudioPlatform(host, pathname, search = '') {
   }
   return null;
 }
+
+// 供作者专区与打包预检报错弹窗展示的「作者随卡外链白名单平台推荐表」权威数据
+export const AUTHOR_RECOMMENDED_CARD_PLATFORMS = Object.freeze([
+  Object.freeze({
+    name: 'Catbox 直链床（最省心首选）',
+    format: 'https://files.catbox.moe/xxx.mp3',
+    note: '免注册上传即得永久 HTTPS 直链；请选 Catbox 勿选临时过期的 Litterbox'
+  }),
+  Object.freeze({
+    name: 'GitHub / Gitee 公开仓库',
+    format: 'https://github.com/用户/库/raw/分支/曲.mp3',
+    note: '粘贴文件页或 raw 链接自动转直链，适合整套角色 OST 长期稳定托管'
+  }),
+  Object.freeze({
+    name: 'HuggingFace 仓库直链',
+    format: 'https://huggingface.co/用户/库/resolve/main/曲.mp3',
+    note: '支持高码率/长音频文件托管，粘贴 blob 页面链接也会自动转换'
+  }),
+  Object.freeze({
+    name: '网易云音乐公开单曲',
+    format: 'https://music.163.com/#/song?id=数字ID',
+    note: '直接粘贴单曲分享链自动转换；注意 VIP 收费曲仅试听段，建议改传直链床'
+  }),
+  Object.freeze({
+    name: 'Archive / Freesound 公共库',
+    format: 'archive.org/download/标识/曲.mp3 · freesound.org/data/previews/...',
+    note: '适合公版古典乐、现场录音与环境音效，内置官方跨域镜像直连缓存'
+  }),
+  Object.freeze({
+    name: '云对象存储公开桶（国内高速）',
+    format: '阿里云 OSS / 腾讯云 COS / Cloudflare R2 (pub-*.r2.dev)',
+    note: '存储桶需设为「公共读」，切勿复制带 ?Signature= / ?token= 的临时签名链接'
+  })
+]);
 
 // 供 UI「支持与禁止 URL 说明」直接读取的权威分组元数据，确保说明文案与实际代码白名单永远一致
 export function getTrustedPlatformGuideGroups() {

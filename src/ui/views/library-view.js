@@ -11,36 +11,36 @@
 
 import {
   BUILTIN_FOLDERS,
+  LEGACY_BUILTIN_REMAP,
   FOLDER_COLOR_SWATCHES,
   CHAR_SORT_MODES,
-  GLOBAL_SORT_MODES,
-  GLOBAL_CHAR_FAV_FOLDER_LABEL
-} from '../../core/constants.js?v=1.1.1';
+  GLOBAL_SORT_MODES
+} from '../../core/constants.js?v=1.2.15';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=1.1.1';
+} from '../../core/utils.js?v=1.2.15';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=1.1.1';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.1.1';
+} from '../../storage/tavern-disk-store.js?v=1.2.15';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.15';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=1.1.1';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.1.1';
-import { UI_ICONS } from '../theme/palettes.js?v=1.1.1';
+} from '../../domain/library-service.js?v=1.2.15';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.15';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.15';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=1.1.1';
+} from '../primitives/dom.js?v=1.2.15';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,7 +49,7 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.1.1';
+} from '../primitives/controls.js?v=1.2.15';
 
 const TRACK_CHUNK_SIZE = 80;
 
@@ -115,16 +115,14 @@ export function syncUrlLoadingPillsInDom(rootEl, progressMap) {
 
 export function getTrackSearchableCharNames(t) {
   if (!t) return '';
-  const parts = [];
-  if (t.favFromCharName) parts.push(String(t.favFromCharName).trim());
   const key = t.charKey || '__GLOBAL__';
-  if (key !== '__GLOBAL__') {
-    const liveName = resolveLiveCharCardDisplayName(key, t.charName);
-    if (liveName) parts.push(liveName);
-    if (t.charName) parts.push(String(t.charName).trim());
-    const rawKey = String(key).replace(/^char::/, '').replace(/\.(png|json|webp)$/i, '').trim();
-    if (rawKey) parts.push(rawKey);
-  }
+  if (key === '__GLOBAL__') return '';
+  const parts = [];
+  const liveName = resolveLiveCharCardDisplayName(key, t.charName);
+  if (liveName) parts.push(liveName);
+  if (t.charName) parts.push(String(t.charName).trim());
+  const rawKey = String(key).replace(/^char::/, '').replace(/\.(png|json|webp)$/i, '').trim();
+  if (rawKey) parts.push(rawKey);
   return parts.join(' ');
 }
 
@@ -137,8 +135,17 @@ export function filterTracksByFolderAndSearch(state, tracks, visibleFolders, get
 
   let list = sortTracksListByMode(tracks, sortMode, visibleFolders);
 
-  if (state.selectedFolderFilter && state.selectedFolderFilter !== '__ALL__') {
-    list = list.filter((t) => (t.mood || 'default') === state.selectedFolderFilter);
+  const activeFilterValid = Boolean(
+    state.selectedFolderFilter &&
+      state.selectedFolderFilter !== '__ALL__' &&
+      (visibleFolders || []).some((f) => f && f.id === state.selectedFolderFilter)
+  );
+  if (activeFilterValid) {
+    list = list.filter((t) => {
+      const rawMood = t.mood || 'default';
+      const normMood = LEGACY_BUILTIN_REMAP[rawMood] || rawMood;
+      return normMood === state.selectedFolderFilter;
+    });
   }
 
   const q = String(state.searchQuery || '').trim().toLowerCase();
@@ -146,27 +153,26 @@ export function filterTracksByFolderAndSearch(state, tracks, visibleFolders, get
 
   const activeScopeKey = target.key;
   return list.filter((t) => {
-    const moodId = t.mood || 'default';
+    const rawMood = t.mood || 'default';
+    const moodId = LEGACY_BUILTIN_REMAP[rawMood] || rawMood;
     const fMeta =
       visibleFolders.find((f) => f.id === moodId) ||
       (getFolderMetaByIdForScope ? getFolderMetaByIdForScope(moodId, t.charKey || activeScopeKey) : BUILTIN_FOLDERS[0]);
     const matchTitle = String(t.title || '').toLowerCase().includes(q);
-    const matchChar = getTrackSearchableCharNames(t).toLowerCase().includes(q);
     const matchCategory = String((fMeta && fMeta.label) || '').toLowerCase().includes(q);
     const matchTag =
       String(t.keywords || '').toLowerCase().includes(q) ||
       String(t.sceneRule || '').toLowerCase().includes(q);
     const rawMode = state.searchMode || 'all';
-    const effMode = !viewingGlobal && rawMode === 'char' ? 'all' : rawMode;
+    const effMode = rawMode === 'char' ? 'all' : rawMode;
     if (effMode === 'title') return matchTitle;
-    if (effMode === 'char') return matchChar;
     if (effMode === 'category') return matchCategory;
     if (effMode === 'tag') return matchTag;
-    return matchTitle || matchChar || matchCategory || matchTag;
+    return matchTitle || matchCategory || matchTag;
   });
 }
 
-function renderRemainingBuiltinPickerNode(visibleFolders, fromUrlDrawer) {
+function renderRemainingBuiltinPickerNode(visibleFolders, fromUrlDrawer = false, showHints = false) {
   const existingIds = new Set((visibleFolders || []).map((f) => f.id));
   const remaining = BUILTIN_FOLDERS.filter((bf) => !existingIds.has(bf.id));
   if (remaining.length === 0) return null;
@@ -183,11 +189,13 @@ function renderRemainingBuiltinPickerNode(visibleFolders, fromUrlDrawer) {
       }
     },
     [
-      el(
-        'div',
-        { style: { fontSize: '11.3px', color: 'var(--muted)' } },
-        `📌 从默认 8 大分类中选择新增（已自动过滤已有分类，剩余 ${remaining.length} 个可选）：`
-      ),
+      showHints
+        ? el(
+            'div',
+            { style: { fontSize: '11.3px', color: 'var(--muted)' } },
+            `📌 从默认 8 大分类中选择新增（已自动过滤已有分类，剩余 ${remaining.length} 个可选）：`
+          )
+        : null,
       el(
         'div',
         { style: { display: 'flex', flexWrap: 'wrap', gap: '5px' } },
@@ -213,9 +221,10 @@ function renderRemainingBuiltinPickerNode(visibleFolders, fromUrlDrawer) {
 
 function renderFolderManagerDrawerNode(state, targetScope, visibleFolders) {
   if (!state.folderDrawerOpen) return null;
+  const showHints = Boolean(state && state.settings && state.settings.showDetailedHints);
   const scopeHint = targetScope.isGlobal
-    ? '🌐 归属：全局音乐：通用（所有角色卡通用，长期保留）'
-    : `👤 归属：角色音乐：${targetScope.name}（与其他角色互不干扰）`;
+    ? (showHints ? '🌐 归属：全局音乐：通用（所有角色卡通用，长期保留）' : '🌐 归属：全局音乐：通用')
+    : (showHints ? `👤 归属：角色音乐：${targetScope.name}（与其他角色互不干扰）` : `👤 归属：角色音乐：${targetScope.name}`);
   const isEditMode = Boolean(state.editingFolderId);
 
   return el('div', { className: 'drawer-box', dataset: { role: 'folder-manager-drawer' } }, [
@@ -258,7 +267,7 @@ function renderFolderManagerDrawerNode(state, targetScope, visibleFolders) {
           'div',
           { style: { display: 'flex', flexDirection: 'column', gap: '5px', paddingBottom: '7px', borderBottom: '1px dashed var(--border)' } },
           [
-            el('div', { style: { fontSize: '11.3px', color: 'var(--muted)' } }, '📌 点击选择要修改或删除的已有分类：'),
+            showHints ? el('div', { style: { fontSize: '11.3px', color: 'var(--muted)' } }, '📌 点击选择要修改或删除的已有分类：') : null,
             el(
               'div',
               { style: { display: 'flex', flexWrap: 'wrap', gap: '5px' } },
@@ -280,20 +289,25 @@ function renderFolderManagerDrawerNode(state, targetScope, visibleFolders) {
             )
           ]
         )
-      : renderRemainingBuiltinPickerNode(visibleFolders, false),
-    el(
-      'div',
-      { style: { fontSize: '11.3px', color: 'var(--muted)' } },
-      isEditMode ? '修改当前选中分类的名称、颜色与触发词：' : '✨ 或自己另外新建自定义分类：'
-    ),
-    el('input', {
-      className: 'inp',
-      dataset: { role: 'f-label' },
-      placeholder: isEditMode ? '分类名称' : '输入新分类名称（例：宿命对决 / 午后茶会）',
-      value: state.folderDraftLabel || ''
-    }),
+      : renderRemainingBuiltinPickerNode(visibleFolders, false, showHints),
+    !isEditMode
+      ? el(
+          'div',
+          { style: { fontSize: '11.5px', fontWeight: '650', color: 'var(--fg)' } },
+          showHints ? '✨ 自定义分类（或自己另外新建自定义分类）' : '自定义分类'
+        )
+      : null,
+    el('div', null, [
+      el('div', { style: { fontSize: '11.5px', color: 'var(--muted)', marginBottom: '3px' } }, '名称'),
+      el('input', {
+        className: 'inp',
+        dataset: { role: 'f-label' },
+        placeholder: isEditMode ? '分类名称' : '输入新分类名称（例：宿命对决 / 午后茶会）',
+        value: state.folderDraftLabel || ''
+      })
+    ]),
     el('div', { className: 'row', style: { flexWrap: 'wrap' } }, [
-      el('span', { style: { fontSize: '11.5px', color: 'var(--muted)' } }, '分类标签颜色：'),
+      el('span', { style: { fontSize: '11.5px', color: 'var(--muted)' } }, '标签颜色'),
       el(
         'div',
         { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } },
@@ -310,7 +324,7 @@ function renderFolderManagerDrawerNode(state, targetScope, visibleFolders) {
       el(
         'div',
         { style: { fontSize: '11.5px', color: 'var(--muted)', marginBottom: '3px' } },
-        '该分类默认触发 Tag 词库（选填，逗号分隔，归入此分类的歌曲自动套用）：'
+        showHints ? '触发词（选填，逗号分隔，归入此分类的歌曲自动套用）' : '触发词'
       ),
       el('textarea', {
         className: 'area',
@@ -339,6 +353,7 @@ function renderFolderManagerDrawerNode(state, targetScope, visibleFolders) {
 
 function renderUrlDrawerNode(state, visibleFolders) {
   if (!state.urlDrawerOpen) return null;
+  const showHints = Boolean(state && state.settings && state.settings.showDetailedHints);
   const isUrlDdOpen = state.openDropdownKey === 'url-mood';
   const curUrlFolder =
     state.urlDraftMood !== 'auto' ? visibleFolders.find((f) => f.id === state.urlDraftMood) : null;
@@ -351,7 +366,10 @@ function renderUrlDrawerNode(state, visibleFolders) {
     el('div', { className: 'sec-desc' }, [
       '支持每行一条直链，或按 ',
       el('code', null, '曲名 | 分类 | URL'),
-      ' 批量粘贴。自动转换 GitHub / GitLab / Codeberg / Gitee / HuggingFace / Dropbox / Vocaroo / 网易云外链为音频直链。'
+      ' 批量粘贴。',
+      showHints
+        ? '自动转换 GitHub / GitLab / Codeberg / Gitee / HuggingFace / Dropbox / Vocaroo / 网易云外链为音频直链。'
+        : null
     ]),
     /* 最上面：填链接的地方 */
     el('textarea', {
@@ -362,6 +380,61 @@ function renderUrlDrawerNode(state, visibleFolders) {
         '示例：\n月下重逢 | 浪漫 / 暧昧 | https://files.catbox.moe/xxxxxx.mp3\nhttps://github.com/user/repo/blob/main/bgm.ogg',
       value: state.urlDraftText || ''
     }),
+    Array.isArray(state.urlImportFailures) && state.urlImportFailures.length > 0
+      ? el(
+          'div',
+          {
+            dataset: { role: 'url-import-fail-box' },
+            style: {
+              padding: '7px 9px',
+              borderRadius: '8px',
+              border: '1px solid rgba(239,68,68,0.42)',
+              background: 'rgba(239,68,68,0.10)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '5px',
+              maxHeight: '145px',
+              overflowY: 'auto'
+            }
+          },
+          [
+            el(
+              'div',
+              { style: { fontSize: '11.4px', fontWeight: '700', color: '#ef4444' } },
+              `❌ 有 ${state.urlImportFailures.length} 条链接未能导入：`
+            ),
+            ...state.urlImportFailures.map((it, idx) =>
+              el(
+                'div',
+                {
+                  dataset: { role: 'url-import-fail-item' },
+                  style: {
+                    padding: '5px 7px',
+                    borderRadius: '6px',
+                    background: 'var(--inp-bg)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px'
+                  }
+                },
+                [
+                  el(
+                    'div',
+                    { style: { fontSize: '11.2px', fontWeight: '650', color: 'var(--fg)', wordBreak: 'break-all' } },
+                    `${idx + 1}. ${it.title || it.host || '未识别链接'}`
+                  ),
+                  el(
+                    'div',
+                    { style: { fontSize: '10.9px', lineHeight: '1.42', color: '#ef4444' } },
+                    `失败原因：${it.reason || '不是有效的音频直链'}`
+                  )
+                ]
+              )
+            )
+          ]
+        )
+      : null,
     /* 中间：放名字的地方 + 默认归入分类 */
     el('div', { className: 'form-grid-2' }, [
       el('div', { className: 'form-row' }, [
@@ -449,7 +522,7 @@ function renderUrlDrawerNode(state, visibleFolders) {
           },
           [
             el('div', { className: 'form-lbl' }, [el('span', null, '➕ 快速新建当前曲库分类（创建后自动选中）')]),
-            renderRemainingBuiltinPickerNode(visibleFolders, true),
+            renderRemainingBuiltinPickerNode(visibleFolders, true, showHints),
             el('div', { className: 'form-grid-2' }, [
               el('input', {
                 className: 'inp',
@@ -604,7 +677,8 @@ function renderScopeSortDropdownNode(state, viewingGlobal) {
 
 function buildTrackEditBoxNode(t, state, visibleFolders, diskStore) {
   const editFolders = visibleFolders.length > 0 ? visibleFolders : [BUILTIN_FOLDERS[0]];
-  const curEditF = editFolders.find((f) => f.id === (t.mood || 'default')) || editFolders[0];
+  const normEditMood = LEGACY_BUILTIN_REMAP[t.mood || 'default'] || (t.mood || 'default');
+  const curEditF = editFolders.find((f) => f.id === normEditMood) || editFolders[0];
   const isEditMoodOpen = state.openDropdownKey === `edit-mood:${t.id}`;
   const isEditUrlTipOpen = state.editUrlTipOpenId === t.id;
   const localMissingNow = diskStore ? diskStore.isLocalTrackMarkedMissing(t) : false;
@@ -794,9 +868,10 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
   const isCur = Boolean(state.currentTrack && state.currentTrack.id === t.id);
   const isNowPlaying = isCur && Boolean(state.isPlaying);
   const isViewingCharScope = !targetScope.isGlobal;
+  const normTrackMood = LEGACY_BUILTIN_REMAP[t.mood || 'default'] || (t.mood || 'default');
   const fMeta =
-    visibleFolders.find((f) => f.id === (t.mood || 'default')) ||
-    (plotDirector ? plotDirector.getFolderMetaByIdForScope(t.mood || 'default', t.charKey || '__GLOBAL__') : BUILTIN_FOLDERS[0]);
+    visibleFolders.find((f) => f.id === normTrackMood) ||
+    (plotDirector ? plotDirector.getFolderMetaByIdForScope(normTrackMood, t.charKey || '__GLOBAL__') : BUILTIN_FOLDERS[0]);
 
   const localMissingNow = diskStore ? diskStore.isLocalTrackMarkedMissing(t) : false;
   const localUnplayableInfo =
@@ -811,7 +886,12 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
         }
       : null;
   const isLocalUnplayable = Boolean(localUnplayableInfo && localUnplayableInfo.unplayable);
-  const titleCls = `ttitle${isLocalUnplayable ? ' is-unplayable' : ''}`;
+  const urlPlayFailReason =
+    isUrlOriginTrack(t) && state.urlTrackFailureReasons
+      ? String(state.urlTrackFailureReasons[t.id] || '').trim()
+      : '';
+  const isUrlUnplayable = Boolean(urlPlayFailReason);
+  const titleCls = `ttitle${isLocalUnplayable || isUrlUnplayable ? ' is-unplayable' : ''}`;
 
   const playCntVal = Number(t.playCount) || 0;
   const categoryBadge = createCategoryBadge(fMeta.label, fMeta.color);
@@ -823,17 +903,7 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
     ? el('span', { className: 'tag-pill accent' }, '默认首播')
     : null;
 
-  const originCardBadge =
-    !isViewingCharScope && t.favFromCharName
-      ? el(
-          'span',
-          {
-            className: 'tag-pill',
-            title: `此曲目收藏自角色卡：${t.favFromCharName}`
-          },
-          t.favFromCharName
-        )
-      : null;
+  const originCardBadge = null;
 
   const sortPlayBadge =
     activeSortMode === 'play_desc' || activeSortMode === 'play_asc'
@@ -860,6 +930,17 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
           },
           localUnplayableInfo.badgeText
         )
+      : state.authorMode && isUrlUnplayable
+      ? el(
+          'button',
+          {
+            type: 'button',
+            className: 'tag-pill danger unplayable-reason-tag',
+            dataset: { act: 'toggle-edit', id: t.id, role: 'url-unplayable-badge' },
+            title: `外链播放失败原因：${urlPlayFailReason}（点击展开编辑修改 URL）`
+          },
+          `⚠️ ${urlPlayFailReason} · 点此改链`
+        )
       : null;
 
   // 左侧圆形状态位：正在播放的歌曲显示三柱音波动效；暂停或未播放的歌曲统一显示三角形播放图标（与主播放栏暂停态一致）
@@ -882,7 +963,11 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
                 'span',
                 {
                   className: titleCls,
-                  title: isLocalUnplayable ? '该本地歌曲当前无法播放（开启作者模式可查看具体原因或补选音频）' : ''
+                  title: isLocalUnplayable
+                    ? '该本地歌曲当前无法播放（开启作者模式可查看具体原因或补选音频）'
+                    : isUrlUnplayable
+                    ? `该 URL 外链当前无法播放：${urlPlayFailReason}（开启作者模式可修改链接）`
+                    : ''
                 },
                 `${t.isDefault ? '⭐ ' : ''}${t.title || '未命名曲目'}`
               ),
@@ -929,126 +1014,7 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
       ? el('span', { className: 'tag-pill accent', title: `状态栏 / MVU 触发规则：${t.sceneRule}` }, 'MVU规则')
       : null;
 
-  const alreadyFavGlobal = isViewingCharScope && libraryService ? libraryService.isTrackCollectedInGlobalSync(t) : false;
-  const collectGlobalBtn = isViewingCharScope
-    ? el(
-        'button',
-        {
-          type: 'button',
-          className: `btn author-uni-btn${alreadyFavGlobal ? ' active' : ''}`,
-          dataset: { act: 'collect-to-global', id: t.id },
-          title: alreadyFavGlobal
-            ? `已收藏在「全局音乐：通用 → ${GLOBAL_CHAR_FAV_FOLDER_LABEL}」，再次点击即可取消收藏`
-            : `将此歌曲收藏至「全局音乐：通用 → ${GLOBAL_CHAR_FAV_FOLDER_LABEL}」分类`
-        },
-        alreadyFavGlobal ? '💛 取消收藏' : '🤍 收藏至全局'
-      )
-    : null;
-
-  const effCharForGlobalAdd = !isViewingCharScope
-    ? state.inspectCharOverride &&
-      state.inspectCharOverride.isCharacter &&
-      state.inspectCharOverride.key &&
-      state.inspectCharOverride.key !== '__GLOBAL__' &&
-      !String(state.inspectCharOverride.key).startsWith('group::')
-      ? state.inspectCharOverride
-      : state.currentChar &&
-        state.currentChar.isCharacter &&
-        state.currentChar.key &&
-        state.currentChar.key !== '__GLOBAL__' &&
-        !String(state.currentChar.key).startsWith('group::')
-      ? state.currentChar
-      : null
-    : null;
-
-  const addCharDdKey = `add-to-char:${t.id}`;
-  const isAddCharDdOpen = Boolean(!isViewingCharScope && effCharForGlobalAdd && state.openDropdownKey === addCharDdKey);
-  let addToCharMusicNode = null;
-  if (!isViewingCharScope) {
-    if (!effCharForGlobalAdd) {
-      addToCharMusicNode = el(
-        'button',
-        {
-          type: 'button',
-          className: 'btn author-uni-btn',
-          dataset: { act: 'warn-no-char-for-add', id: t.id },
-          title: '请先进入一张单人角色卡的聊天窗口，即可将全局歌曲加入该角色音乐（零额外内存占用）'
-        },
-        '➕ 加入角色音乐'
-      );
-    } else {
-      const charScopeTracksForAdd = (state.allTracksCache || []).filter(
-        (ct) => ct && ct.charKey === effCharForGlobalAdd.key
-      );
-      const charAllowedFoldersForAdd = libraryService
-        ? getFoldersVisibleForScope(
-            libraryService.buildFoldersForScopeSync(effCharForGlobalAdd.key),
-            effCharForGlobalAdd.key,
-            state.charBoundFoldersMap,
-            charScopeTracksForAdd
-          )
-        : BUILTIN_FOLDERS.slice();
-      const matchedInChar =
-        libraryService && typeof libraryService.findCharacterTrackMatchingGlobalSync === 'function'
-          ? libraryService.findCharacterTrackMatchingGlobalSync(t, effCharForGlobalAdd.key)
-          : null;
-      const matchedCharFolder = matchedInChar
-        ? charAllowedFoldersForAdd.find((cf) => cf.id === (matchedInChar.mood || 'default'))
-        : null;
-
-      addToCharMusicNode = el('div', { className: 'cdrop-wrap' }, [
-        el(
-          'button',
-          {
-            type: 'button',
-            className: `btn author-uni-btn${isAddCharDdOpen || matchedInChar ? ' active' : ''}`,
-            dataset: { act: 'toggle-cdrop', dd: addCharDdKey },
-            title: matchedInChar
-              ? `已加入「${effCharForGlobalAdd.name} → ${(matchedCharFolder && matchedCharFolder.label) || '角色分类'}」（点击可改选其他角色分类，零额外内存占用）`
-              : `将此歌曲加入当前角色「${effCharForGlobalAdd.name}」的指定分类（共用同一份音频，零额外内存占用）`
-          },
-          [
-            el('span', null, '➕ 加入角色音乐'),
-            el('span', { style: { fontSize: '9.5px', opacity: '0.75' } }, isAddCharDdOpen ? '▴' : '▾')
-          ]
-        ),
-        isAddCharDdOpen
-          ? el('div', { className: 'cdrop-menu align-left' }, [
-              el(
-                'div',
-                {
-                  style: {
-                    padding: '3px 8px',
-                    fontSize: '10.6px',
-                    color: 'var(--muted)',
-                    borderBottom: '1px dashed var(--border)'
-                  }
-                },
-                `👤 加入「${effCharForGlobalAdd.name}」的分类`
-              ),
-              ...charAllowedFoldersForAdd.map((cf) => {
-                const alreadyInThisCat = Boolean(matchedInChar && (matchedInChar.mood || 'default') === cf.id);
-                return el(
-                  'button',
-                  {
-                    type: 'button',
-                    className: `cdrop-item${alreadyInThisCat ? ' active' : ''}`,
-                    dataset: { act: 'add-global-track-to-char', id: t.id, fid: cf.id }
-                  },
-                  [
-                    el('span', { className: 'cdrop-lbl' }, [
-                      createColorDot(cf.color),
-                      el('span', { className: 'cdrop-txt' }, cf.label)
-                    ]),
-                    alreadyInThisCat ? el('span', null, '已加入 ✓') : null
-                  ]
-                );
-              })
-            ])
-          : null
-      ]);
-    }
-  }
+  const isAddCharDdOpen = false;
 
   const downloadUrlBtn = urlTrackMode
     ? state.downloadingTrackId === t.id
@@ -1194,7 +1160,6 @@ function buildTrackCardContentChildren(t, ctx, existingEditBoxToPreserve = null)
           isEditing ? '✏️ 收起编辑' : '✏️ 编辑'
         ),
         moveCatWrap,
-        isViewingCharScope ? collectGlobalBtn : addToCharMusicNode,
         downloadUrlBtn,
         el(
           'button',
@@ -1354,7 +1319,8 @@ export function renderLibraryTabDom(ctx) {
 
   const counts = Object.create(null);
   (state.tracks || []).forEach((t) => {
-    const fid = t.mood || 'default';
+    const rawFid = t.mood || 'default';
+    const fid = LEGACY_BUILTIN_REMAP[rawFid] || rawFid;
     counts[fid] = (counts[fid] || 0) + 1;
   });
 
@@ -1501,15 +1467,13 @@ export function renderLibraryTabDom(ctx) {
     )
   ]);
 
-  const effSearchMode = !viewingGlobal && state.searchMode === 'char' ? 'all' : (state.searchMode || 'all');
+  const effSearchMode = state.searchMode === 'char' ? 'all' : (state.searchMode || 'all');
   const searchBarNode = el('div', { className: 'search-bar', dataset: { role: 'library-search-bar' } }, [
     el('span', { style: { color: 'var(--muted)', display: 'inline-flex' } }, [svgEl(UI_ICONS.search)]),
     el('input', {
       className: 'search-inp',
       dataset: { role: 'search-input' },
-      placeholder: viewingGlobal
-        ? '搜歌名 / 角色名 / 分类名 / 标签 Tag…'
-        : '搜歌名 / 分类名 / 触发标签 Tag…',
+      placeholder: '搜歌名 / 分类名 / 触发标签 Tag…',
       value: state.searchQuery || ''
     }),
     state.searchQuery
@@ -1526,9 +1490,6 @@ export function renderLibraryTabDom(ctx) {
       [
         el('option', { value: 'all', selected: effSearchMode === 'all' }, '综合全搜'),
         el('option', { value: 'title', selected: effSearchMode === 'title' }, '仅搜歌名'),
-        viewingGlobal
-          ? el('option', { value: 'char', selected: effSearchMode === 'char' }, '仅搜角色名')
-          : null,
         el('option', { value: 'category', selected: effSearchMode === 'category' }, '仅搜分类名'),
         el('option', { value: 'tag', selected: effSearchMode === 'tag' }, '仅搜标签')
       ]

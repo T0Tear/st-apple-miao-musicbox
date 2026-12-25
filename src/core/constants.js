@@ -6,7 +6,7 @@
  * @publicExports VERSION, BUILTIN_EXT_GITHUB_REPO_URL, EXT_DISPLAY_NAME, EXT_TOPBAR_SHORT_NAME, ...
  */
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.2.15';
 export const SCHEMA_VERSION = 800;
 export const BUILTIN_EXT_GITHUB_REPO_URL = 'https://github.com/T0Tear/st-apple-miao-musicbox';
 
@@ -26,7 +26,6 @@ export const PROMPT_INJECT_ID = 'st_bgm_studio_director_v1';
 export const EMBED_VAR_KEY = '__st_bgm_embedded_pack__';
 export const PACK_FORMAT_SIGNATURE = 'ST_BGM_STUDIO_PACK';
 export const GLOBAL_CHAR_FAV_FOLDER_ID = '__GLOBAL__::cf_char_favorites';
-export const GLOBAL_CHAR_FAV_FOLDER_LABEL = '角色卡收藏';
 
 // IndexedDB 历史持久化契约（不可变更）
 export const DB_NAME = 'ST_BGM_Studio_LocalDB_v1';
@@ -48,9 +47,12 @@ export const SETTING_KEYS = Object.freeze({
   DELETED_TRACK_TOMBSTONES: 'deleted_track_tombstones_v1',
   SERVER_LIBRARY_SYNC_META: 'server_library_sync_meta_v1',
   MIGRATED_DEFAULT_URL_CACHE_15D: 'migrated_default_url_cache_15d_v803',
-  MIGRATED_DEFAULT_CARD_URL_CONFIRM_ON: 'migrated_default_card_url_confirm_v806',
   PENDING_PURGE_CHAR_KEYS: 'pending_purge_char_keys_v1',
-  CORS_STREAM_ONLY_HOSTS: 'cors_stream_only_hosts_v1'
+  CORS_STREAM_ONLY_HOSTS: 'cors_stream_only_hosts_v1',
+  MIGRATED_DEFAULT_CARD_URL_SILKY_V113: 'migrated_default_card_url_silky_v113',
+  MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115: 'migrated_default_card_url_confirm_v115',
+  KNOWN_SEEN_CHAR_KEYS: 'known_seen_char_keys_v1',
+  MIGRATED_ONBOARDING_V124: 'migrated_onboarding_v124'
 });
 
 // 安全与配额上限常量
@@ -158,7 +160,8 @@ export const LEGACY_BUILTIN_REMAP = Object.freeze({
   dark: 'suspense',
   mystery: 'serene',
   epic: 'battle',
-  antique: 'default'
+  antique: 'default',
+  [GLOBAL_CHAR_FAV_FOLDER_ID]: 'default'
 });
 
 export const FOLDER_COLOR_SWATCHES = Object.freeze([
@@ -210,10 +213,9 @@ export const GLOBAL_SORT_MODES = Object.freeze([
   Object.freeze({ id: 'recent_play', label: '🎧 最近播放', shortLabel: '最近播放' }),
   Object.freeze({ id: 'time_desc', label: '🕒 按添加时间（最新优先）', shortLabel: '最新添加' }),
   Object.freeze({ id: 'time_asc', label: '🕰️ 按添加时间（最早优先）', shortLabel: '最早添加' }),
-  Object.freeze({ id: 'char_card', label: '🃏 相同角色卡分类排序', shortLabel: '角色卡分类' }),
+  Object.freeze({ id: 'category', label: '📁 按分类排序', shortLabel: '按分类排序' }),
   Object.freeze({ id: 'play_desc', label: '🔥 收听次数（从多到少）', shortLabel: '收听多→少' }),
-  Object.freeze({ id: 'play_asc', label: '🌱 收听次数（从少到多）', shortLabel: '收听少→多' }),
-  Object.freeze({ id: 'category', label: '📁 按音乐风格分类排序', shortLabel: '按分类排序' })
+  Object.freeze({ id: 'play_asc', label: '🌱 收听次数（从少到多）', shortLabel: '收听少→多' })
 ]);
 
 // QR助手快捷功能套件定义（主按钮 + 最多 3 个自定义功能键）
@@ -249,6 +251,8 @@ export function buildFactoryDefaultSettings() {
     autoPlayOnStartup: true,
     autoPlayOnCharSwitch: true,
     requireFirstCardUrlConfirm: true,
+    showDetailedHints: false,
+    onboardingDone: false,
     fallbackToGlobal: true,
     includeGlobalFoldersInChar: false,
     enableKeywordSwitch: true,

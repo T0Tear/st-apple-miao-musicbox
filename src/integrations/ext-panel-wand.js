@@ -6,8 +6,8 @@
  * @publicExports EXT_SETTINGS_DOM_ID, WAND_BTN_DOM_ID, syncWandMenuButtonVisibility, mountExtensionPanelAndWandMenu
  */
 
-import { VERSION, EXT_DISPLAY_NAME } from '../core/constants.js?v=1.1.1';
-import { getExtensionConfig } from './st-context.js?v=1.1.1';
+import { VERSION, EXT_DISPLAY_NAME } from '../core/constants.js?v=1.2.15';
+import { getExtensionConfig } from './st-context.js?v=1.2.15';
 
 export const EXT_SETTINGS_DOM_ID = 'st_apple_candy_ext_settings';
 export const WAND_BTN_DOM_ID = 'st_apple_candy_wand_btn';
@@ -31,12 +31,24 @@ export function mountExtensionPanelAndWandMenu({
   if (!doc) return;
   const cfg = getExtensionConfig();
 
-  // 1. 挂载酒馆原生「扩展」设置抽屉面板（使用纯 DOM API 构建，零 innerHTML）
+  const resolveLiveController = () => {
+    const direct = typeof getActiveController === 'function' ? getActiveController() : null;
+    if (direct) return direct;
+    const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
+    return (win && (win.__ST_APPLE_MIAO_BGM_EXT__ || win.__ST_APPLE_CANDY_BGM_EXT__)) || null;
+  };
+
+  // 1. 挂载酒馆原生「扩展」设置抽屉面板（支持重装插件后自动替换旧闭包残留节点，使用纯 DOM API 构建，零 innerHTML）
   const settingsRoot = doc.getElementById('extensions_settings2') || doc.getElementById('extensions_settings');
+  const existingSettingsWrap = doc.getElementById(EXT_SETTINGS_DOM_ID);
+  if (existingSettingsWrap && existingSettingsWrap.__amBoundGetter !== getActiveController) {
+    try { existingSettingsWrap.remove(); } catch (_) {}
+  }
   if (settingsRoot && !doc.getElementById(EXT_SETTINGS_DOM_ID)) {
     const wrap = doc.createElement('div');
     wrap.id = EXT_SETTINGS_DOM_ID;
     wrap.className = 'apple-candy-ext-settings';
+    wrap.__amBoundGetter = getActiveController;
 
     const drawer = doc.createElement('div');
     drawer.className = 'inline-drawer';
@@ -108,13 +120,13 @@ export function mountExtensionPanelAndWandMenu({
       const btn = ev.target && ev.target.closest ? ev.target.closest('[data-candy-ext-act]') : null;
       if (!btn) return;
       const act = btn.getAttribute('data-candy-ext-act');
-      let ctrl = getActiveController();
+      let ctrl = resolveLiveController();
       if (!ctrl) {
         if (act === 'open') {
           if (!cb.checked) {
             cb.checked = true;
             await onSetExtensionEnabled(true);
-            ctrl = getActiveController();
+            ctrl = resolveLiveController();
           }
         } else {
           if (notify) notify('请先勾选「启用苹果喵音乐盒」', 'warning');
@@ -131,15 +143,20 @@ export function mountExtensionPanelAndWandMenu({
     });
   }
 
-  // 2. 挂载酒馆魔法棒菜单入口
+  // 2. 挂载酒馆魔法棒菜单入口（重装插件时同样自动替换旧实例残留节点）
   const wandMenu = doc.getElementById('extensionsMenu');
+  const existingWandItem = doc.getElementById(WAND_BTN_DOM_ID);
+  if (existingWandItem && existingWandItem.__amBoundGetter !== getActiveController) {
+    try { existingWandItem.remove(); } catch (_) {}
+  }
   if (wandMenu && !doc.getElementById(WAND_BTN_DOM_ID)) {
     const item = doc.createElement('div');
     item.id = WAND_BTN_DOM_ID;
     item.className = 'list-group-item flex-container flexGap5 interactable';
     item.tabIndex = 0;
+    item.__amBoundGetter = getActiveController;
 
-    const ctrl = getActiveController();
+    const ctrl = resolveLiveController();
     const shouldShow = Boolean(
       cfg.enabled !== false &&
         ctrl &&
@@ -156,7 +173,7 @@ export function mountExtensionPanelAndWandMenu({
     item.appendChild(labelSpan);
 
     item.addEventListener('click', () => {
-      const curCtrl = getActiveController();
+      const curCtrl = resolveLiveController();
       if (curCtrl) curCtrl.openModal();
       else if (notify) notify('请先在「扩展 -> 苹果喵音乐盒」中启用扩展', 'info');
     });

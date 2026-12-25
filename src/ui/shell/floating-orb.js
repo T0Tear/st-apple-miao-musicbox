@@ -7,9 +7,9 @@
  *   bindFloatingDrag, createFloatingOrbElements, syncFloatingOrbDom, showOrbSwitchPill
  */
 
-import { getUserAppIconSvg } from '../theme/palettes.js?v=1.1.1';
-import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=1.1.1';
-import { hasActivePendingCardConsent } from '../primitives/controls.js?v=1.1.1';
+import { getUserAppIconSvg } from '../theme/palettes.js?v=1.2.15';
+import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=1.2.15';
+import { hasActivePendingCardConsent } from '../primitives/controls.js?v=1.2.15';
 
 function dist2D(dx, dy) {
   return typeof Math.hypot === 'function' ? Math.hypot(dx, dy) : Math.sqrt(dx * dx + dy * dy);
@@ -74,6 +74,7 @@ export function bindFloatingDrag({
 
   let dragging = false;
   let moved = false;
+  let lastDraggedEndAt = 0;
   let startX = 0;
   let startY = 0;
   let downAt = 0;
@@ -109,14 +110,15 @@ export function bindFloatingDrag({
   };
 
   const finishDragOrTap = (clientX, clientY, rawEv) => {
+    try { if (rawEv && rawEv.stopPropagation) rawEv.stopPropagation(); } catch (_) {}
     if (moved) {
+      lastDraggedEndAt = Date.now();
       if (onSavePosition) onSavePosition();
     } else {
       const totalDist = dist2D(clientX - startX, clientY - startY);
       const elapsed = Date.now() - downAt;
       if (totalDist <= 5 && elapsed < 750 && isInsideExactTarget(clientX, clientY) && onTapWithoutMove) {
         try { if (rawEv && rawEv.preventDefault) rawEv.preventDefault(); } catch (_) {}
-        try { if (rawEv && rawEv.stopPropagation) rawEv.stopPropagation(); } catch (_) {}
         if (onRecordTapTimestamp) onRecordTapTimestamp(Date.now());
         onTapWithoutMove();
       }
@@ -144,21 +146,47 @@ export function bindFloatingDrag({
 
     handleEl.addEventListener('pointermove', (ev) => {
       if (!dragging || (activePid !== null && ev.pointerId !== activePid)) return;
+      ev.stopPropagation();
       applyMove(ev.clientX, ev.clientY);
     });
 
     handleEl.addEventListener('pointerup', (ev) => {
       if (!dragging || (activePid !== null && ev.pointerId !== activePid)) return;
+      ev.stopPropagation();
       dragging = false;
       activePid = null;
       try { handleEl.releasePointerCapture(ev.pointerId); } catch (_) {}
       finishDragOrTap(ev.clientX, ev.clientY, ev);
     });
 
-    handleEl.addEventListener('pointercancel', () => {
+    handleEl.addEventListener('pointercancel', (ev) => {
+      if (dragging) {
+        try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      }
       dragging = false;
       activePid = null;
     });
+
+    // 关键隔离：移动端/桌面端在触发 PointerEvent 的同时仍会派发并发的 touchstart/touchmove/touchend/mousedown/mouseup/click；
+    // 若不阻断冒泡，事件会穿透 Shadow Host 冒到 <html>，触发酒馆底层 $('html').on('touchstart mousedown') 误关用户正在编辑的抽屉！
+    const stopCompanionTouchOrMouse = (ev) => {
+      let cx = ev && ev.clientX;
+      let cy = ev && ev.clientY;
+      const t = (ev && ev.touches && ev.touches[0]) || (ev && ev.changedTouches && ev.changedTouches[0]);
+      if (t) {
+        cx = t.clientX;
+        cy = t.clientY;
+      }
+      if (dragging || Date.now() - lastDraggedEndAt < 260 || (!strictCircleHit || isInsideExactTarget(cx || 0, cy || 0))) {
+        try { ev.stopPropagation(); } catch (_) {}
+      }
+    };
+    handleEl.addEventListener('touchstart', stopCompanionTouchOrMouse, { passive: true });
+    handleEl.addEventListener('touchmove', stopCompanionTouchOrMouse, { passive: true });
+    handleEl.addEventListener('touchend', stopCompanionTouchOrMouse);
+    handleEl.addEventListener('touchcancel', stopCompanionTouchOrMouse);
+    handleEl.addEventListener('mousedown', stopCompanionTouchOrMouse);
+    handleEl.addEventListener('mouseup', stopCompanionTouchOrMouse);
   } else {
     let lastX = 0;
     let lastY = 0;
@@ -180,6 +208,7 @@ export function bindFloatingDrag({
     }, { passive: true });
     handleEl.addEventListener('touchmove', (ev) => {
       if (!dragging) return;
+      ev.stopPropagation();
       const t = ev.touches && ev.touches[0];
       if (!t) return;
       lastX = t.clientX;
@@ -188,10 +217,22 @@ export function bindFloatingDrag({
     }, { passive: true });
     handleEl.addEventListener('touchend', (ev) => {
       if (!dragging) return;
+      ev.stopPropagation();
       dragging = false;
       finishDragOrTap(lastX, lastY, ev);
     });
+    handleEl.addEventListener('touchcancel', (ev) => {
+      if (dragging) ev.stopPropagation();
+      dragging = false;
+    });
   }
+
+  handleEl.addEventListener('click', (ev) => {
+    if (Date.now() - lastDraggedEndAt < 260) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  });
 }
 
 export function createFloatingOrbElements(iconId = 'apple') {

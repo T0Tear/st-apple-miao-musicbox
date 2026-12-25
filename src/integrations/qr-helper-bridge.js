@@ -1,20 +1,19 @@
 /**
  * @module src/integrations/qr-helper-bridge
  * @layer Host Integrations (Layer 4)
- * @responsibility TavernHelper 脚本树桥接 (`st-apple-miao-qr-bridge-v6`, 兼容清理 v1~v5) 与原生酒馆 `#qr--bar` 自定义快捷按钮组同步
+ * @responsibility 纯内存/运行态 QR助手 与原生酒馆 `#qr--bar` 快捷按钮组挂载同步（零持久化脚本写入、自动防 QR助手 双重重复显示、卸载刷新零残留）
  * @dependencies ../core/constants.js, ../core/utils.js, ./st-context.js
- * @publicExports TH_QR_BRIDGE_SCRIPT_ID, LEGACY_TH_QR_BRIDGE_IDS, purgeTavernHelperQrBridgeScriptStatic, createQrHelperBridge
+ * @publicExports QR_GROUP_DOM_ID, QR_BTN_DOM_ID, TH_QR_BRIDGE_SCRIPT_ID, LEGACY_TH_QR_BRIDGE_IDS, isOurThBridgeItem, purgeTavernHelperQrBridgeScriptStatic, primeTavernHelperButtonShimEarly, createQrHelperBridge
  */
 
 import {
-  VERSION,
   EXT_DISPLAY_NAME,
   QR_MAIN_OPEN_BUTTON,
   QR_CUSTOM_ACTION_CATALOG,
   ALL_QR_POSSIBLE_BUTTONS
-} from '../core/constants.js?v=1.1.1';
-import { sanitizeQrCustomActions } from '../core/utils.js?v=1.1.1';
-import { getSTContext } from './st-context.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
+import { sanitizeQrCustomActions } from '../core/utils.js?v=1.2.15';
+import { getSTContext } from './st-context.js?v=1.2.15';
 
 export const QR_GROUP_DOM_ID = 'st_apple_miao_qr_buttons';
 export const QR_BTN_DOM_ID = 'st_apple_miao_qr_btn';
@@ -27,6 +26,9 @@ export const LEGACY_TH_QR_BRIDGE_IDS = Object.freeze([
   'st-apple-miao-qr-bridge-v5'
 ]);
 
+let externalQrConsumerDetected = false;
+let activeShimDelegate = null;
+
 function getTavernHelperApi() {
   try {
     const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
@@ -36,56 +38,134 @@ function getTavernHelperApi() {
   }
 }
 
+function hideMountedDomQrGroupForAggregator() {
+  const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
+  if (!doc || typeof doc.getElementById !== 'function') return;
+  const grp = doc.getElementById(QR_GROUP_DOM_ID);
+  if (grp) {
+    grp.style.display = 'none';
+    grp.setAttribute('data-am-qr-folded', '1');
+  }
+}
+
+export function primeTavernHelperButtonShimEarly() {
+  const th = getTavernHelperApi();
+  if (!th || typeof th.getAllEnabledScriptButtons !== 'function') return false;
+  if (th.getAllEnabledScriptButtons.__appleMiaoWrapped) return true;
+
+  const origGetBtns = th.getAllEnabledScriptButtons.bind(th);
+  const wrapped = () => {
+    externalQrConsumerDetected = true;
+    hideMountedDomQrGroupForAggregator();
+    const rawBase = origGetBtns();
+    const base = rawBase && typeof rawBase === 'object' ? Object.assign({}, rawBase) : {};
+    if (typeof activeShimDelegate === 'function') {
+      activeShimDelegate(base);
+    }
+    return base;
+  };
+  wrapped.__appleMiaoWrapped = true;
+  wrapped.__appleMiaoOrig = origGetBtns;
+  try {
+    th.getAllEnabledScriptButtons = wrapped;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 export function isOurThBridgeItem(it) {
   return Boolean(
     it &&
       it.type === 'script' &&
       (it.id === TH_QR_BRIDGE_SCRIPT_ID ||
+        it.id === QR_GROUP_DOM_ID ||
         LEGACY_TH_QR_BRIDGE_IDS.includes(it.id) ||
         (it.data && it.data.__appleMiaoQrBridge))
   );
 }
 
-export function purgeTavernHelperQrBridgeScriptStatic() {
-  const th = getTavernHelperApi();
-  if (!th) return;
-  try {
-    if (typeof th.updateScriptTreesWith === 'function') {
-      th.updateScriptTreesWith(
-        (scripts) => (Array.isArray(scripts) ? scripts : []).filter((it) => !isOurThBridgeItem(it)),
-        { type: 'global' }
-      );
-    } else if (typeof th.getScriptTrees === 'function' && typeof th.replaceScriptTrees === 'function') {
-      const trees = th.getScriptTrees({ type: 'global' });
-      if (Array.isArray(trees)) {
-        th.replaceScriptTrees(trees.filter((it) => !isOurThBridgeItem(it)), { type: 'global' });
+function stripOurBridgeFromScriptTrees(trees) {
+  if (!Array.isArray(trees)) return { cleaned: [], removedCount: 0 };
+  let removedCount = 0;
+  const cleaned = [];
+  for (let i = 0; i < trees.length; i++) {
+    const it = trees[i];
+    if (isOurThBridgeItem(it)) {
+      removedCount++;
+      continue;
+    }
+    if (it && it.type === 'folder' && Array.isArray(it.scripts)) {
+      const sub = it.scripts.filter((child) => !isOurThBridgeItem(child));
+      if (sub.length !== it.scripts.length) {
+        removedCount += it.scripts.length - sub.length;
+        cleaned.push(Object.assign({}, it, { scripts: sub }));
+        continue;
       }
     }
-  } catch (_) {}
+    cleaned.push(it);
+  }
+  return { cleaned, removedCount };
 }
 
-function buildTavernHelperBridgeScriptContent() {
-  return [
-    '(function () {',
-    '  var callExt = function (method, arg) {',
-    '    var topW = (typeof window.parent !== "undefined" && window.parent) ? window.parent : window;',
-    '    var ext = topW.__ST_APPLE_MIAO_BGM_EXT__ || window.__ST_APPLE_MIAO_BGM_EXT__;',
-    '    if (ext && typeof ext[method] === "function") ext[method](arg);',
-    '  };',
-    '  var onBtn = function (name, fn) {',
-    '    if (typeof eventOnButton === "function") { eventOnButton(name, fn); return; }',
-    '    if (typeof eventOn === "function" && typeof getButtonEvent === "function") { eventOn(getButtonEvent(name), fn); }',
-    '  };',
-    '  onBtn("🍎 苹果喵音乐盒", function () { callExt("openModal"); });',
-    '  onBtn("播放/暂停", function () { callExt("togglePlayPause"); });',
-    '  onBtn("下一首", function () { callExt("playNextTrack", true); });',
-    '  onBtn("上一首", function () { callExt("playPreviousTrack", true); });',
-    '  onBtn("悬浮球", function () { callExt("toggleFloatingOrbVisibility"); });',
-    '  onBtn("静音", function () { callExt("toggleMute"); });',
-    '  onBtn("切换循环模式", function () { callExt("cycleLoopMode"); });',
-    '  onBtn("重置悬浮窗位置", function () { callExt("resetFloatingPosition"); });',
-    '})();'
-  ].join('\n');
+export function purgeTavernHelperQrBridgeScriptStatic() {
+  const th = getTavernHelperApi();
+  if (!th) return false;
+  let purgedAny = false;
+  const scopes = ['global', 'preset', 'character'];
+  for (let s = 0; s < scopes.length; s++) {
+    const scopeType = scopes[s];
+    try {
+      if (typeof th.getScriptTrees === 'function') {
+        const trees = th.getScriptTrees({ type: scopeType });
+        if (!Array.isArray(trees)) continue;
+        const { cleaned, removedCount } = stripOurBridgeFromScriptTrees(trees);
+        if (removedCount === 0) continue;
+        if (typeof th.updateScriptTreesWith === 'function') {
+          th.updateScriptTreesWith((cur) => stripOurBridgeFromScriptTrees(cur).cleaned, { type: scopeType });
+          purgedAny = true;
+        } else if (typeof th.replaceScriptTrees === 'function') {
+          th.replaceScriptTrees(cleaned, { type: scopeType });
+          purgedAny = true;
+        }
+      } else if (scopeType === 'global' && typeof th.updateScriptTreesWith === 'function') {
+        th.updateScriptTreesWith((cur) => stripOurBridgeFromScriptTrees(cur).cleaned, { type: 'global' });
+      }
+    } catch (_) {}
+  }
+  return purgedAny;
+}
+
+function areSiblingQrGroupsFoldedByHelper(qrBar) {
+  if (!qrBar || !qrBar.children) return false;
+  const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
+  const getCS = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  let qrBarComputedHidden = false;
+  if (getCS) {
+    try {
+      qrBarComputedHidden = getCS(qrBar).display === 'none';
+    } catch (_) {}
+  }
+  let nonEmptySibCount = 0;
+  let hiddenSibCount = 0;
+  for (let i = 0; i < qrBar.children.length; i++) {
+    const sib = qrBar.children[i];
+    if (!sib || sib.id === QR_GROUP_DOM_ID) continue;
+    if (!sib.classList || !sib.classList.contains('qr--buttons')) continue;
+    const hasChildBtn = Boolean(
+      (sib.querySelector && sib.querySelector('.qr--button')) || (sib.children && sib.children.length > 0)
+    );
+    if (!hasChildBtn) continue;
+    nonEmptySibCount++;
+    let isHidden = Boolean((sib.style && sib.style.display === 'none') || sib.hidden);
+    if (!isHidden && getCS && !qrBarComputedHidden) {
+      try {
+        isHidden = getCS(sib).display === 'none';
+      } catch (_) {}
+    }
+    if (isHidden) hiddenSibCount++;
+  }
+  return nonEmptySibCount > 0 && hiddenSibCount === nonEmptySibCount;
 }
 
 export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
@@ -95,6 +175,8 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
   let qrRetryTimers = [];
   let unhookQrDelegatedClick = null;
   let unhookQrShimEvent = null;
+  let lastDomAction = { act: '', at: 0 };
+  let lastBusAction = { act: '', at: 0 };
 
   function getActiveQrSuiteButtons() {
     const selectedActs = sanitizeQrCustomActions(store.getState().settings.qrCustomActions);
@@ -106,13 +188,23 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
     return [QR_MAIN_OPEN_BUTTON, ...customBtns];
   }
 
-  function executeQrQuickAction(actName, ev) {
+  function executeQrQuickAction(actName, ev, channel = 'direct') {
     if (ev) {
       try { ev.preventDefault(); } catch (_) {}
       try { ev.stopPropagation(); } catch (_) {}
     }
     if (isDestroyed || !actions) return;
-    if (actions.unlockAudio) actions.unlockAudio();
+
+    const now = Date.now();
+    if (channel === 'dom') {
+      if (lastBusAction.act === actName && now - lastBusAction.at < 60) return;
+      lastDomAction = { act: actName, at: now };
+    } else if (channel === 'bus') {
+      if (lastDomAction.act === actName && now - lastDomAction.at < 60) return;
+      lastBusAction = { act: actName, at: now };
+    }
+
+    if (actName !== 'play' && actions.unlockAudio) actions.unlockAudio();
 
     if (actName === 'play') actions.togglePlayPause();
     else if (actName === 'next') actions.playNextTrack(true);
@@ -124,133 +216,83 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
     else actions.openModal();
   }
 
-  function syncTavernHelperQrBridgeScript(shouldEnable) {
+  function detachTavernHelperButtonShim(resetDetectedFlag = false) {
+    activeShimDelegate = null;
+    if (resetDetectedFlag) {
+      externalQrConsumerDetected = false;
+    }
+    if (unhookQrShimEvent) {
+      try { unhookQrShimEvent(); } catch (_) {}
+      unhookQrShimEvent = null;
+    }
     const th = getTavernHelperApi();
-    if (!th || typeof th.getScriptTrees !== 'function') return false;
-    const hasUpdater = typeof th.updateScriptTreesWith === 'function';
-    const hasReplacer = typeof th.replaceScriptTrees === 'function';
-    if (!hasUpdater && !hasReplacer) return false;
-
-    try {
-      const trees = th.getScriptTrees({ type: 'global' });
-      if (!Array.isArray(trees)) return false;
-
-      const existingMatches = trees.filter(isOurThBridgeItem);
-      const existing = existingMatches[0] || null;
-
-      if (!shouldEnable) {
-        if (existingMatches.length === 0) return true;
-        const removeFn = (scripts) => (Array.isArray(scripts) ? scripts : []).filter((it) => !isOurThBridgeItem(it));
-        if (hasUpdater) th.updateScriptTreesWith(removeFn, { type: 'global' });
-        else th.replaceScriptTrees(removeFn(trees), { type: 'global' });
-        return true;
-      }
-
-      const activeSuite = getActiveQrSuiteButtons();
-      const bridgeContent = buildTavernHelperBridgeScriptContent();
-      const isExactMatch = Boolean(
-        existing &&
-          existingMatches.length === 1 &&
-          existing.id === TH_QR_BRIDGE_SCRIPT_ID &&
-          existing.enabled === true &&
-          existing.data &&
-          existing.data.__appleMiaoQrBridge === 6 &&
-          existing.button &&
-          existing.button.enabled === true &&
-          Array.isArray(existing.button.buttons) &&
-          existing.button.buttons.length === activeSuite.length &&
-          activeSuite.every((sb, idx) => {
-            const eb = existing.button.buttons[idx];
-            return eb && eb.name === sb.name && eb.visible !== false;
-          }) &&
-          existing.content === bridgeContent
-      );
-      if (isExactMatch) return true;
-
-      const buildBridgeEntry = () => ({
-        type: 'script',
-        id: TH_QR_BRIDGE_SCRIPT_ID,
-        name: EXT_DISPLAY_NAME,
-        enabled: true,
-        info: '《苹果喵音乐盒》输入框上方 QR助手 快捷按钮桥接（可在音乐盒设置中自定义最多 3 个功能按钮组合与顺序）',
-        content: bridgeContent,
-        button: {
-          enabled: true,
-          buttons: activeSuite.map((sb) => ({ name: sb.name, visible: true }))
-        },
-        data: { __appleMiaoQrBridge: 6, version: VERSION },
-        export_with: { data: false, button: false }
-      });
-
-      const upsertFn = (scripts) => {
-        const arr = Array.isArray(scripts) ? scripts : [];
-        let inserted = false;
-        const out = [];
-        for (let i = 0; i < arr.length; i++) {
-          if (isOurThBridgeItem(arr[i])) {
-            if (!inserted) {
-              out.push(buildBridgeEntry());
-              inserted = true;
-            }
-          } else {
-            out.push(arr[i]);
-          }
-        }
-        if (!inserted) out.push(buildBridgeEntry());
-        return out;
-      };
-
-      if (hasUpdater) th.updateScriptTreesWith(upsertFn, { type: 'global' });
-      else th.replaceScriptTrees(upsertFn(trees), { type: 'global' });
-      return true;
-    } catch (_) {
-      return false;
+    if (
+      th &&
+      typeof th.getAllEnabledScriptButtons === 'function' &&
+      th.getAllEnabledScriptButtons.__appleMiaoWrapped &&
+      typeof th.getAllEnabledScriptButtons.__appleMiaoOrig === 'function'
+    ) {
+      try {
+        th.getAllEnabledScriptButtons = th.getAllEnabledScriptButtons.__appleMiaoOrig;
+      } catch (_) {}
     }
   }
 
   function syncTavernHelperButtonShim(shouldEnable) {
-    const th = getTavernHelperApi();
-    if (!th || typeof th.getAllEnabledScriptButtons !== 'function') return false;
-    if (typeof th.updateScriptTreesWith === 'function' || typeof th.replaceScriptTrees === 'function') return false;
-
-    const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
-    if (!th.getAllEnabledScriptButtons.__appleMiaoWrapped) {
-      const origGetBtns = th.getAllEnabledScriptButtons.bind(th);
-      const wrapped = () => {
-        const base = origGetBtns() || {};
-        const ext = win && win.__ST_APPLE_MIAO_BGM_EXT__;
-        if (ext && ext.__wantQrBtn && !base[TH_QR_BRIDGE_SCRIPT_ID]) {
-          const liveBtns =
-            typeof ext.__getActiveQrButtons === 'function' ? ext.__getActiveQrButtons() : [QR_MAIN_OPEN_BUTTON];
-          base[TH_QR_BRIDGE_SCRIPT_ID] = liveBtns.map((sb) => ({ button_id: sb.evtId, button_name: sb.name }));
-        }
-        return base;
-      };
-      wrapped.__appleMiaoWrapped = true;
-      try {
-        th.getAllEnabledScriptButtons = wrapped;
-      } catch (_) {
-        return false;
-      }
+    if (!shouldEnable) {
+      detachTavernHelperButtonShim(false);
+      return false;
+    }
+    if (!primeTavernHelperButtonShimEarly()) {
+      activeShimDelegate = null;
+      return false;
     }
 
-    if (shouldEnable && !unhookQrShimEvent) {
+    activeShimDelegate = (base) => {
+      const wantQr = !isDestroyed && Boolean(store.getState().settings.showQrQuickBtn !== false);
+      if (wantQr && !base[QR_GROUP_DOM_ID] && !base[TH_QR_BRIDGE_SCRIPT_ID]) {
+        const liveBtns = getActiveQrSuiteButtons();
+        base[QR_GROUP_DOM_ID] = liveBtns.map((sb) => ({ button_id: sb.domId, button_name: sb.name }));
+      }
+    };
+
+    const th = getTavernHelperApi();
+    if (!unhookQrShimEvent) {
+      const offs = [];
       const ctx = getSTContext();
-      if (ctx && ctx.eventSource && typeof ctx.eventSource.on === 'function') {
-        const offs = [];
+      const hasStEventSource = Boolean(ctx && ctx.eventSource && typeof ctx.eventSource.on === 'function');
+      const hasThEventOn = Boolean(th && typeof th.eventOn === 'function');
+      if (hasStEventSource || hasThEventOn) {
         ALL_QR_POSSIBLE_BUTTONS.forEach((sb) => {
-          const fn = () => executeQrQuickAction(sb.act, null);
-          ctx.eventSource.on(sb.evtId, fn);
-          offs.push(() => {
-            if (typeof ctx.eventSource.removeListener === 'function') {
-              ctx.eventSource.removeListener(sb.evtId, fn);
+          const fn = () => executeQrQuickAction(sb.act, null, 'bus');
+          const eventIds = sb.domId && sb.domId !== sb.evtId ? [sb.domId, sb.evtId] : [sb.evtId];
+          eventIds.forEach((eid) => {
+            if (hasStEventSource) {
+              ctx.eventSource.on(eid, fn);
+              offs.push(() => {
+                if (typeof ctx.eventSource.removeListener === 'function') {
+                  ctx.eventSource.removeListener(eid, fn);
+                }
+              });
+            }
+            if (hasThEventOn) {
+              try {
+                const handle = th.eventOn(eid, fn);
+                offs.push(() => {
+                  if (handle && typeof handle.stop === 'function') handle.stop();
+                  else if (typeof th.eventRemoveListener === 'function') th.eventRemoveListener(eid, fn);
+                });
+              } catch (_) {}
             }
           });
         });
-        unhookQrShimEvent = () => offs.forEach((f) => f());
+        unhookQrShimEvent = () =>
+          offs.forEach((f) => {
+            try { f(); } catch (_) {}
+          });
       }
     }
-    return Boolean(shouldEnable);
+    return true;
   }
 
   function removeQrHelperQuickButtonFromDom() {
@@ -263,12 +305,23 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
       for (let i = 0; i < orphanBtns.length; i++) {
         orphanBtns[i].remove();
       }
+      const qrBar = doc.getElementById('qr--bar');
+      if (
+        qrBar &&
+        qrBar.getAttribute('data-apple-miao-created-qrbar') === '1' &&
+        qrBar.children &&
+        qrBar.children.length === 0
+      ) {
+        qrBar.remove();
+      }
     } catch (_) {}
   }
 
   function syncQrHelperQuickButton() {
     if (isDestroyed) return;
     if (onSyncWandMenu) onSyncWandMenu();
+
+    purgeTavernHelperQrBridgeScriptStatic();
 
     const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
     const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
@@ -280,13 +333,7 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
     }
 
     if (!shouldShow) {
-      syncTavernHelperQrBridgeScript(false);
-      removeQrHelperQuickButtonFromDom();
-      return;
-    }
-
-    const handledByThTree = syncTavernHelperQrBridgeScript(true);
-    if (handledByThTree) {
+      syncTavernHelperButtonShim(false);
       removeQrHelperQuickButtonFromDom();
       return;
     }
@@ -301,10 +348,14 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
         qrBar = doc.createElement('div');
         qrBar.id = 'qr--bar';
         qrBar.className = 'flex-container flexGap5';
+        qrBar.setAttribute('data-apple-miao-created-qrbar', '1');
         sendForm.insertBefore(qrBar, sendForm.firstChild);
       }
     }
     if (!qrBar) return;
+
+    const shouldHideRawDomForQrHelper =
+      externalQrConsumerDetected || areSiblingQrGroupsFoldedByHelper(qrBar);
 
     const activeSuite = getActiveQrSuiteButtons();
     const desiredKey = activeSuite.map((b) => b.act).join(',');
@@ -314,18 +365,31 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
       existingGrp.getAttribute('data-qr-combo-sig') === desiredKey &&
       existingGrp.querySelectorAll('[data-apple-miao-qr]').length === activeSuite.length
     ) {
-      existingGrp.style.display = '';
+      // 严禁把已被 QR助手 折叠隐藏 (style.display === 'none') 的按钮组强行设回可见，防止输入框上方与 QR助手 抽屉双重显示
+      if (shouldHideRawDomForQrHelper) {
+        existingGrp.style.display = 'none';
+        existingGrp.setAttribute('data-am-qr-folded', '1');
+      }
       return;
     }
 
+    const wasExternallyHidden = Boolean(
+      existingGrp && existingGrp.style && existingGrp.style.display === 'none'
+    );
     let grp = existingGrp;
     if (!grp) {
       grp = doc.createElement('div');
       grp.id = QR_GROUP_DOM_ID;
       grp.className = 'qr--buttons';
       grp.setAttribute('data-st-apple-miao-qr-wrap', '1');
+      grp.setAttribute('data-script-name', EXT_DISPLAY_NAME);
+      grp.setAttribute('aria-label', EXT_DISPLAY_NAME);
     }
     grp.setAttribute('data-qr-combo-sig', desiredKey);
+    if (shouldHideRawDomForQrHelper || wasExternallyHidden) {
+      grp.style.display = 'none';
+      grp.setAttribute('data-am-qr-folded', '1');
+    }
     grp.replaceChildren();
 
     activeSuite.forEach((sb) => {
@@ -340,10 +404,10 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
       lbl.className = 'qr--button-label';
       lbl.textContent = sb.name;
       btn.appendChild(lbl);
-      btn.addEventListener('click', (ev) => executeQrQuickAction(sb.act, ev));
+      btn.addEventListener('click', (ev) => executeQrQuickAction(sb.act, ev, 'dom'));
       if (win && typeof win.jQuery === 'function') {
         try {
-          win.jQuery(btn).off('click.applemiao').on('click.applemiao', (e) => executeQrQuickAction(sb.act, e));
+          win.jQuery(btn).off('click.applemiao').on('click.applemiao', (e) => executeQrQuickAction(sb.act, e, 'dom'));
         } catch (_) {}
       }
       grp.appendChild(btn);
@@ -370,7 +434,7 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
       const hit = ev.target && ev.target.closest ? ev.target.closest('[data-apple-miao-qr]') : null;
       if (!hit) return;
       const qAct = hit.getAttribute('data-apple-miao-qr') || 'open';
-      executeQrQuickAction(qAct, ev);
+      executeQrQuickAction(qAct, ev, 'dom');
     };
     doc.addEventListener('click', delegatedHandler, true);
     unhookQrDelegatedClick = () => doc.removeEventListener('click', delegatedHandler, true);
@@ -389,8 +453,6 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
             } catch (_) {}
           }
           if (store.getState().settings.showQrQuickBtn === false) return;
-          const th = getTavernHelperApi();
-          if (th && typeof th.getScriptTrees === 'function') return;
           if (doc.getElementById(QR_BTN_DOM_ID)) return;
           if (qrResyncTimer) clearTimeout(qrResyncTimer);
           qrResyncTimer = setTimeout(() => {
@@ -421,10 +483,12 @@ export function createQrHelperBridge({ store, actions, onSyncWandMenu }) {
       unhookQrDelegatedClick();
       unhookQrDelegatedClick = null;
     }
-    if (unhookQrShimEvent) {
-      unhookQrShimEvent();
-      unhookQrShimEvent = null;
+    const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
+    if (win && win.__ST_APPLE_MIAO_BGM_EXT__) {
+      win.__ST_APPLE_MIAO_BGM_EXT__.__wantQrBtn = false;
     }
+    detachTavernHelperButtonShim(true);
+    purgeTavernHelperQrBridgeScriptStatic();
     removeQrHelperQuickButtonFromDom();
   }
 

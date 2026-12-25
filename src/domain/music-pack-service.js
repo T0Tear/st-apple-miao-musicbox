@@ -12,11 +12,12 @@ import {
   PACK_FORMAT_SIGNATURE,
   BUILTIN_FOLDERS,
   LEGACY_BUILTIN_REMAP,
+  GLOBAL_CHAR_FAV_FOLDER_ID,
   MAX_BACKUP_TRACKS,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_BACKUP_PACK_AUDIO_BYTES,
   MAX_BACKUP_FILE_BYTES
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,19 +25,19 @@ import {
   sanitizeScopedFolderId,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.1.1';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.15';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   validateEmbeddedPack
-} from '../security/url-policy-guard.js?v=1.1.1';
-import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.1.1';
+} from '../security/url-policy-guard.js?v=1.2.15';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.15';
 import {
   stripDataUrlBase64Prefix,
   base64ToBlob
-} from '../storage/tavern-disk-store.js?v=1.1.1';
-import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=1.1.1';
+} from '../storage/tavern-disk-store.js?v=1.2.15';
+import { sanitizePlayerSettings } from '../storage/settings-repository.js?v=1.2.15';
 
 const STREAM_THRESHOLD_BYTES = 32 * 1024 * 1024; // 超过 32 MB 自动启用 4 MB 流式分块 JSON 解析
 const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
@@ -215,8 +216,19 @@ export function createMusicPackService({
     const isSingleScope = mode === 'char' || mode === 'global' || mode === 'current';
     const st = store.getState();
 
-    const usedMoodIds = new Set(list.map((t) => t && t.mood).filter(Boolean));
-    const allCustomFolders = await folderRepo.getCustomFoldersRaw();
+    const isRetiredFavFolderId = (fid) =>
+      !fid || fid === GLOBAL_CHAR_FAV_FOLDER_ID || String(fid).endsWith('::cf_char_favorites');
+    const usedMoodIds = new Set(
+      list
+        .map((t) => {
+          const m = t && t.mood;
+          return isRetiredFavFolderId(m) ? 'default' : m;
+        })
+        .filter(Boolean)
+    );
+    const allCustomFolders = (await folderRepo.getCustomFoldersRaw()).filter(
+      (cf) => cf && cf.id && !isRetiredFavFolderId(cf.id)
+    );
     const rawMatchedCustomFolders = isSingleScope
       ? allCustomFolders.filter((cf) => {
           if (!cf || !cf.id) return false;
@@ -269,6 +281,14 @@ export function createMusicPackService({
     if (packOpts.embedLocalFiles === undefined) {
       const localCheck = await cardBundleService.inspectLocalTracksForExportPrompt(list);
       if (localCheck.hasLocal) {
+        const estimatedExportBytes =
+          typeof cardBundleService.estimateExportOutputBytes === 'function'
+            ? await cardBundleService.estimateExportOutputBytes({
+                kind: 'music_pack',
+                trackList: list,
+                localCheck
+              })
+            : 512 + Math.ceil((Number(localCheck.totalBytes) || 0) / 3) * 4 + list.length * 380;
         store.setState({
           activeSubModal: {
             type: 'local_embed',
@@ -277,6 +297,7 @@ export function createMusicPackService({
             scopeTitle: label.replace(/_/g, ' · '),
             items: localCheck.items,
             totalBytes: localCheck.totalBytes,
+            estimatedExportBytes,
             unreadableCount: localCheck.unreadableCount
           },
           modalOpen: true
@@ -394,6 +415,11 @@ export function createMusicPackService({
         if (!cf || !cf.id) return;
         const targetFScope = forceSingleScope ? forcedKey : sanitizeScopeKey(cf.scopeKey, forcedKey);
         const origId = String(cf.id).trim();
+        if (origId === GLOBAL_CHAR_FAV_FOLDER_ID || origId.endsWith('::cf_char_favorites')) {
+          importFolderRemap[`${targetFScope}@@${origId}`] = 'default';
+          importFolderRemap[origId] = 'default';
+          return;
+        }
         const scopedId = sanitizeScopedFolderId(origId, targetFScope, '');
         if (!scopedId) return;
         importFolderRemap[`${targetFScope}@@${origId}`] = scopedId;
@@ -585,12 +611,14 @@ export function createMusicPackService({
           forceSingleScope ? forcedName : item.charName || (bindKey === '__GLOBAL__' ? '全局音乐：通用' : forcedName)
         ).slice(0, 120);
         const rawM = String(item.mood || 'default').trim();
+        const isRetiredFavM = rawM === GLOBAL_CHAR_FAV_FOLDER_ID || rawM.endsWith('::cf_char_favorites');
         const isKnownB = BUILTIN_FOLDERS.some((bf) => bf.id === rawM);
-        const mappedMood =
-          importFolderRemap[`${bindKey}@@${rawM}`] ||
-          importFolderRemap[rawM] ||
-          (isKnownB ? rawM : LEGACY_BUILTIN_REMAP[rawM] || sanitizeScopedFolderId(rawM, bindKey, 'cf_auto_')) ||
-          'default';
+        const mappedMood = isRetiredFavM
+          ? 'default'
+          : importFolderRemap[`${bindKey}@@${rawM}`] ||
+            importFolderRemap[rawM] ||
+            (isKnownB ? rawM : LEGACY_BUILTIN_REMAP[rawM] || sanitizeScopedFolderId(rawM, bindKey, 'cf_auto_')) ||
+            'default';
         boundMoodsCollected.add(mappedMood);
 
         const scopeFolders = await getFoldersForScopeCached(bindKey);
@@ -623,10 +651,7 @@ export function createMusicPackService({
           mime: safeImportedMime(item.mime),
           order: item.order !== undefined ? Number(item.order) || i : i,
           fromEmbeddedCard: Boolean(item.fromEmbeddedCard),
-          favOriginTrackId: String(item.favOriginTrackId || '').slice(0, 100),
-          favFromCharName: String(item.favFromCharName || '').slice(0, 120),
           addedAt: Number(item.addedAt) || Date.now() + i,
-          collectedAt: Number(item.collectedAt) || 0,
           playCount: Number(item.playCount) || 0
         };
         if (item.cover && typeof item.cover === 'string') {

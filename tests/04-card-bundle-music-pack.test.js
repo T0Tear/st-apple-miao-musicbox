@@ -1,28 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { EMBED_VAR_KEY, PACK_FORMAT_SIGNATURE } from '../src/core/constants.js?v=1.1.1';
-import { createAppStore } from '../src/core/store.js?v=1.1.1';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.1.1';
-import { createTavernDiskStore, blobToBase64 } from '../src/storage/tavern-disk-store.js?v=1.1.1';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.1.1';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.1.1';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.1.1';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.1.1';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.1.1';
+import { EMBED_VAR_KEY, PACK_FORMAT_SIGNATURE } from '../src/core/constants.js?v=1.2.15';
+import { createAppStore } from '../src/core/store.js?v=1.2.15';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.15';
+import { createTavernDiskStore, blobToBase64 } from '../src/storage/tavern-disk-store.js?v=1.2.15';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.15';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.15';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.15';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.15';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.15';
 import {
   resolveActiveTargetScope,
   createLibraryService
-} from '../src/domain/library-service.js?v=1.1.1';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.1.1';
+} from '../src/domain/library-service.js?v=1.2.15';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.2.15';
 import {
   parseLargeBgmPackStreaming,
   createMusicPackService
-} from '../src/domain/music-pack-service.js?v=1.1.1';
+} from '../src/domain/music-pack-service.js?v=1.2.15';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.1.1';
+} from './helpers/mock-browser-env.js?v=1.2.15';
 
 test('Bug 5 回归测试：从缓存页跨角色检视编辑（inspectCharOverride）时，URL 导入与新建分类作用于目标被检视角色', async () => {
   const env = installMockBrowserEnv();
@@ -187,14 +187,14 @@ test('作者随卡打包预检（HTTP 自动实测升级 HTTPS + 失败跳过）
       ]
     };
 
-    // 2a) 出厂默认开启「初次进入新角色卡需手动确认才加载随卡 URL 外链」：首次进卡必须拦截并进入 pending 确认态，且零外部联网
+    // 2a) 若用户显式开启「初次进入新角色卡需手动确认」：首次进卡必须拦截并进入 pending 确认态，且零外部联网
     networkRequests.length = 0;
-    const defaultConfirmRes = await cardService.checkAndUnpackEmbedded(seraChar);
-    assert.equal(defaultConfirmRes.unpacked, false, '默认开启手动确认时首次进新卡不得直接解包外链');
-    assert.equal(defaultConfirmRes.consentState && defaultConfirmRes.consentState.status, 'pending');
+    const manualConfirmRes = await cardService.checkAndUnpackEmbedded(seraChar, { requireManualUrlConfirm: true });
+    assert.equal(manualConfirmRes.unpacked, false, '开启手动确认时首次进新卡不得直接解包外链');
+    assert.equal(manualConfirmRes.consentState && manualConfirmRes.consentState.status, 'pending');
     assert.equal(networkRequests.length, 0, '手动确认拦截阶段必须零外部网络请求');
 
-    // 2b) 当用户关闭手动确认开关（静默解包模式）或确认放行时：自动离线剔除非白名单/内网外链并解包合法白名单曲目，且零外部联网
+    // 2b) 勾选「以后新卡不再提示」关闭手动确认（requireManualUrlConfirm: false）后：自动离线剔除非白名单/内网外链并解包合法白名单曲目，零外部联网
     const unpackRes = await cardService.checkAndUnpackEmbedded(seraChar, { requireManualUrlConfirm: false });
     assert.equal(unpackRes.unpacked, true, '合法白名单曲目应完成随卡静默解包');
     assert.equal(networkRequests.length, 0, '玩家静默解包阶段必须零外部网络请求');

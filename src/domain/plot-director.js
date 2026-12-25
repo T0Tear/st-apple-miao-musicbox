@@ -10,12 +10,13 @@
 import {
   BUILTIN_FOLDERS,
   LEGACY_BUILTIN_REMAP,
+  GLOBAL_CHAR_FAV_FOLDER_ID,
   PROMPT_INJECT_ID
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   isUnsafeObjKey,
   sanitizeBuiltinOverridesMap
-} from '../core/utils.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
 
 export function unwrapMvuTuple(arr) {
   if (Array.isArray(arr) && arr.length === 2 && typeof arr[1] === 'string') {
@@ -196,9 +197,10 @@ export function createPlotDirectorService({
 
   function getFolderMetaById(folderId) {
     const st = store.getState();
-    const mapped = LEGACY_BUILTIN_REMAP[folderId] || folderId;
+    const isRetiredFav = folderId === GLOBAL_CHAR_FAV_FOLDER_ID;
+    const mapped = isRetiredFav ? 'default' : (LEGACY_BUILTIN_REMAP[folderId] || folderId);
     return (
-      (st.allFolders || []).find((f) => f.id === folderId || f.id === mapped) ||
+      (!isRetiredFav && (st.allFolders || []).find((f) => f.id === folderId || f.id === mapped)) ||
       BUILTIN_FOLDERS.find((f) => f.id === mapped) ||
       BUILTIN_FOLDERS[0]
     );
@@ -207,8 +209,11 @@ export function createPlotDirectorService({
   function getFolderMetaByIdForScope(folderId, scopeKey) {
     const st = store.getState();
     const rawId = folderId || 'default';
-    const mapped = LEGACY_BUILTIN_REMAP[rawId] || rawId;
-    const customMatch = (st.allFolders || []).find((f) => !f.builtin && (f.id === rawId || f.id === mapped));
+    const isRetiredFav = rawId === GLOBAL_CHAR_FAV_FOLDER_ID;
+    const mapped = isRetiredFav ? 'default' : (LEGACY_BUILTIN_REMAP[rawId] || rawId);
+    const customMatch = isRetiredFav
+      ? null
+      : (st.allFolders || []).find((f) => !f.builtin && f.id !== GLOBAL_CHAR_FAV_FOLDER_ID && (f.id === rawId || f.id === mapped));
     if (customMatch) return customMatch;
     const baseBuiltin = BUILTIN_FOLDERS.find((b) => b.id === mapped);
     if (baseBuiltin) {

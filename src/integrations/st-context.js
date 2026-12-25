@@ -4,14 +4,15 @@
  * @responsibility SillyTavern 原生运行时上下文 (`SillyTavern.getContext()`) 安全读取、当前角色/群聊标识解析、扩展启用配置读写
  * @dependencies ../core/constants.js
  * @publicExports getSTContext, getCurrentCharacterInfo, resolveLiveCharCardDisplayName,
- *   collectAliveCharKeySet, getExtensionConfig, saveExtensionConfig, detectExtensionFolderFromMetaUrl
+ *   collectAliveCharKeySet, collectExactAliveAvatarCharKeySet, getExtensionConfig, saveExtensionConfig,
+ *   detectExtensionFolderFromMetaUrl, isDisabledByHostExtensionsManager, isExtensionEffectivelyEnabled
  */
 
 import {
   EXT_MODULE_NAME,
   LEGACY_EXT_MODULE_NAME,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 
 export function getSTContext() {
   try {
@@ -85,6 +86,22 @@ export function resolveLiveCharCardDisplayName(charKey, fallbackName = '') {
   return charKey.replace(/^(?:char|group)::/, '') || '未命名角色卡';
 }
 
+export function collectExactAliveAvatarCharKeySet() {
+  const exact = new Set();
+  try {
+    const ctx = getSTContext();
+    if (ctx && Array.isArray(ctx.characters)) {
+      for (let i = 0; i < ctx.characters.length; i++) {
+        const ch = ctx.characters[i];
+        if (!ch) continue;
+        const avatar = ch.avatar || ch.name || `char_${i}`;
+        if (avatar) exact.add(`char::${avatar}`);
+      }
+    }
+  } catch (_) {}
+  return exact;
+}
+
 export function collectAliveCharKeySet() {
   const alive = new Set();
   try {
@@ -142,4 +159,41 @@ export function detectExtensionFolderFromMetaUrl(metaUrl = '') {
     }
   }
   return DEFAULT_EXT_FOLDER;
+}
+
+export function isDisabledByHostExtensionsManager(metaUrl = '') {
+  const ctx = getSTContext();
+  const disabledList = ctx && ctx.extensionSettings && ctx.extensionSettings.disabledExtensions;
+  if (!Array.isArray(disabledList) || disabledList.length === 0) return false;
+
+  const folder = String(detectExtensionFolderFromMetaUrl(metaUrl) || DEFAULT_EXT_FOLDER).trim().toLowerCase();
+  const defFolder = String(DEFAULT_EXT_FOLDER).trim().toLowerCase();
+  const modLow = String(EXT_MODULE_NAME).trim().toLowerCase();
+  const legModLow = String(LEGACY_EXT_MODULE_NAME).trim().toLowerCase();
+
+  const matchCandidates = new Set([
+    folder,
+    `third-party/${folder}`,
+    defFolder,
+    `third-party/${defFolder}`,
+    modLow,
+    `third-party/${modLow}`,
+    legModLow,
+    `third-party/${legModLow}`,
+    'st-apple-candy-musicbox',
+    'third-party/st-apple-candy-musicbox'
+  ]);
+
+  for (let i = 0; i < disabledList.length; i++) {
+    const raw = typeof disabledList[i] === 'string' ? disabledList[i].trim().toLowerCase().replace(/^\/+|\/+$/g, '') : '';
+    if (!raw) continue;
+    if (matchCandidates.has(raw)) return true;
+  }
+  return false;
+}
+
+export function isExtensionEffectivelyEnabled(metaUrl = '') {
+  if (isDisabledByHostExtensionsManager(metaUrl)) return false;
+  const cfg = getExtensionConfig();
+  return cfg.enabled !== false;
 }

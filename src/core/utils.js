@@ -1,7 +1,7 @@
 /**
  * @module src/core/utils
  * @layer Foundation (Layer 1)
- * @responsibility 通用纯函数工具集：防原型链污染、安全CSS颜色清洗、HTML/CSS属性转义、字节/时间格式化、文件名与23汉字拼音排序器、自定义分类导出正白名单
+ * @responsibility 通用纯函数工具集：防原型链污染、安全CSS颜色清洗、HTML/CSS属性转义、字节/时间格式化、文件名提取、自定义分类导出正白名单
  * @dependencies ./constants.js
  * @publicExports isUnsafeObjKey, safeCssColor, sanitizeScopeKey, sanitizeScopedFolderId, sanitizeBuiltinOverridesMap, sanitizeCustomFolderForExport, ...
  */
@@ -11,7 +11,7 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from './constants.js?v=1.1.1';
+} from './constants.js?v=1.2.15';
 
 export function isUnsafeObjKey(k) {
   const s = String(k || '');
@@ -293,65 +293,6 @@ export function estimateAudioBytesPerSec(urlStr) {
   return 20 * 1024;
 }
 
-// 汉语拼音首字母排序支持（零第三方库，基于 ICU zh-CN-u-co-pinyin 23 个锚点字）
-const zhPinyinCollator = (() => {
-  try {
-    if (typeof Intl !== 'undefined' && typeof Intl.Collator === 'function') {
-      return new Intl.Collator(['zh-CN-u-co-pinyin', 'zh-CN'], { numeric: true, sensitivity: 'base' });
-    }
-  } catch (_) {}
-  return null;
-})();
-
-const PINYIN_INITIAL_ANCHORS = [
-  ['Z', '匝'], ['Y', '压'], ['X', '夕'], ['W', '挖'], ['T', '他'],
-  ['S', '撒'], ['R', '然'], ['Q', '七'], ['P', '趴'], ['O', '哦'],
-  ['N', '拿'], ['M', '妈'], ['L', '拉'], ['K', '喀'], ['J', '击'],
-  ['H', '哈'], ['G', '嘎'], ['F', '发'], ['E', '婀'], ['D', '搭'],
-  ['C', '擦'], ['B', '八'], ['A', '阿']
-];
-
-export function stripLeadingTitleDecor(str) {
-  return String(str || '')
-    .replace(/^[\s《》「」『』【】()（）[\]"'“”‘’·•\-_⭐♪♫]+/, '')
-    .trim();
-}
-
-export function getFirstLetterBucket(rawStr) {
-  const s = stripLeadingTitleDecor(rawStr);
-  if (!s) return '~';
-  const ch = s.charAt(0);
-  if (/^[0-9]/.test(ch)) return '#';
-  if (/^[A-Za-z]/.test(ch)) return ch.toUpperCase();
-  if (zhPinyinCollator && /[\u3400-\u9fff]/.test(ch)) {
-    for (let i = 0; i < PINYIN_INITIAL_ANCHORS.length; i++) {
-      if (zhPinyinCollator.compare(ch, PINYIN_INITIAL_ANCHORS[i][1]) >= 0) {
-        return PINYIN_INITIAL_ANCHORS[i][0];
-      }
-    }
-    return 'A';
-  }
-  return ch.toUpperCase();
-}
-
-export function compareTextByInitialAndPinyin(aRaw, bRaw) {
-  const aClean = stripLeadingTitleDecor(aRaw);
-  const bClean = stripLeadingTitleDecor(bRaw);
-  const bucketA = getFirstLetterBucket(aClean);
-  const bucketB = getFirstLetterBucket(bClean);
-  if (bucketA !== bucketB) {
-    if (bucketA === '#') return -1;
-    if (bucketB === '#') return 1;
-    if (bucketA === '~') return 1;
-    if (bucketB === '~') return -1;
-    return bucketA < bucketB ? -1 : 1;
-  }
-  if (zhPinyinCollator) {
-    return zhPinyinCollator.compare(aClean, bClean);
-  }
-  return aClean.localeCompare(bClean, 'zh-CN');
-}
-
 export function getTrackCollectOrAddTimestamp(t) {
   if (!t) return 0;
   const explicit = Number(t.collectedAt) || Number(t.addedAt) || 0;
@@ -364,7 +305,7 @@ export function getTrackCollectOrAddTimestamp(t) {
   return Number(t.order) || 0;
 }
 
-export function parseSemverParts(vStr) {
+function parseSemverParts(vStr) {
   const m = String(vStr || '').trim().replace(/^[vV]/, '').match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
   if (!m) return null;
   return [Number(m[1]) || 0, Number(m[2]) || 0, Number(m[3]) || 0];

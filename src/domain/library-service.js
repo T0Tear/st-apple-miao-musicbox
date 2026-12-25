@@ -2,22 +2,20 @@
  * @module src/domain/library-service
  * @layer Domain Services (Layer 3B)
  * @responsibility 曲库核心业务编排：有效播放池与多模式排序、本地/外链批量导入（含 Bug 5 inspectCharOverride 目标作用域修复）、
- *   收藏至全局、单曲直链下载、单曲/分类/本地导入批量清理、孤儿角色歌单重绑定
+ *   单曲直链下载、单曲/分类清理与联动瘦身、孤儿角色歌单重绑定
  * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ../security/url-policy-guard.js,
  *   ../storage/tavern-disk-store.js, ../storage/folder-repository.js, ../storage/track-repository.js
- * @publicExports resolveActiveTargetScope, sortTracksListByMode, parseBatchUrlInput, createLibraryService
+ * @publicExports resolveActiveTargetScope, sortTracksListByMode, parseBatchUrlInputDetailed, createLibraryService
  */
 
 import {
   SETTING_KEYS,
   BUILTIN_FOLDERS,
-  LEGACY_BUILTIN_REMAP,
   CHAR_SORT_MODES,
-  GLOBAL_CHAR_FAV_FOLDER_ID,
-  GLOBAL_CHAR_FAV_FOLDER_LABEL,
+  GLOBAL_SORT_MODES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   isUnsafeObjKey,
   sanitizeScopedFolderId,
@@ -29,15 +27,15 @@ import {
   guessExtFromMimeOrName,
   sanitizeDownloadFileName,
   formatBytes,
-  compareTextByInitialAndPinyin,
   getTrackCollectOrAddTimestamp
-} from '../core/utils.js?v=1.1.1';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.15';
 import {
   isValidAudioUrl,
+  inspectPersonalImportAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.1.1';
+} from '../security/url-policy-guard.js?v=1.2.15';
 import {
   readBlobAsArrayBuffer,
   getSafeCanonicalDiskFileName,
@@ -46,14 +44,13 @@ import {
   isUrlOriginTrack,
   isTrueLocalOriginalLinkTrack,
   isBrowserCachedUrlTrack,
-  getLocalRefKeyForTrack,
-  getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.1.1';
+  getLocalRefKeyForTrack
+} from '../storage/tavern-disk-store.js?v=1.2.15';
 import {
   buildFolderContentSignature,
   getFoldersVisibleForScope
-} from '../storage/folder-repository.js?v=1.1.1';
-import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.1.1';
+} from '../storage/folder-repository.js?v=1.2.15';
+import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.2.15';
 
 /**
  * 【Bug 5 关键修复】统一解析当前曲库操作的作用域目标：
@@ -88,24 +85,6 @@ export function sortTracksListByMode(tracks, mode, visibleFoldersOpt = []) {
   const byDefaultOrder = (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0);
 
   if (mode === 'default') return arr.sort(byDefaultOrder);
-
-  if (mode === 'char_card') {
-    return arr.sort((a, b) => {
-      const ca = String(a.favFromCharName || '').trim();
-      const cb = String(b.favFromCharName || '').trim();
-      if (Boolean(ca) !== Boolean(cb)) return ca ? -1 : 1;
-      if (ca && cb && ca !== cb) {
-        const cmp = compareTextByInitialAndPinyin(ca, cb);
-        if (cmp !== 0) return cmp;
-      }
-      if (!ca && !cb) {
-        const ma = String(a.mood || 'default');
-        const mb = String(b.mood || 'default');
-        if (ma !== mb) return ma < mb ? -1 : 1;
-      }
-      return byDefaultOrder(a, b);
-    });
-  }
 
   if (mode === 'play_desc') {
     return arr.sort((a, b) => {
@@ -166,13 +145,14 @@ export function sortTracksListByMode(tracks, mode, visibleFoldersOpt = []) {
   return arr.sort(byDefaultOrder);
 }
 
-export function parseBatchUrlInput(rawText, singleTitle, defaultFolderId, visibleFolders = []) {
+export function parseBatchUrlInputDetailed(rawText, singleTitle, defaultFolderId, visibleFolders = []) {
   const lines = String(rawText || '')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !/^#|^\/\//.test(l));
 
-  const results = [];
+  const validItems = [];
+  const failedItems = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let title = '';
@@ -203,14 +183,30 @@ export function parseBatchUrlInput(rawText, singleTitle, defaultFolderId, visibl
       rawUrl = line;
     }
 
-    const normUrl = normalizeAudioUrl(rawUrl);
-    if (!isValidAudioUrl(normUrl, true)) continue;
+    const urlCheck = inspectPersonalImportAudioUrl(rawUrl, true);
+    if (!urlCheck.ok) {
+      const displayLabel =
+        title ||
+        (lines.length === 1 && singleTitle && singleTitle.trim() ? singleTitle.trim() : '') ||
+        String(rawUrl || line).slice(0, 64) ||
+        `第 ${i + 1} 条`;
+      failedItems.push({
+        lineNum: i + 1,
+        rawLine: line,
+        title: displayLabel,
+        rawUrl: String(rawUrl || line).slice(0, 240),
+        host: urlCheck.host || '异常地址',
+        reason: urlCheck.reason || '不是有效的音频直链'
+      });
+      continue;
+    }
 
+    const normUrl = urlCheck.normalizedUrl;
     if (!title && lines.length === 1 && singleTitle && singleTitle.trim()) {
       title = singleTitle.trim();
     }
     if (!title) {
-      title = extractTitleFromUrl(normUrl, results.length + 1);
+      title = extractTitleFromUrl(normUrl, validItems.length + 1);
     }
 
     const finalFolder =
@@ -220,29 +216,32 @@ export function parseBatchUrlInput(rawText, singleTitle, defaultFolderId, visibl
 
     const matchedFolder = visibleFolders.find((f) => f.id === finalFolder);
     const fallbackFid = (visibleFolders[0] && visibleFolders[0].id) || 'default';
-    results.push({
+    validItems.push({
       title,
       mood: matchedFolder ? matchedFolder.id : fallbackFid,
       url: normUrl
     });
   }
-  return results;
+  return { validItems, failedItems, totalLineCount: lines.length };
 }
 
 export function createLibraryService({
   store,
   trackRepo,
   folderRepo,
+  settingsRepo,
   diskStore,
   urlCacheManager,
   audioFetcher,
   notify,
   resolveLiveCharCardDisplayName,
   collectAliveCharKeySet,
+  collectExactAliveAvatarCharKeySet,
   getCurrentCharacterInfo,
   onSyncAiDirectorPrompt,
   onPlayTrack,
   onHandleActiveTracksDeleted,
+  onSyncCardBundleAfterTracksDeleted,
   onEvictMemoryBuffer,
   onPrefetchUrlTracks,
   onImportJsonMusicPackFile,
@@ -252,7 +251,9 @@ export function createLibraryService({
     ? customFetchFn
     : (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
 
-  let purgingDeletedCharsLock = false;
+  let activePurgePromise = null;
+  const queuedDeadCharKeys = new Set();
+  const queuedForceCharKeys = new Set();
 
   async function materializePersistentAudioBlob(fileOrBlob, mime) {
     if (!fileOrBlob) return null;
@@ -285,8 +286,9 @@ export function createLibraryService({
   }
 
   function sortGlobalTracksList(tracks, visibleFoldersOpt) {
-    const mode = (store.getState().settings && store.getState().settings.globalSortMode) || 'default';
-    return sortTracksListByMode(tracks, mode, visibleFoldersOpt);
+    const rawMode = (store.getState().settings && store.getState().settings.globalSortMode) || 'default';
+    const validMode = GLOBAL_SORT_MODES.some((m) => m.id === rawMode) ? rawMode : 'default';
+    return sortTracksListByMode(tracks, validMode, visibleFoldersOpt);
   }
 
   function sortCharTracksList(tracks, visibleFoldersOpt) {
@@ -304,7 +306,14 @@ export function createLibraryService({
     if (charInfo.key !== '__GLOBAL__') {
       charTracks = list.filter((t) => t.charKey === charInfo.key);
       if (charTracks.length === 0 && charInfo.name) {
-        charTracks = list.filter((t) => t.charName && t.charName === charInfo.name && t.charKey !== '__GLOBAL__');
+        const aliveExact = collectExactAliveAvatarCharKeySet ? collectExactAliveAvatarCharKeySet() : new Set();
+        charTracks = list.filter(
+          (t) =>
+            t.charName &&
+            t.charName === charInfo.name &&
+            t.charKey !== '__GLOBAL__' &&
+            !aliveExact.has(t.charKey)
+        );
       }
       if (charTracks.length > 1) {
         const charFolders = getFoldersVisibleForScope(
@@ -362,8 +371,16 @@ export function createLibraryService({
     const st = store.getState();
     const charInfo = st.currentChar;
     if (charInfo && charInfo.key !== '__GLOBAL__') {
-      const ct = await trackRepo.getTracksByChar(charInfo.key, charInfo.name);
-      if (ct.length > 0) return ct;
+      const all = await trackRepo.getAllTracks();
+      const exact = all.filter((t) => t.charKey === charInfo.key);
+      if (exact.length > 0) return exact;
+      if (charInfo.name) {
+        const aliveExact = collectExactAliveAvatarCharKeySet ? collectExactAliveAvatarCharKeySet() : new Set();
+        const legacyFallback = all.filter(
+          (t) => t.charName && t.charName === charInfo.name && t.charKey !== '__GLOBAL__' && !aliveExact.has(t.charKey)
+        );
+        if (legacyFallback.length > 0) return legacyFallback;
+      }
     }
     if (st.settings.fallbackToGlobal) {
       return trackRepo.getTracksByChar('__GLOBAL__');
@@ -381,10 +398,20 @@ export function createLibraryService({
     ]);
 
     const exact = rawAll.filter((t) => t.charKey === target.key);
+    const aliveExactForView =
+      exact.length === 0 && target.name && target.key !== '__GLOBAL__' && collectExactAliveAvatarCharKeySet
+        ? collectExactAliveAvatarCharKeySet()
+        : null;
     const viewTracks =
       exact.length > 0 || !target.name || target.key === '__GLOBAL__'
         ? exact
-        : rawAll.filter((t) => t.charName && t.charName === target.name && t.charKey !== '__GLOBAL__');
+        : rawAll.filter(
+            (t) =>
+              t.charName &&
+              t.charName === target.name &&
+              t.charKey !== '__GLOBAL__' &&
+              !(aliveExactForView && aliveExactForView.has(t.charKey))
+          );
 
     store.setState({
       allFolders: folderCfg.allFolders,
@@ -400,10 +427,17 @@ export function createLibraryService({
     return viewTracks;
   }
 
-  async function importLocalAudioFiles(fileEntries) {
+  async function importLocalAudioFiles(fileEntries, importOpts = null) {
     if (!fileEntries || fileEntries.length === 0) return 0;
+    if (
+      importOpts &&
+      Object.prototype.hasOwnProperty.call(importOpts, 'viewScopeKey') &&
+      store.getState().viewScopeKey !== importOpts.viewScopeKey
+    ) {
+      store.setState({ viewScopeKey: importOpts.viewScopeKey }, 'library:keep_import_scope');
+    }
     const st = store.getState();
-    const target = resolveActiveTargetScope(st);
+    const target = (importOpts && importOpts.targetScope) || resolveActiveTargetScope(st);
     const bindKey = target.key;
     const bindName = target.name;
     const existing = await trackRepo.getTracksByChar(bindKey, target.isGlobal ? '' : bindName);
@@ -512,9 +546,13 @@ export function createLibraryService({
         continue;
       }
 
+      const lockedFilter =
+        importOpts && importOpts.selectedFolderFilter !== undefined
+          ? importOpts.selectedFolderFilter
+          : st.selectedFolderFilter;
       const chosenFolderId =
-        st.selectedFolderFilter && st.selectedFolderFilter !== '__ALL__'
-          ? st.selectedFolderFilter
+        lockedFilter && lockedFilter !== '__ALL__'
+          ? lockedFilter
           : guessFolderIdFromFilename(file.name, visibleFolders);
       const fMeta = visibleFolders.find((f) => f.id === chosenFolderId) || visibleFolders[0] || BUILTIN_FOLDERS[0];
 
@@ -715,9 +753,28 @@ export function createLibraryService({
         ? st.selectedFolderFilter
         : 'auto';
 
-    const parsed = parseBatchUrlInput(rawText, singleTitle, fallbackMood, visibleFolders);
+    const { validItems: parsed, failedItems } = parseBatchUrlInputDetailed(
+      rawText,
+      singleTitle,
+      fallbackMood,
+      visibleFolders
+    );
     if (parsed.length === 0) {
-      if (notify) notify('未识别到有效的音频直链 URL（需以 https://、http:// 或 / 开头）', 'warning');
+      if (failedItems.length === 0) {
+        store.setState({ urlImportFailures: [] }, 'library:url_empty');
+        if (notify) notify('请先在输入框中粘贴音频直链 URL', 'warning');
+      } else {
+        store.setState({ urlImportFailures: failedItems }, 'library:url_import_failed');
+        if (notify) {
+          const firstReason = failedItems[0].reason || '不是有效的音频直链';
+          notify(
+            failedItems.length === 1
+              ? `URL 导入失败：${firstReason}`
+              : `URL 导入失败（共 ${failedItems.length} 条）：${firstReason}`,
+            'warning'
+          );
+        }
+      }
       return 0;
     }
 
@@ -762,20 +819,31 @@ export function createLibraryService({
         ? fallbackMood
         : st.selectedFolderFilter;
 
+    const fromUiImport = Boolean(opts && opts.fromUiImport);
+    const hasPartialFailures = failedItems.length > 0;
     store.setState({
       selectedFolderFilter: nextFilter,
-      urlDrawerOpen: false,
+      urlDrawerOpen: Boolean(fromUiImport && hasPartialFailures),
       urlNewFolderOpen: false,
       urlDraftTitle: '',
-      urlDraftText: ''
+      urlDraftText: hasPartialFailures ? failedItems.map((f) => f.rawLine).join('\n') : '',
+      urlImportFailures: hasPartialFailures ? failedItems : []
     }, 'library:url_imported');
 
     await reloadViewTracks();
     const pool = await getEffectiveBgmPool();
     if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
 
-    if (notify) notify(`成功添加 ${parsed.length} 首外链音乐（听第一遍自动缓存，第二遍起免流量）`, 'success');
-    const fromUiImport = Boolean(opts && opts.fromUiImport);
+    if (notify) {
+      if (hasPartialFailures) {
+        notify(
+          `成功添加 ${parsed.length} 首外链音乐；另有 ${failedItems.length} 条导入失败（原因：${failedItems[0].reason}）`,
+          'warning'
+        );
+      } else {
+        notify(`成功添加 ${parsed.length} 首外链音乐（听第一遍自动缓存，第二遍起免流量）`, 'success');
+      }
+    }
     if (!store.getState().isPlaying && pool.length > 0 && onPlayTrack) {
       const def = pool.find((t) => t.isDefault) || pool[0];
       if (fromUiImport) {
@@ -795,303 +863,6 @@ export function createLibraryService({
     return parsed.length;
   }
 
-  function doesTracksShareUnderlyingAudioSource(a, b) {
-    if (!a || !b) return false;
-    const aOrigin = a.favOriginTrackId || a.collectedFromTrackId || '';
-    const bOrigin = b.favOriginTrackId || b.collectedFromTrackId || '';
-    if ((aOrigin && (aOrigin === b.id || (bOrigin && aOrigin === bOrigin))) || (bOrigin && bOrigin === a.id)) {
-      return true;
-    }
-    const normA = normalizeAudioUrl(a.url || a.originalUrl || '');
-    const normB = normalizeAudioUrl(b.url || b.originalUrl || '');
-    if (normA && normB && normA === normB) return true;
-    const fnA = getSafeCanonicalDiskFileName(a) || a.serverFileName || '';
-    const fnB = getSafeCanonicalDiskFileName(b) || b.serverFileName || '';
-    if (fnA && fnB && fnA === fnB) return true;
-    const pathA = getPackTavernDiskPath(a) || a.serverPath || '';
-    const pathB = getPackTavernDiskPath(b) || b.serverPath || '';
-    if (pathA && pathB && pathA === pathB) return true;
-    if (isTrueLocalOriginalLinkTrack(a) && isTrueLocalOriginalLinkTrack(b)) {
-      const refA = getLocalRefKeyForTrack(a);
-      const refB = getLocalRefKeyForTrack(b);
-      if (refA && refB && refA === refB) return true;
-    } else if (!isUrlOriginTrack(a) && !isUrlOriginTrack(b) && !isTrueLocalOriginalLinkTrack(a) && !isTrueLocalOriginalLinkTrack(b)) {
-      const blobA = getSharedBlobKeyForTrack(a);
-      const blobB = getSharedBlobKeyForTrack(b);
-      if (blobA && blobB && blobA === blobB) return true;
-    }
-    return false;
-  }
-
-  function doesGlobalTrackMatchCharacterTrack(gt, track) {
-    if (!gt || gt.charKey !== '__GLOBAL__' || !track || track.charKey === '__GLOBAL__') return false;
-    return doesTracksShareUnderlyingAudioSource(gt, track);
-  }
-
-  function isTrackCollectedInGlobalSync(track) {
-    if (!track || track.charKey === '__GLOBAL__') return false;
-    const all = store.getState().allTracksCache || [];
-    return all.some((gt) => doesGlobalTrackMatchCharacterTrack(gt, track));
-  }
-
-  function resolveActiveSingleCharacterTargetSync(stateSnap) {
-    const st = stateSnap || store.getState();
-    if (
-      st.inspectCharOverride &&
-      st.inspectCharOverride.isCharacter &&
-      st.inspectCharOverride.key &&
-      st.inspectCharOverride.key !== '__GLOBAL__' &&
-      !String(st.inspectCharOverride.key).startsWith('group::')
-    ) {
-      return st.inspectCharOverride;
-    }
-    if (
-      st.currentChar &&
-      st.currentChar.isCharacter &&
-      st.currentChar.key &&
-      st.currentChar.key !== '__GLOBAL__' &&
-      !String(st.currentChar.key).startsWith('group::')
-    ) {
-      return st.currentChar;
-    }
-    return null;
-  }
-
-  function findCharacterTrackMatchingGlobalSync(globalTrack, targetCharKey = '') {
-    if (!globalTrack || (globalTrack.charKey && globalTrack.charKey !== '__GLOBAL__')) return null;
-    const st = store.getState();
-    const effCharKey =
-      targetCharKey ||
-      (resolveActiveSingleCharacterTargetSync(st) && resolveActiveSingleCharacterTargetSync(st).key) ||
-      '';
-    if (!effCharKey || effCharKey === '__GLOBAL__') return null;
-    const all = st.allTracksCache || [];
-    return (
-      all.find((ct) => ct && ct.charKey === effCharKey && doesTracksShareUnderlyingAudioSource(ct, globalTrack)) ||
-      null
-    );
-  }
-
-  async function addGlobalTrackToCharacter(globalTrackId, targetFolderId = 'default') {
-    const st = store.getState();
-    const trk =
-      (st.tracks || []).find((t) => t && t.id === globalTrackId) ||
-      (st.allTracksCache || []).find((t) => t && t.id === globalTrackId);
-    if (!trk || (trk.charKey && trk.charKey !== '__GLOBAL__')) {
-      return { ok: false, reason: 'not_found' };
-    }
-
-    const targetChar = resolveActiveSingleCharacterTargetSync(st);
-    if (!targetChar) {
-      if (notify) notify('请先打开一张单人角色卡的聊天窗口，再将全局歌曲加入该角色音乐', 'warning');
-      return { ok: false, reason: 'no_character' };
-    }
-
-    const all = await trackRepo.getAllTracks();
-    const charTracks = all.filter((ct) => ct && ct.charKey === targetChar.key);
-    const allowedCharFolders = getFoldersVisibleForScope(
-      buildFoldersForScopeSync(targetChar.key),
-      targetChar.key,
-      st.charBoundFoldersMap,
-      charTracks
-    );
-    const chosenFolder =
-      allowedCharFolders.find((f) => f && f.id === targetFolderId) ||
-      allowedCharFolders[0] ||
-      BUILTIN_FOLDERS[0];
-
-    const charDisplayName = resolveLiveCharCardDisplayName
-      ? resolveLiveCharCardDisplayName(targetChar.key, targetChar.name)
-      : targetChar.name || '当前角色';
-
-    const existingCharTrk = charTracks.find((ct) => doesTracksShareUnderlyingAudioSource(ct, trk));
-    if (existingCharTrk) {
-      if ((existingCharTrk.mood || 'default') === chosenFolder.id) {
-        if (notify) {
-          notify(`「${trk.title || '该歌曲'}」已在「${charDisplayName} → ${chosenFolder.label}」中，无需重复添加`, 'info');
-        }
-        return { ok: true, action: 'already_in_folder', trackId: existingCharTrk.id };
-      }
-      const curKw = String(existingCharTrk.keywords || '').trim();
-      const isDefaultKw =
-        !curKw ||
-        allowedCharFolders.some((f) => String(f.keywords || '').trim() === curKw) ||
-        BUILTIN_FOLDERS.some((bf) => String(bf.keywords || '').trim() === curKw);
-      const nextKw = isDefaultKw && chosenFolder.keywords ? chosenFolder.keywords : existingCharTrk.keywords;
-      const savedExisting = await trackRepo.updateTrackMeta(existingCharTrk.id, (rec) => {
-        rec.mood = chosenFolder.id;
-        rec.keywords = nextKw;
-      });
-      if (st.currentTrack && st.currentTrack.id === existingCharTrk.id && savedExisting) {
-        store.setState({ currentTrack: savedExisting }, 'library:move_cat_cur');
-      }
-      await reloadViewTracks();
-      const pool = await getEffectiveBgmPool();
-      if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
-      if (notify) {
-        notify(`📁「${trk.title || '该歌曲'}」已在「${charDisplayName}」曲库中，已移入分类「${chosenFolder.label}」（零额外内存占用）`, 'success');
-      }
-      return { ok: true, action: 'moved_existing', trackId: existingCharTrk.id };
-    }
-
-    const isLocalLinkTrk = isTrueLocalOriginalLinkTrack(trk);
-    const isEmbeddedBlobTrk = Boolean(!isUrlOriginTrack(trk) && !isLocalLinkTrk);
-    const globalFolders = buildFoldersForScopeSync('__GLOBAL__');
-    const rawTrkKw = String(trk.keywords || '').trim();
-    const isGenericFolderKw =
-      !rawTrkKw ||
-      globalFolders.some((gf) => String(gf.keywords || '').trim() === rawTrkKw) ||
-      BUILTIN_FOLDERS.some((bf) => String(bf.keywords || '').trim() === rawTrkKw);
-    const inheritedKeywords = isGenericFolderKw && chosenFolder.keywords ? chosenFolder.keywords : rawTrkKw;
-
-    const newCharTrackId = `cadd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    const clonedCharMeta = {
-      id: newCharTrackId,
-      layer: 'bgm',
-      originType: trk.originType || (trk.url || trk.originalUrl ? 'url' : 'local'),
-      originalUrl: trk.originalUrl || trk.url || '',
-      sourceType: trk.sourceType || (trk.url || trk.originalUrl ? 'url' : 'local_file'),
-      localFileName: trk.localFileName || '',
-      localRelPath: trk.localRelPath || '',
-      hasFileHandle: false,
-      sharedLocalRefId: isLocalLinkTrk ? getLocalRefKeyForTrack(trk) : '',
-      sharedBlobId: isEmbeddedBlobTrk ? getSharedBlobKeyForTrack(trk) : '',
-      serverFileName: trk.serverFileName || '',
-      serverPath: trk.serverPath || '',
-      url: trk.url || '',
-      autoCached: Boolean(trk.autoCached),
-      browserCached: Boolean(trk.browserCached),
-      browserCacheBytes: Number(trk.browserCacheBytes) || 0,
-      browserCachePct: Number(trk.browserCachePct) || 0,
-      lastCachedAt: Number(trk.lastCachedAt) || 0,
-      lastPlayedAt: 0,
-      charKey: targetChar.key,
-      charName: charDisplayName,
-      title: trk.title || '未命名曲目',
-      mood: chosenFolder.id,
-      keywords: inheritedKeywords,
-      sceneRule: trk.sceneRule || '',
-      gainPct: trk.gainPct !== undefined ? Number(trk.gainPct) : 100,
-      startSec: trk.startSec !== undefined ? Number(trk.startSec) : 0,
-      isDefault: false,
-      mime: trk.mime || 'audio/mpeg',
-      size: Number(trk.size) || 0,
-      order: charTracks.length,
-      fromEmbeddedCard: Boolean(trk.fromEmbeddedCard),
-      favOriginTrackId: trk.favOriginTrackId || trk.id,
-      addedAt: Date.now(),
-      playCount: 0
-    };
-
-    await trackRepo.mutateTracksAtomic(
-      ({ upsertTrack }) => {
-        upsertTrack(clonedCharMeta, 'LOCAL_USER_CREATED');
-      },
-      { includeFolders: false }
-    );
-
-    await reloadViewTracks();
-    const pool = await getEffectiveBgmPool();
-    if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
-    if (notify) {
-      notify(
-        `✅ 已将「${trk.title || '该歌曲'}」加入「${charDisplayName} → ${chosenFolder.label}」（共用同一份音频，零额外内存占用）`,
-        'success'
-      );
-    }
-    return { ok: true, action: 'added', trackId: newCharTrackId };
-  }
-
-  async function collectCharacterTrackToGlobal(trackId) {
-    const st = store.getState();
-    const trk = (st.tracks || []).find((t) => t.id === trackId) || (st.allTracksCache || []).find((t) => t.id === trackId);
-    if (!trk || trk.charKey === '__GLOBAL__') return false;
-
-    const all = await trackRepo.getAllTracks();
-    const alreadyMatches = all.filter((gt) => doesGlobalTrackMatchCharacterTrack(gt, trk));
-    if (alreadyMatches.length > 0) {
-      for (let i = 0; i < alreadyMatches.length; i++) {
-        await deleteSingleTrackAndCache(alreadyMatches[i].id, false);
-      }
-      if (notify) notify(`已取消「${trk.title || '该曲目'}」的全局收藏`, 'info');
-      return { action: 'uncollected', count: alreadyMatches.length };
-    }
-
-    const globalTracks = all.filter((gt) => gt && gt.charKey === '__GLOBAL__');
-    const newGlobalId = `trk_fav_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const fromCharName = resolveLiveCharCardDisplayName
-      ? resolveLiveCharCardDisplayName(trk.charKey, trk.charName)
-      : (trk.charName || '角色卡');
-
-    const isLocalLinkTrk = isTrueLocalOriginalLinkTrack(trk);
-    const isEmbeddedBlobTrk = Boolean(!isUrlOriginTrack(trk) && !isLocalLinkTrk);
-
-    const clonedMeta = {
-      id: newGlobalId,
-      layer: 'bgm',
-      originType: trk.originType || (trk.url || trk.originalUrl ? 'url' : 'local'),
-      originalUrl: trk.originalUrl || trk.url || '',
-      sourceType: trk.sourceType || (trk.url || trk.originalUrl ? 'url' : 'local_file'),
-      localFileName: trk.localFileName || '',
-      localRelPath: trk.localRelPath || '',
-      hasFileHandle: false,
-      sharedLocalRefId: isLocalLinkTrk ? getLocalRefKeyForTrack(trk) : '',
-      sharedBlobId: isEmbeddedBlobTrk ? getSharedBlobKeyForTrack(trk) : '',
-      serverFileName: trk.serverFileName || '',
-      serverPath: trk.serverPath || '',
-      url: trk.url || '',
-      autoCached: Boolean(trk.autoCached),
-      browserCached: Boolean(trk.browserCached),
-      browserCacheBytes: Number(trk.browserCacheBytes) || 0,
-      browserCachePct: Number(trk.browserCachePct) || 0,
-      lastCachedAt: Number(trk.lastCachedAt) || 0,
-      lastPlayedAt: Number(trk.lastPlayedAt) || 0,
-      charKey: '__GLOBAL__',
-      charName: '全局音乐：通用',
-      title: trk.title || '未命名曲目',
-      mood: GLOBAL_CHAR_FAV_FOLDER_ID,
-      keywords: trk.keywords || '',
-      sceneRule: trk.sceneRule || '',
-      gainPct: trk.gainPct !== undefined ? Number(trk.gainPct) : 100,
-      startSec: trk.startSec !== undefined ? Number(trk.startSec) : 0,
-      isDefault: false,
-      mime: trk.mime || 'audio/mpeg',
-      size: Number(trk.size) || 0,
-      order: globalTracks.length,
-      fromEmbeddedCard: Boolean(trk.fromEmbeddedCard),
-      favOriginTrackId: trk.id,
-      favFromCharName: fromCharName,
-      addedAt: Date.now(),
-      collectedAt: Date.now(),
-      playCount: Number(trk.playCount) || 0
-    };
-
-    await trackRepo.mutateTracksAtomic(
-      ({ upsertTrack, folderDraft }) => {
-        if (folderDraft && !folderDraft.customFolders.some((f) => f && f.id === GLOBAL_CHAR_FAV_FOLDER_ID)) {
-          folderDraft.customFolders.push({
-            id: GLOBAL_CHAR_FAV_FOLDER_ID,
-            label: GLOBAL_CHAR_FAV_FOLDER_LABEL,
-            color: '#f472b6',
-            scopeKey: '__GLOBAL__',
-            builtin: false,
-            keywords: ''
-          });
-          folderDraft.touchedCustoms = true;
-          folderDraft.creationSource = 'LOCAL_USER_CREATED';
-          folderDraft.newlyCreatedLocalFolderId = GLOBAL_CHAR_FAV_FOLDER_ID;
-        }
-        upsertTrack(clonedMeta, 'LOCAL_USER_CREATED');
-      },
-      { includeFolders: true }
-    );
-    await reloadViewTracks();
-    const pool = await getEffectiveBgmPool();
-    if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
-    if (notify) notify(`💖 已将「${clonedMeta.title}」收藏至「全局音乐：通用 -> ${GLOBAL_CHAR_FAV_FOLDER_LABEL}」！`, 'success');
-    return true;
-  }
-
   async function saveTrackEdit(trackId, patch) {
     if (!trackId || !patch) return false;
     const allFolders = store.getState().allFolders || [];
@@ -1099,12 +870,12 @@ export function createLibraryService({
     if (patch.url !== undefined) {
       const rawU = String(patch.url || '').trim();
       if (rawU) {
-        const normU = normalizeAudioUrl(rawU);
-        if (!isValidAudioUrl(normU, true)) {
-          if (notify) notify('保存失败：输入的外链不是有效的公网音频直链或酒馆安全路径', 'warning');
+        const urlCheck = inspectPersonalImportAudioUrl(rawU, true);
+        if (!urlCheck.ok) {
+          if (notify) notify(`保存失败：${urlCheck.reason}`, 'warning');
           return false;
         }
-        cleanUrl = normU;
+        cleanUrl = urlCheck.normalizedUrl;
       }
     }
 
@@ -1155,7 +926,22 @@ export function createLibraryService({
       onEvictMemoryBuffer(trackId, evictedUrlPair);
     }
 
-    store.setState({ editingTrackId: null, editUrlTipOpenId: null }, 'library:track_saved');
+    const prevFailMap = store.getState().urlTrackFailureReasons;
+    const nextFailMap =
+      prevFailMap && Object.prototype.hasOwnProperty.call(prevFailMap, trackId)
+        ? Object.keys(prevFailMap).reduce((acc, k) => {
+            if (k !== trackId) acc[k] = prevFailMap[k];
+            return acc;
+          }, {})
+        : prevFailMap;
+
+    store.setState(
+      Object.assign(
+        { editingTrackId: null, editUrlTipOpenId: null },
+        nextFailMap !== prevFailMap ? { urlTrackFailureReasons: nextFailMap } : {}
+      ),
+      'library:track_saved'
+    );
     if (updated && store.getState().currentTrack && store.getState().currentTrack.id === trackId) {
       store.setState({ currentTrack: updated }, 'library:current_track_edited');
     }
@@ -1193,30 +979,6 @@ export function createLibraryService({
     if (notify) {
       notify(nextDefault ? `⭐ 已将「${targetTrk.title}」设为默认开场曲` : '已取消默认开场曲标记', 'info');
     }
-  }
-
-  async function moveTrackOrder(trackId, delta) {
-    const st = store.getState();
-    const list = (st.tracks || []).slice().sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-    const idx = list.findIndex((t) => t.id === trackId);
-    const swapIdx = idx + delta;
-    if (idx < 0 || swapIdx < 0 || swapIdx >= list.length) return;
-    const tmp = list[idx];
-    list[idx] = list[swapIdx];
-    list[swapIdx] = tmp;
-    await trackRepo.mutateTracksAtomic(({ updateTrack }) => {
-      for (let i = 0; i < list.length; i++) {
-        updateTrack(list[i].id, (rec) => {
-          rec.order = i;
-        });
-      }
-    });
-    if (st.viewScopeKey === '__GLOBAL__' && st.settings.globalSortMode !== 'default') {
-      store.updateSettings({ globalSortMode: 'default' }, 'library:reset_sort');
-    } else if (st.viewScopeKey !== '__GLOBAL__' && st.settings.charSortMode !== 'default') {
-      store.updateSettings({ charSortMode: 'default' }, 'library:reset_sort');
-    }
-    await reloadViewTracks();
   }
 
   async function downloadUrlTrackToUserDevice(trackId) {
@@ -1285,6 +1047,12 @@ export function createLibraryService({
   }
 
   async function deleteSingleTrackAndCache(trackId, onlyClearOfflineCacheKeepUrl = false) {
+    const delIdSet = new Set([trackId]);
+    const preStopState =
+      !onlyClearOfflineCacheKeepUrl && trackId && onHandleActiveTracksDeleted
+        ? await onHandleActiveTracksDeleted(delIdSet, { stopOnly: true })
+        : null;
+
     const res = await trackRepo.deleteTrackWithRefCleanup(trackId, {
       onlyClearOfflineCacheKeepUrl,
       onPurgeUrls: (urls) => urlCacheManager.purgeBrowserCacheForUrls(urls),
@@ -1299,51 +1067,22 @@ export function createLibraryService({
       return res.freedBytes;
     }
 
+    if (res && res.deleted && res.deletedTrack && onSyncCardBundleAfterTracksDeleted) {
+      try {
+        await onSyncCardBundleAfterTracksDeleted([res.deletedTrack]);
+      } catch (_) {}
+    }
     await reloadViewTracks();
-    // Bug 2 修复联动：若删除的是正在播放的歌曲，自动在剩余歌单中平滑续播下一首，绝不误锁启动自播！
+    // 删除正在播放的歌曲：已在删盘前 0ms 立即停音释放流句柄，重载曲库后在剩余有效歌单中平滑续播下一首（若已删空则保持停音）
     if (onHandleActiveTracksDeleted) {
-      await onHandleActiveTracksDeleted(new Set([trackId]));
+      await onHandleActiveTracksDeleted(delIdSet, {
+        preAffected: Boolean(preStopState && preStopState.affected),
+        wasActivelyPlaying: Boolean(preStopState && preStopState.wasActivelyPlaying)
+      });
     }
     const pool = await getEffectiveBgmPool();
     if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
     return res.freedBytes;
-  }
-
-  async function executeBatchDeleteLocalImportTracks(trackIds) {
-    if (!Array.isArray(trackIds) || trackIds.length === 0) return 0;
-    const latestAll = await trackRepo.getAllTracks();
-    const idLookup = new Map();
-    latestAll.forEach((t) => {
-      if (t && t.id) idLookup.set(t.id, t);
-    });
-
-    const deletedSet = new Set();
-    let deletedCnt = 0;
-    for (let i = 0; i < trackIds.length; i++) {
-      const tid = trackIds[i];
-      const trk = idLookup.get(tid);
-      // 硬安全锁：仅允许删除「本地导入」曲目，绝不误删 URL 外链或音乐包导入曲目！
-      if (trk && isTrueLocalOriginalLinkTrack(trk)) {
-        await trackRepo.deleteTrackWithRefCleanup(tid, {
-          onlyClearOfflineCacheKeepUrl: false,
-          onPurgeUrls: (urls) => urlCacheManager.purgeBrowserCacheForUrls(urls),
-          onEvictMemoryBuffer
-        });
-        deletedSet.add(tid);
-        deletedCnt++;
-      }
-    }
-
-    await reloadViewTracks();
-    if (deletedSet.size > 0 && onHandleActiveTracksDeleted) {
-      await onHandleActiveTracksDeleted(deletedSet);
-    }
-    const pool = await getEffectiveBgmPool();
-    if (onSyncAiDirectorPrompt) onSyncAiDirectorPrompt(pool);
-    if (notify) {
-      notify(`🗑️ 已彻底删除 ${deletedCnt} 首本地导入歌曲及对应酒馆目录源文件`, 'info');
-    }
-    return deletedCnt;
   }
 
   async function clearOnlyUrlOfflineCaches() {
@@ -1376,8 +1115,8 @@ export function createLibraryService({
     if (notify) {
       notify(
         clearedCnt > 0
-          ? `已清除 ${clearedCnt} 首外链歌曲的浏览器/本地缓存（释放约 ${formatBytes(freedBytes)}），所有歌曲链接完好保留！`
-          : '已清除全部浏览器流式音频缓冲缓存（所有歌曲链接完好保留）',
+          ? `已清除 ${clearedCnt} 首歌曲的 URL 缓存（释放约 ${formatBytes(freedBytes)}），所有歌曲链接完好保留！`
+          : '已清除全部 URL 缓存（所有歌曲链接完好保留）',
         'success'
       );
     }
@@ -1408,8 +1147,8 @@ export function createLibraryService({
     if (notify) {
       notify(
         cachedCnt > 0
-          ? `已清除${scopeDesc} ${cachedCnt} 首已缓存歌曲（释放约 ${formatBytes(freedBytes)}），歌曲链接与歌单完整保留！`
-          : `已重置${scopeDesc} ${cardTracks.length} 首歌的浏览器音频缓冲，歌曲链接与歌单完整保留！`,
+          ? `已清除${scopeDesc} ${cachedCnt} 首歌曲的 URL 缓存（释放约 ${formatBytes(freedBytes)}），歌曲链接与歌单完整保留！`
+          : `已清除${scopeDesc}的 URL 缓存，歌曲链接与歌单完整保留！`,
         'success'
       );
     }
@@ -1447,8 +1186,8 @@ export function createLibraryService({
     if (notify) {
       notify(
         cachedCnt > 0
-          ? `已清除全局「${catLabel}」分类 ${cachedCnt} 首已缓存歌曲（释放约 ${formatBytes(freedBytes)}），歌曲链接与歌单完整保留！`
-          : `已重置全局「${catLabel}」分类 ${catTracks.length} 首歌的浏览器音频缓冲，歌曲链接与歌单完整保留！`,
+          ? `已清除全局「${catLabel}」分类 ${cachedCnt} 首歌曲的 URL 缓存（释放约 ${formatBytes(freedBytes)}），歌曲链接与歌单完整保留！`
+          : `已清除全局「${catLabel}」分类的 URL 缓存，歌曲链接与歌单完整保留！`,
         'success'
       );
     }
@@ -1680,17 +1419,20 @@ export function createLibraryService({
     }
 
     const allTracks = await trackRepo.getAllTracks();
-    for (let i = 0; i < allTracks.length; i++) {
-      const trk = allTracks[i];
-      if (trk && deadCharKeys.has(trk.charKey)) {
-        await trackRepo.deleteTrackWithRefCleanup(trk.id, {
-          onlyClearOfflineCacheKeepUrl: false,
-          onPurgeUrls: (urls) => urlCacheManager.purgeBrowserCacheForUrls(urls),
-          onEvictMemoryBuffer
-        });
-        deletedIdsSet.add(trk.id);
-        removedTrackCount++;
-      }
+    const targetDeleteTracks = allTracks.filter((trk) => trk && deadCharKeys.has(trk.charKey));
+    targetDeleteTracks.forEach((trk) => deletedIdsSet.add(trk.id));
+    const prePurgeStop =
+      deletedIdsSet.size > 0 && onHandleActiveTracksDeleted
+        ? await onHandleActiveTracksDeleted(deletedIdsSet, { stopOnly: true })
+        : null;
+    for (let i = 0; i < targetDeleteTracks.length; i++) {
+      const trk = targetDeleteTracks[i];
+      await trackRepo.deleteTrackWithRefCleanup(trk.id, {
+        onlyClearOfflineCacheKeepUrl: false,
+        onPurgeUrls: (urls) => urlCacheManager.purgeBrowserCacheForUrls(urls),
+        onEvictMemoryBuffer
+      });
+      removedTrackCount++;
     }
 
     const prevPending =
@@ -1725,76 +1467,192 @@ export function createLibraryService({
       }
     );
 
+    // 关键修复：删除角色卡时同步彻底清除该角色的随卡解包印记（unpacked_* / card_url_consent_* / card_anomaly_ack_*）
+    if (settingsRepo && typeof settingsRepo.purgeCardPackSettingsForCharKeys === 'function') {
+      await settingsRepo.purgeCardPackSettingsForCharKeys(deadCharKeys);
+    }
+
     const st = store.getState();
+    const patchAfterDead = {};
     if (st.currentChar && deadCharKeys.has(st.currentChar.key) && getCurrentCharacterInfo) {
-      store.setState({ currentChar: getCurrentCharacterInfo() }, 'library:dead_char_reset');
+      patchAfterDead.currentChar = getCurrentCharacterInfo();
+    }
+    if (st.pendingCardPackConsent && deadCharKeys.has(st.pendingCardPackConsent.charKey)) {
+      patchAfterDead.pendingCardPackConsent = null;
     }
     if (st.inspectCharOverride && deadCharKeys.has(st.inspectCharOverride.key)) {
-      store.setState({ inspectCharOverride: null }, 'library:dead_override_reset');
+      patchAfterDead.inspectCharOverride = null;
+    }
+    if (Object.keys(patchAfterDead).length > 0) {
+      store.setState(patchAfterDead, 'library:dead_char_reset');
     }
 
     if (removedTrackCount > 0 || cleanedMeta) {
       await reloadViewTracks();
       if (deletedIdsSet.size > 0 && onHandleActiveTracksDeleted) {
-        await onHandleActiveTracksDeleted(deletedIdsSet);
+        await onHandleActiveTracksDeleted(deletedIdsSet, {
+          preAffected: Boolean(prePurgeStop && prePurgeStop.affected),
+          wasActivelyPlaying: Boolean(prePurgeStop && prePurgeStop.wasActivelyPlaying)
+        });
       }
       if (!quietToast && removedTrackCount > 0 && notify) {
-        notify(`🧹 已清理该角色卡的 ${removedTrackCount} 首角色音乐与缓存`, 'info');
+        notify(`🧹 已清理已删除角色卡的 ${removedTrackCount} 首角色音乐与缓存`, 'info');
       }
     }
     return removedTrackCount;
   }
 
-  async function purgeDeletedCharacterCardsData(explicitDeletedPayload, allowForceManual = false) {
-    if (purgingDeletedCharsLock || explicitDeletedPayload == null) return 0;
-
-    const deadCharKeys = new Set();
-    if (typeof explicitDeletedPayload === 'string' && explicitDeletedPayload.trim()) {
-      const s = explicitDeletedPayload.trim();
-      if (s !== '__GLOBAL__' && !isUnsafeObjKey(s)) {
-        deadCharKeys.add(s.startsWith('char::') || s.startsWith('group::') ? s : `char::${s}`);
+  function extractDeadCharKeysFromPayload(payload, preSpliceChars = null) {
+    const out = new Set();
+    const addCandidate = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s || s === '__GLOBAL__' || isUnsafeObjKey(s)) return;
+      out.add(s.startsWith('char::') || s.startsWith('group::') ? s : `char::${s}`);
+    };
+    const inspectOne = (item) => {
+      if (item == null) return;
+      if (typeof item === 'number' && Number.isInteger(item) && Array.isArray(preSpliceChars) && preSpliceChars[item]) {
+        const hitCh = preSpliceChars[item];
+        addCandidate(hitCh.avatar || hitCh.avatar_url || hitCh.name);
+        return;
       }
-    } else if (typeof explicitDeletedPayload === 'object') {
-      if (Array.isArray(explicitDeletedPayload)) {
-        explicitDeletedPayload.forEach((item) => {
-          const s = String(item || '').trim();
-          if (s && s !== '__GLOBAL__' && !isUnsafeObjKey(s)) {
-            deadCharKeys.add(s.startsWith('char::') || s.startsWith('group::') ? s : `char::${s}`);
+      if (typeof item === 'string') {
+        if (/^\d+$/.test(item.trim()) && Array.isArray(preSpliceChars) && preSpliceChars[Number(item.trim())]) {
+          const hitCh = preSpliceChars[Number(item.trim())];
+          addCandidate(hitCh.avatar || hitCh.avatar_url || hitCh.name);
+        } else {
+          addCandidate(item);
+        }
+        return;
+      }
+      if (typeof item === 'object') {
+        if (Array.isArray(item)) {
+          item.forEach(inspectOne);
+          return;
+        }
+        const chObj = item.character || item;
+        if (chObj && typeof chObj === 'object') {
+          if (typeof chObj.avatar === 'string' && chObj.avatar.trim()) addCandidate(chObj.avatar);
+          else if (typeof chObj.avatar_url === 'string' && chObj.avatar_url.trim()) addCandidate(chObj.avatar_url);
+          else if (typeof chObj.name === 'string' && chObj.name.trim() && !('id' in item) && !('chid' in item)) {
+            addCandidate(chObj.name);
           }
-        });
-      } else {
-        const chObj = explicitDeletedPayload.character || explicitDeletedPayload;
-        if (chObj && typeof chObj === 'object' && typeof chObj.avatar === 'string' && chObj.avatar.trim()) {
-          deadCharKeys.add(`char::${chObj.avatar.trim()}`);
         }
-        if (typeof explicitDeletedPayload.avatar === 'string' && explicitDeletedPayload.avatar.trim()) {
-          deadCharKeys.add(`char::${explicitDeletedPayload.avatar.trim()}`);
+        if (typeof item.avatar === 'string' && item.avatar.trim()) addCandidate(item.avatar);
+        if (typeof item.avatar_url === 'string' && item.avatar_url.trim()) addCandidate(item.avatar_url);
+        const idxCand = item.id !== undefined ? item.id : item.chid;
+        if (
+          out.size === 0 &&
+          idxCand !== undefined &&
+          idxCand !== null &&
+          Array.isArray(preSpliceChars) &&
+          preSpliceChars[Number(idxCand)]
+        ) {
+          const hitCh = preSpliceChars[Number(idxCand)];
+          addCandidate(hitCh.avatar || hitCh.avatar_url || hitCh.name);
         }
       }
+    };
+    inspectOne(payload);
+    return out;
+  }
+
+  async function drainQueuedDeadCharPurges(quietToast = false) {
+    if (activePurgePromise) return activePurgePromise;
+    activePurgePromise = (async () => {
+      let totalRemoved = 0;
+      try {
+        while (queuedDeadCharKeys.size > 0) {
+          const batchKeys = Array.from(queuedDeadCharKeys);
+          queuedDeadCharKeys.clear();
+          const finalDead = new Set();
+          const aliveNow = collectAliveCharKeySet ? collectAliveCharKeySet() : new Set();
+          batchKeys.forEach((k) => {
+            const isForced = queuedForceCharKeys.has(k);
+            queuedForceCharKeys.delete(k);
+            if (isForced || !aliveNow.has(k)) {
+              finalDead.add(k);
+            }
+          });
+          if (finalDead.size > 0) {
+            totalRemoved += await executePurgeForDeadCharKeySet(finalDead, quietToast);
+          }
+        }
+      } catch (err) {
+        console.warn('[苹果喵音乐盒] 清理已删除角色卡配乐异常:', err);
+      } finally {
+        activePurgePromise = null;
+      }
+      return totalRemoved;
+    })();
+    return activePurgePromise;
+  }
+
+  async function waitForPendingCharPurges() {
+    if (activePurgePromise) {
+      try {
+        await activePurgePromise;
+      } catch (_) {}
+    }
+  }
+
+  async function purgeDeletedCharacterCardsData(explicitDeletedPayload, allowForceManual = false, preSpliceChars = null) {
+    if (explicitDeletedPayload == null) return 0;
+    const extracted = extractDeadCharKeysFromPayload(explicitDeletedPayload, preSpliceChars);
+    if (extracted.size === 0) return 0;
+    extracted.forEach((k) => {
+      queuedDeadCharKeys.add(k);
+      if (allowForceManual) queuedForceCharKeys.add(k);
+    });
+    return drainQueuedDeadCharPurges(false);
+  }
+
+  /**
+   * 实时对比曾观察到的存活角色集合（KNOWN_SEEN_CHAR_KEYS）与当前酒馆已加载完成的 ctx.characters：
+   * 即使酒馆在批量删卡、跨标签页删卡或异步刷新时漏发了 CHARACTER_DELETED 事件，
+   * 只要某张曾存在于酒馆中的角色卡从非空角色列表中消失，立即自动清理其残留歌单、分类与解包印记！
+   */
+  async function reconcileDeletedSeenCharacters(opts = {}) {
+    if (!settingsRepo || typeof settingsRepo.getKnownSeenCharKeys !== 'function' || !collectExactAliveAvatarCharKeySet) {
+      return 0;
+    }
+    const allowDisappearedPurge = opts.allowDisappearedPurge !== false;
+    const liveExact = collectExactAliveAvatarCharKeySet();
+    if (liveExact.size === 0) return 0;
+    const aliveBroad = collectAliveCharKeySet ? collectAliveCharKeySet() : liveExact;
+    const prevSeen = await settingsRepo.getKnownSeenCharKeys();
+
+    if (!allowDisappearedPurge) {
+      const mergedSeen = Array.from(new Set([].concat(prevSeen, Array.from(liveExact))));
+      if (mergedSeen.length !== prevSeen.length || mergedSeen.some((k, i) => prevSeen[i] !== k)) {
+        await settingsRepo.saveKnownSeenCharKeys(mergedSeen);
+      }
+      return 0;
     }
 
-    if (!allowForceManual && collectAliveCharKeySet) {
-      const aliveNow = collectAliveCharKeySet();
-      Array.from(deadCharKeys).forEach((k) => {
-        if (aliveNow.has(k)) deadCharKeys.delete(k);
+    const disappeared = prevSeen.filter(
+      (k) => k && String(k).startsWith('char::') && !liveExact.has(k) && !aliveBroad.has(k)
+    );
+
+    let purged = 0;
+    if (disappeared.length > 0) {
+      disappeared.forEach((k) => {
+        queuedDeadCharKeys.add(k);
+        queuedForceCharKeys.add(k);
       });
+      purged = await drainQueuedDeadCharPurges(false);
     }
-    if (deadCharKeys.size === 0) return 0;
 
-    purgingDeletedCharsLock = true;
-    let removedTrackCount = 0;
-    try {
-      removedTrackCount = await executePurgeForDeadCharKeySet(deadCharKeys, false);
-    } catch (err) {
-      console.warn('[苹果喵音乐盒] 清理已删除角色卡配乐异常:', err);
-    } finally {
-      purgingDeletedCharsLock = false;
+    const nextSeen = Array.from(new Set([].concat(prevSeen.filter((k) => liveExact.has(k)), Array.from(liveExact))));
+    if (nextSeen.length !== prevSeen.length || disappeared.length > 0 || nextSeen.some((k, i) => prevSeen[i] !== k)) {
+      await settingsRepo.saveKnownSeenCharKeys(nextSeen);
     }
-    return removedTrackCount;
+    return purged;
   }
 
   async function resumePendingDeletedCharacterPurges() {
-    if (purgingDeletedCharsLock || typeof folderRepo.getPendingPurgeCharKeys !== 'function') return 0;
+    if (typeof folderRepo.getPendingPurgeCharKeys !== 'function') return 0;
+    await waitForPendingCharPurges();
     const pending = await folderRepo.getPendingPurgeCharKeys();
     if (!pending || pending.length === 0) return 0;
 
@@ -1807,35 +1665,31 @@ export function createLibraryService({
       else deadSet.add(k);
     });
 
-    purgingDeletedCharsLock = true;
-    try {
-      if (deadSet.size === 0 && revivedSet.size > 0) {
-        await folderRepo.mutateFolderStateAtomic(() => {}, {
-          touchCustoms: false,
-          touchOverrides: false,
-          touchDeletedBuiltins: false,
-          touchCharBound: false,
-          extraSettingsToPut: [{ key: SETTING_KEYS.PENDING_PURGE_CHAR_KEYS, value: [] }]
-        });
-        return 0;
-      }
-      const cnt = await executePurgeForDeadCharKeySet(deadSet, true);
-      if (revivedSet.size > 0) {
-        await folderRepo.mutateFolderStateAtomic(() => {}, {
-          touchCustoms: false,
-          touchOverrides: false,
-          touchDeletedBuiltins: false,
-          touchCharBound: false,
-          extraSettingsToPut: [{ key: SETTING_KEYS.PENDING_PURGE_CHAR_KEYS, value: [] }]
-        });
-      }
-      return cnt;
-    } catch (err) {
-      console.warn('[苹果喵音乐盒] 恢复未完成角色卡清理任务异常:', err);
+    if (deadSet.size === 0 && revivedSet.size > 0) {
+      await folderRepo.mutateFolderStateAtomic(() => {}, {
+        touchCustoms: false,
+        touchOverrides: false,
+        touchDeletedBuiltins: false,
+        touchCharBound: false,
+        extraSettingsToPut: [{ key: SETTING_KEYS.PENDING_PURGE_CHAR_KEYS, value: [] }]
+      });
       return 0;
-    } finally {
-      purgingDeletedCharsLock = false;
     }
+    deadSet.forEach((k) => {
+      queuedDeadCharKeys.add(k);
+      queuedForceCharKeys.add(k);
+    });
+    const cnt = await drainQueuedDeadCharPurges(true);
+    if (revivedSet.size > 0) {
+      await folderRepo.mutateFolderStateAtomic(() => {}, {
+        touchCustoms: false,
+        touchOverrides: false,
+        touchDeletedBuiltins: false,
+        touchCharBound: false,
+        extraSettingsToPut: [{ key: SETTING_KEYS.PENDING_PURGE_CHAR_KEYS, value: [] }]
+      });
+    }
+    return cnt;
   }
 
   async function rebindOrphanedCharacterMusicToCurrent(oldCharKey) {
@@ -2016,16 +1870,10 @@ export function createLibraryService({
     importLocalAudioFiles,
     replaceSingleLocalTrackFile,
     addExternalUrlTracks,
-    isTrackCollectedInGlobalSync,
-    collectCharacterTrackToGlobal,
-    findCharacterTrackMatchingGlobalSync,
-    addGlobalTrackToCharacter,
     saveTrackEdit,
     toggleTrackDefault,
-    moveTrackOrder,
     downloadUrlTrackToUserDevice,
     deleteSingleTrackAndCache,
-    executeBatchDeleteLocalImportTracks,
     clearOnlyUrlOfflineCaches,
     clearCharacterMusicCache,
     clearGlobalCategoryMusicCache,
@@ -2033,6 +1881,8 @@ export function createLibraryService({
     saveCustomOrEditedFolder,
     deleteCustomFolder,
     purgeDeletedCharacterCardsData,
+    waitForPendingCharPurges,
+    reconcileDeletedSeenCharacters,
     resumePendingDeletedCharacterPurges,
     rebindOrphanedCharacterMusicToCurrent
   };

@@ -7,49 +7,56 @@
  * @publicExports createHostController, setExtensionEnabled, bootExtension, scheduleBoot
  */
 
-import { VERSION } from './src/core/constants.js?v=1.1.1';
-import { createEventBus } from './src/core/event-bus.js?v=1.1.1';
-import { createAppStore } from './src/core/store.js?v=1.1.1';
-import { createNotifier } from './src/core/logger.js?v=1.1.1';
+import { VERSION } from './src/core/constants.js?v=1.2.15';
+import { createEventBus } from './src/core/event-bus.js?v=1.2.15';
+import { createAppStore } from './src/core/store.js?v=1.2.15';
+import { createNotifier } from './src/core/logger.js?v=1.2.15';
 
-import { createIdbAdapter } from './src/storage/idb-adapter.js?v=1.1.1';
-import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=1.1.1';
-import { createTrackRepository } from './src/storage/track-repository.js?v=1.1.1';
-import { createFolderRepository } from './src/storage/folder-repository.js?v=1.1.1';
-import { createSettingsRepository } from './src/storage/settings-repository.js?v=1.1.1';
-import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=1.1.1';
-import { createMigrationManager } from './src/storage/migration-manager.js?v=1.1.1';
+import { createIdbAdapter } from './src/storage/idb-adapter.js?v=1.2.15';
+import { createTavernDiskStore } from './src/storage/tavern-disk-store.js?v=1.2.15';
+import { createTrackRepository } from './src/storage/track-repository.js?v=1.2.15';
+import { createFolderRepository } from './src/storage/folder-repository.js?v=1.2.15';
+import { createSettingsRepository } from './src/storage/settings-repository.js?v=1.2.15';
+import { createServerLibrarySync } from './src/storage/server-library-sync.js?v=1.2.15';
+import { createMigrationManager } from './src/storage/migration-manager.js?v=1.2.15';
 
-import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=1.1.1';
-import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=1.1.1';
-import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=1.1.1';
-import { createPlaybackEngine } from './src/audio/playback-engine.js?v=1.1.1';
+import { createAudioFetcher } from './src/audio/audio-fetcher.js?v=1.2.15';
+import { createUrlCacheManager } from './src/audio/url-cache-manager.js?v=1.2.15';
+import { suppressBrowserMediaSession, restoreBrowserMediaSession } from './src/audio/audio-deck.js?v=1.2.15';
+import { createPlaybackEngine } from './src/audio/playback-engine.js?v=1.2.15';
 
-import { createFloorHistoryService } from './src/domain/floor-history.js?v=1.1.1';
-import { createPlotDirectorService } from './src/domain/plot-director.js?v=1.1.1';
-import { createLibraryService } from './src/domain/library-service.js?v=1.1.1';
-import { createCardBundleService } from './src/domain/card-bundle-service.js?v=1.1.1';
-import { createMusicPackService } from './src/domain/music-pack-service.js?v=1.1.1';
+import { createFloorHistoryService } from './src/domain/floor-history.js?v=1.2.15';
+import { createPlotDirectorService } from './src/domain/plot-director.js?v=1.2.15';
+import { createLibraryService } from './src/domain/library-service.js?v=1.2.15';
+import { createCardBundleService } from './src/domain/card-bundle-service.js?v=1.2.15';
+import { createMusicPackService } from './src/domain/music-pack-service.js?v=1.2.15';
 
 import {
   getSTContext,
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName,
   collectAliveCharKeySet,
+  collectExactAliveAvatarCharKeySet,
   getExtensionConfig,
-  saveExtensionConfig
-} from './src/integrations/st-context.js?v=1.1.1';
-import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=1.1.1';
-import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=1.1.1';
-import { createQrHelperBridge, purgeTavernHelperQrBridgeScriptStatic } from './src/integrations/qr-helper-bridge.js?v=1.1.1';
+  saveExtensionConfig,
+  isDisabledByHostExtensionsManager,
+  isExtensionEffectivelyEnabled
+} from './src/integrations/st-context.js?v=1.2.15';
+import { createStEventsBridge } from './src/integrations/st-events-bridge.js?v=1.2.15';
+import { createChatChipDecorator } from './src/integrations/chat-chip-decorator.js?v=1.2.15';
+import {
+  createQrHelperBridge,
+  purgeTavernHelperQrBridgeScriptStatic,
+  primeTavernHelperButtonShimEarly
+} from './src/integrations/qr-helper-bridge.js?v=1.2.15';
 import {
   syncWandMenuButtonVisibility,
   mountExtensionPanelAndWandMenu
-} from './src/integrations/ext-panel-wand.js?v=1.1.1';
-import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=1.1.1';
+} from './src/integrations/ext-panel-wand.js?v=1.2.15';
+import { createExtensionUpdater } from './src/integrations/extension-updater.js?v=1.2.15';
 
-import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=1.1.1';
-import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=1.1.1';
+import { THEME_PALETTES } from './src/ui/theme/palettes.js?v=1.2.15';
+import { createShadowUiShell } from './src/ui/shell/shadow-host.js?v=1.2.15';
 
 const SCRIPT_META_URL = typeof import.meta !== 'undefined' && import.meta.url ? import.meta.url : '';
 
@@ -108,6 +115,15 @@ export function createHostController(envOverrides = {}) {
     onRemoteLibraryPulled: async () => {
       if (isDestroyed || !libraryServiceRef) return;
       await libraryServiceRef.reloadViewTracks();
+      const curAfterPull = store.getState().currentTrack;
+      if (
+        curAfterPull &&
+        curAfterPull.id &&
+        playbackEngineRef &&
+        !(store.getState().allTracksCache || []).some((t) => t && t.id === curAfterPull.id)
+      ) {
+        await playbackEngineRef.handleActiveTracksDeleted(new Set([curAfterPull.id]));
+      }
       if (uiShellRef && !isDestroyed) {
         uiShellRef.refreshUI({ skipIfFormActive: true });
       }
@@ -185,16 +201,21 @@ export function createHostController(envOverrides = {}) {
     store,
     trackRepo,
     folderRepo,
+    settingsRepo,
     diskStore,
     urlCacheManager,
     audioFetcher,
     notify,
     resolveLiveCharCardDisplayName,
     collectAliveCharKeySet,
+    collectExactAliveAvatarCharKeySet,
     getCurrentCharacterInfo,
     onSyncAiDirectorPrompt: (pool) => plotDirectorRef.syncAiDirectorPrompt(pool),
     onPlayTrack: (track, reason, opts) => playbackEngineRef.playTrack(track, reason, opts),
-    onHandleActiveTracksDeleted: (deletedIdsSet) => playbackEngineRef.handleActiveTracksDeleted(deletedIdsSet),
+    onHandleActiveTracksDeleted: (deletedIdsSet, opts) =>
+      playbackEngineRef.handleActiveTracksDeleted(deletedIdsSet, opts),
+    onSyncCardBundleAfterTracksDeleted: (deletedTracks) =>
+      cardBundleServiceRef ? cardBundleServiceRef.syncRemoveDeletedTracksFromCard(deletedTracks) : Promise.resolve(false),
     onEvictMemoryBuffer: (trackId, urls) => playbackEngineRef.evictWebAudioCacheForTrackOrUrls(trackId, urls),
     onPrefetchUrlTracks: (tracks) => playbackEngineRef.prefetchImportedUrlTracks(tracks),
     onImportJsonMusicPackFile: (file, mode) => musicPackServiceRef.importMusicPackFile(file, mode),
@@ -369,7 +390,25 @@ export function createHostController(envOverrides = {}) {
       syncWandMenuQuickButton();
     },
     onDecorateChatTags: () => chatChipDecoratorRef.decorateChatMessageTags(),
-    onAppReadySignal: () => serverLibrarySync.rescueAndPushPendingLocalBlobs()
+    onAppReadySignal: () => serverLibrarySync.rescueAndPushPendingLocalBlobs(),
+    onCheckHostExtensionEnabled: () => {
+      const metaUrl = envOverrides.scriptMetaUrl || SCRIPT_META_URL;
+      if (!isExtensionEffectivelyEnabled(metaUrl)) {
+        if (activeController && activeController.__internal && activeController.__internal.store === store) {
+          activeController = null;
+          const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
+          if (win) {
+            win.__ST_APPLE_MIAO_BGM_EXT__ = null;
+            win.__ST_APPLE_CANDY_BGM_EXT__ = null;
+          }
+        }
+        syncWandMenuButtonVisibility(false);
+        destroy();
+        restoreBrowserMediaSession();
+        return false;
+      }
+      return true;
+    }
   });
 
   // Layer 5: Hermetic Shadow DOM UI Shell
@@ -443,8 +482,13 @@ export function createHostController(envOverrides = {}) {
     qrHelperBridgeRef.mount();
     bindCrossBrowserVisibilitySync();
 
-    // 启动/刷新自动播放严格独立于悬浮窗开关（showFloatingOrb 关闭时同样照常自播与首触无感接力）
-    if (store.getState().settings.autoPlayOnStartup !== false) {
+    // 启动/刷新自动播放严格独立于悬浮窗开关，但若标签页在后台恢复或浏览器/酒馆 #preloader 尚未加载渲染出界面，绝不提前抢先唤醒音频
+    const bootDoc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
+    const bootLoadingUiNow =
+      stEventsBridgeRef && typeof stEventsBridgeRef.isHostBootStillLoadingUi === 'function'
+        ? stEventsBridgeRef.isHostBootStillLoadingUi()
+        : false;
+    if (store.getState().settings.autoPlayOnStartup !== false && !(bootDoc && bootDoc.hidden) && !bootLoadingUiNow) {
       playbackEngineRef.tryResumeSharedAudioContext();
     }
 
@@ -492,6 +536,9 @@ export function createHostController(envOverrides = {}) {
   function destroy() {
     if (isDestroyed) return;
     isDestroyed = true;
+    if (activeController && activeController.__internal && activeController.__internal.store === store) {
+      activeController = null;
+    }
 
     while (bgMaintenanceTimers.length > 0) {
       clearTimeout(bgMaintenanceTimers.pop());
@@ -571,12 +618,17 @@ export async function setExtensionEnabled(nextEnabled) {
   cfg.enabled = Boolean(nextEnabled);
   saveExtensionConfig();
 
+  const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
+  const cb = doc && typeof doc.getElementById === 'function' ? doc.getElementById('st_apple_candy_enabled_cb') : null;
+  if (cb) cb.checked = Boolean(cfg.enabled);
+
   const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
-  if (!cfg.enabled) {
+  const effectivelyEnabled = Boolean(cfg.enabled && !isDisabledByHostExtensionsManager(SCRIPT_META_URL));
+  if (!effectivelyEnabled) {
     syncWandMenuButtonVisibility(false);
   }
 
-  if (cfg.enabled) {
+  if (effectivelyEnabled) {
     if (!activeController) {
       activeController = createHostController();
       if (win) {
@@ -589,10 +641,12 @@ export async function setExtensionEnabled(nextEnabled) {
     if (activeController) {
       activeController.destroy();
       activeController = null;
-    } else {
-      purgeTavernHelperQrBridgeScriptStatic();
     }
+    purgeTavernHelperQrBridgeScriptStatic();
     if (win) {
+      if (win.__ST_APPLE_MIAO_BGM_EXT__ && typeof win.__ST_APPLE_MIAO_BGM_EXT__.destroy === 'function') {
+        try { win.__ST_APPLE_MIAO_BGM_EXT__.destroy(); } catch (_) {}
+      }
       win.__ST_APPLE_MIAO_BGM_EXT__ = null;
       win.__ST_APPLE_CANDY_BGM_EXT__ = null;
     }
@@ -629,16 +683,15 @@ export async function bootExtension() {
   mountHostExtensionDrawer();
   setTimeout(mountHostExtensionDrawer, 800);
 
-  const cfg = getExtensionConfig();
-  if (cfg.enabled !== false) {
+  purgeTavernHelperQrBridgeScriptStatic();
+  if (isExtensionEffectivelyEnabled(SCRIPT_META_URL)) {
+    primeTavernHelperButtonShimEarly();
     activeController = createHostController();
     if (win) {
       win.__ST_APPLE_MIAO_BGM_EXT__ = activeController;
       win.__ST_APPLE_CANDY_BGM_EXT__ = activeController;
     }
     await activeController.init();
-  } else {
-    purgeTavernHelperQrBridgeScriptStatic();
   }
   return activeController;
 }

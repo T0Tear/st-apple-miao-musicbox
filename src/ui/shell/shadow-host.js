@@ -25,7 +25,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.1.1';
+} from '../../core/constants.js?v=1.2.15';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -33,49 +33,50 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.1.1';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.1.1';
+} from '../../core/utils.js?v=1.2.15';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.2.15';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
+  isBrowserCachedUrlTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.1.1';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.1.1';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.1.1';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.1.1';
+} from '../../storage/tavern-disk-store.js?v=1.2.15';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.15';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.2.15';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.2.15';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.1.1';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.1.1';
+} from '../../integrations/st-context.js?v=1.2.15';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.2.15';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.1.1';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.1.1';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.1.1';
+} from '../theme/theme-sync.js?v=1.2.15';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.2.15';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.2.15';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.1.1';
-import { syncSubModalDom } from '../primitives/modal-manager.js?v=1.1.1';
+} from '../primitives/controls.js?v=1.2.15';
+import { syncSubModalDom, refreshOnboardingDashedLines } from '../primitives/modal-manager.js?v=1.2.15';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.1.1';
+} from './floating-orb.js?v=1.2.15';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.1.1';
+} from './mini-bar.js?v=1.2.15';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -83,23 +84,22 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.1.1';
+} from './modal-chrome.js?v=1.2.15';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace,
   syncUrlLoadingPillsInDom
-} from '../views/library-view.js?v=1.1.1';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.1.1';
+} from '../views/library-view.js?v=1.2.15';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.2.15';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
   buildGlobalCacheCategoryGroups,
-  computeDeleteLocalImportScopePayload,
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.1.1';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.1.1';
+} from '../views/cache-view.js?v=1.2.15';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.2.15';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -162,7 +162,9 @@ export function createShadowUiShell({
   let unsubStore = null;
   const unsubEvents = [];
   let unhookMiniOutsideTap = null;
+  let unhookHostEventShield = null;
   let vpResizeHandler = null;
+  let escKeyHandler = null;
   let focusCompactHandler = null;
   let toastHideTimer = null;
   let marqueeMeasureTimer = null;
@@ -570,9 +572,23 @@ export function createShadowUiShell({
     isRestoringBodyScroll = false;
   }
 
+  function markOnboardingDoneIfNeeded() {
+    const curSettings = store.getState().settings;
+    if (curSettings && !curSettings.onboardingDone) {
+      store.updateSettings({ onboardingDone: true }, 'settings:onboarding_done');
+      persistSettingsNow();
+    }
+  }
+
   async function resetToFactoryDefaults() {
-    await settingsRepo.savePreResetSnapshot(store.getState().settings, folderRepo);
-    const freshDefaults = sanitizePlayerSettings(buildFactoryDefaultSettings(), false);
+    const prevSettings = store.getState().settings;
+    await settingsRepo.savePreResetSnapshot(prevSettings, folderRepo);
+    const freshDefaults = sanitizePlayerSettings(
+      Object.assign(buildFactoryDefaultSettings(), {
+        onboardingDone: Boolean(prevSettings && prevSettings.onboardingDone)
+      }),
+      false
+    );
     await folderRepo.mutateFolderStateAtomic(
       (draft) => {
         draft.scopedOverridesAll = {};
@@ -653,11 +669,15 @@ export function createShadowUiShell({
     const wasClosed = !st.modalOpen;
     const nextPatch = {
       modalOpen: true,
-      miniOpen: false
+      miniOpen: false,
+      openDropdownKey: '',
+      confirmingKey: ''
     };
     if (tab) {
       nextPatch.activeTab = tab;
       if (tab === 'pack') nextPatch.inspectCharOverride = null;
+    } else if (!st.settings.onboardingDone && !st.activeSubModal) {
+      nextPatch.activeSubModal = { type: 'onboarding', step: 0 };
     }
     if (wasClosed) {
       nextPatch.folderDrawerOpen = false;
@@ -684,17 +704,24 @@ export function createShadowUiShell({
     if (wasClosed && themeWatcher && typeof themeWatcher.flushIfPending === 'function') {
       themeWatcher.flushIfPending();
     }
-    if (drifted && stEventsBridge) {
-      stEventsBridge.onCharacterOrChatChanged({
-        isStartup: !playbackEngine.hasUserManuallyStoppedSinceBoot() && !store.getState().isPlaying
-      });
-    }
     refreshUI();
 
     Promise.resolve(typeof onOpenModalSync === 'function' ? onOpenModalSync() : null)
       .catch(() => {})
+      .then(() =>
+        !drifted && stEventsBridge && typeof stEventsBridge.recheckActiveCardOnModalOpen === 'function'
+          ? stEventsBridge.recheckActiveCardOnModalOpen()
+          : null
+      )
       .then(() => libraryService.reloadViewTracks())
       .then(() => diskStore.probeAllLocalTracksAvailability(store.getState().allTracksCache))
+      .then(() =>
+        store.getState().activeTab === 'pack' &&
+        cardBundleService &&
+        typeof cardBundleService.probeActiveCharacterDiskBytes === 'function'
+          ? cardBundleService.probeActiveCharacterDiskBytes()
+          : null
+      )
       .then(() => refreshUI({ skipIfFormActive: true }))
       .catch(() => {});
 
@@ -713,6 +740,10 @@ export function createShadowUiShell({
 
   function openPrimarySurface() {
     const st = store.getState();
+    if (!st.settings.onboardingDone) {
+      openModal();
+      return;
+    }
     if (st.settings.preferMiniMode) {
       const liveMiniChar = getCurrentCharacterInfo();
       const drifted = stEventsBridge ? stEventsBridge.checkSilentCharacterDrift() : false;
@@ -774,6 +805,10 @@ export function createShadowUiShell({
     if (backdropEl) {
       backdropEl.addEventListener('click', (ev) => {
         if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-role') === 'submodal-mask') {
+          const curSub = store.getState().activeSubModal;
+          if (curSub && curSub.type === 'onboarding') {
+            return;
+          }
           store.setState({ activeSubModal: null, packModalUrlHelpOpen: false }, 'ui:close_submodal');
           refreshUI();
           return;
@@ -781,6 +816,9 @@ export function createShadowUiShell({
         if (ev.target === backdropEl && !store.getState().settings.isFullscreen) {
           saveCurrentBodyScrollPosition();
           const curSt = store.getState();
+          if (curSt.activeSubModal && curSt.activeSubModal.type === 'onboarding') {
+            markOnboardingDoneIfNeeded();
+          }
           const preferMini = Boolean(curSt.settings.preferMiniMode);
           if (preferMini) lastMiniOpenedAt = Date.now();
           store.setState({
@@ -790,7 +828,10 @@ export function createShadowUiShell({
             cacheGlobalStorageFilter: '__ALL__',
             confirmingKey: '',
             openDropdownKey: '',
-            activeSubModal: curSt.activeSubModal && curSt.activeSubModal.type === 'delete_local' ? null : curSt.activeSubModal
+            activeSubModal:
+              curSt.activeSubModal && (curSt.activeSubModal.type === 'delete_local' || curSt.activeSubModal.type === 'onboarding')
+                ? null
+                : curSt.activeSubModal
           }, 'ui:backdrop_close');
           refreshUI();
         }
@@ -921,6 +962,9 @@ export function createShadowUiShell({
 
       if (act === 'close-modal') {
         saveCurrentBodyScrollPosition();
+        if (st.activeSubModal && st.activeSubModal.type === 'onboarding') {
+          markOnboardingDoneIfNeeded();
+        }
         const preferMini = Boolean(st.settings.preferMiniMode);
         if (preferMini) lastMiniOpenedAt = Date.now();
         store.setState({
@@ -930,7 +974,10 @@ export function createShadowUiShell({
           cacheGlobalStorageFilter: '__ALL__',
           confirmingKey: '',
           openDropdownKey: '',
-          activeSubModal: st.activeSubModal && st.activeSubModal.type === 'delete_local' ? null : st.activeSubModal
+          activeSubModal:
+            st.activeSubModal && (st.activeSubModal.type === 'delete_local' || st.activeSubModal.type === 'onboarding')
+              ? null
+              : st.activeSubModal
         }, 'ui:close_modal');
         refreshUI();
       } else if (act === 'close-mini') {
@@ -1172,6 +1219,9 @@ export function createShadowUiShell({
             store.setState({ currentChar: latestChar }, 'ui:sync_pack_char');
           }
           await libraryService.reloadViewTracks();
+          if (cardBundleService && typeof cardBundleService.probeActiveCharacterDiskBytes === 'function') {
+            await cardBundleService.probeActiveCharacterDiskBytes();
+          }
           refreshUI({ skipIfFormActive: true });
         } else if (nextTab === 'plot' && st.settings.autoCheckExtUpdate && !st.extUpdateStatus.checking) {
           if (!st.extUpdateStatus.checkedAt || Date.now() - st.extUpdateStatus.checkedAt > 600000) {
@@ -1537,6 +1587,7 @@ export function createShadowUiShell({
               urlDrawerOpen: nextOpen,
               urlGuideOpen: false,
               urlNewFolderOpen: false,
+              urlImportFailures: [],
               openDropdownKey: ''
             },
             nextOpen
@@ -1560,23 +1611,28 @@ export function createShadowUiShell({
         store.setState({
           urlDrawerOpen: false,
           urlGuideOpen: false,
-          urlNewFolderOpen: false
+          urlNewFolderOpen: false,
+          urlImportFailures: []
         }, 'ui:close_url_drawer');
         refreshUI({ forceFullBody: true });
       } else if (act === 'confirm-add-url') {
         await withAsyncActionLock(asyncLocks, 'add-url', async () => {
           captureOpenDraftInputs();
           const cur = store.getState();
-          const addedCount = await libraryService.addExternalUrlTracks(cur.urlDraftText, cur.urlDraftTitle, cur.urlDraftMood, { fromUiImport: true });
-          if (addedCount > 0) {
-            const uTitle = uiRoot.querySelector('[data-role="url-draft-title"]');
-            if (uTitle) uTitle.value = '';
-            const uText = uiRoot.querySelector('[data-role="url-draft-text"]');
-            if (uText) uText.value = '';
-          }
-          refreshUI({ skipDraftCapture: addedCount > 0, forceFullBody: true });
+          await libraryService.addExternalUrlTracks(cur.urlDraftText, cur.urlDraftTitle, cur.urlDraftMood, { fromUiImport: true });
+          const afterSt = store.getState();
+          const uTitle = uiRoot.querySelector('[data-role="url-draft-title"]');
+          if (uTitle) uTitle.value = afterSt.urlDraftTitle || '';
+          const uText = uiRoot.querySelector('[data-role="url-draft-text"]');
+          if (uText) uText.value = afterSt.urlDraftText || '';
+          refreshUI({ skipDraftCapture: true, forceFullBody: true });
         });
       } else if (act === 'import-audio') {
+        const lockedImportCtx = {
+          targetScope: resolveActiveTargetScope(st),
+          viewScopeKey: st.viewScopeKey,
+          selectedFolderFilter: st.selectedFolderFilter
+        };
         lastInAppPickerAt = Date.now();
         playbackEngine.markInAppFilePickerOpened();
         playbackEngine.tryResumeSharedAudioContext();
@@ -1585,7 +1641,7 @@ export function createShadowUiShell({
         if (activeDeck) activeDeck.unlockChannels();
         if (standbyDeck) standbyDeck.unlockChannels();
         triggerLocalAudioOrPackPicker(async (entries) => {
-          await libraryService.importLocalAudioFiles(entries);
+          await libraryService.importLocalAudioFiles(entries, lockedImportCtx);
           refreshUI({ forceFullBody: true });
         });
       } else if (act === 'clear-search') {
@@ -1710,6 +1766,10 @@ export function createShadowUiShell({
         }
       } else if (act === 'replace-edit-local-file') {
         if (!id) return;
+        if (st.activeSubModal && st.activeSubModal.type === 'play_fail_diag') {
+          store.setState({ activeSubModal: null }, 'ui:close_diag_before_relink');
+          syncSubModalDom(modalEl, store.getState());
+        }
         lastInAppPickerAt = Date.now();
         playbackEngine.markInAppFilePickerOpened();
         triggerLocalAudioOrPackPicker(async (entries) => {
@@ -1775,28 +1835,12 @@ export function createShadowUiShell({
         } else {
           await playbackEngine.playTrack(trk, '手动点播', {
             forceReplay: true,
+            interactiveUiTap: true,
             _forceFreshLoad: Boolean(isTrueLocalOriginalLinkTrack(trk) && !getPackTavernDiskPath(trk))
           });
-        }
-      } else if (act === 'collect-to-global') {
-        if (id) {
-          await withAsyncActionLock(asyncLocks, `fav:${id}`, async () => {
-            await libraryService.collectCharacterTrackToGlobal(id);
-            refreshUI();
-          });
-        }
-      } else if (act === 'warn-no-char-for-add') {
-        notify('请先打开一张单人角色卡的聊天窗口，再将全局歌曲加入该角色音乐', 'warning');
-      } else if (act === 'add-global-track-to-char') {
-        const targetFid = actEl.getAttribute('data-fid') || 'default';
-        store.setState({ openDropdownKey: '' }, 'ui:close_add_char_dd');
-        if (id) {
-          await withAsyncActionLock(asyncLocks, `addchar:${id}`, async () => {
-            await libraryService.addGlobalTrackToCharacter(id, targetFid);
-            refreshUI({ forceFullBody: true });
-          });
-        } else {
-          refreshUI();
+          if (store.getState().modalOpen) {
+            syncSubModalDom(modalEl, store.getState());
+          }
         }
       } else if (act === 'set-default') {
         if (id) {
@@ -1916,12 +1960,6 @@ export function createShadowUiShell({
         });
         store.setState({ expandedCacheGroups: nextExp }, 'ui:toggle_all_glb_cache');
         refreshUI({ forceFullBody: true });
-      } else if (act === 'purge-single-offline-only') {
-        if (Date.now() - st.confirmingAt < 180) return;
-        store.setState({ confirmingKey: '' }, 'ui:purge_single');
-        await libraryService.deleteSingleTrackAndCache(id, true);
-        refreshUI({ forceFullBody: true });
-        notify('已清理该外链歌曲的浏览器缓存（歌曲链接已保留）', 'success');
       } else if (act === 'cache-rebind-orphan-char') {
         if (Date.now() - st.confirmingAt < 180) return;
         const ckey = actEl.getAttribute('data-ckey') || '';
@@ -1938,36 +1976,17 @@ export function createShadowUiShell({
           await libraryService.purgeDeletedCharacterCardsData(ckey, true);
           refreshUI({ forceFullBody: true });
         }
-      } else if (act === 'ask-clear-cache-group') {
+      } else if (act === 'exec-clear-cache-group') {
         const clearKind = actEl.getAttribute('data-clear-kind') || 'global_cat';
         const ckey = actEl.getAttribute('data-ckey') || '';
         const fid = actEl.getAttribute('data-fid') || '';
-        const glabel = actEl.getAttribute('data-glabel') || '当前分组';
-        const ccount = Number(actEl.getAttribute('data-ccount')) || 0;
-        const cbytes = Number(actEl.getAttribute('data-cbytes')) || 0;
-        store.setState({
-          confirmingKey: '',
-          activeSubModal: {
-            type: 'clear_url_cache_confirm',
-            clearKind,
-            targetKey: clearKind === 'role_char' ? ckey : fid,
-            targetLabel: glabel,
-            cachedCount: ccount,
-            cachedBytes: cbytes
-          }
-        }, 'ui:ask_clear_cache_group');
-        syncSubModalDom(modalEl, store.getState());
-      } else if (act === 'confirm-exec-clear-cache-group') {
-        const curModal = store.getState().activeSubModal;
-        store.setState({ activeSubModal: null, confirmingKey: '' }, 'ui:exec_clear_cache_group');
-        if (curModal && curModal.type === 'clear_url_cache_confirm' && curModal.targetKey) {
-          if (curModal.clearKind === 'role_char') {
-            await libraryService.clearCharacterMusicCache(curModal.targetKey);
-          } else {
-            await libraryService.clearGlobalCategoryMusicCache(curModal.targetKey, (m) =>
-              plotDirector.getFolderMetaByIdForScope(m, '__GLOBAL__')
-            );
-          }
+        store.setState({ confirmingKey: '' }, 'ui:exec_clear_cache_group_direct');
+        if (clearKind === 'role_char' && ckey) {
+          await libraryService.clearCharacterMusicCache(ckey);
+        } else if (fid) {
+          await libraryService.clearGlobalCategoryMusicCache(fid, (m) =>
+            plotDirector.getFolderMetaByIdForScope(m, '__GLOBAL__')
+          );
         }
         refreshUI({ forceFullBody: true });
       } else if (act === 'clear-url-caches-only') {
@@ -1975,69 +1994,90 @@ export function createShadowUiShell({
         store.setState({ confirmingKey: '' }, 'ui:clear_all_url_cache');
         await libraryService.clearOnlyUrlOfflineCaches();
         refreshUI({ forceFullBody: true });
-      } else if (act === 'ask-delete-local-import') {
-        const delScope = actEl.getAttribute('data-del-scope') || 'overview';
-        const targetCharKey = actEl.getAttribute('data-ckey') || '';
-        const targetFolderId = actEl.getAttribute('data-fid') || '';
-        const allTracksNow = await trackRepo.getAllTracks();
-        const payload = computeDeleteLocalImportScopePayload({
-          delScope,
-          targetCharKey,
-          targetFolderId,
-          allTracksNow,
-          state: store.getState(),
-          diskStore,
-          plotDirector
-        });
-        if (payload.count === 0) {
-          notify('当前范围内暂无可删除的本地导入曲目', 'info');
-          return;
+      } else if (act === 'clear-cache-url-track') {
+        store.setState({ confirmingKey: '' }, 'ui:clear_cache_url_track');
+        if (id) {
+          const targetTrk =
+            (st.allTracksCache || []).find((t) => t && t.id === id) ||
+            (st.tracks || []).find((t) => t && t.id === id);
+          const trkTitle = (targetTrk && targetTrk.title) || '该歌曲';
+          const hadUrlCache = Boolean(targetTrk && isBrowserCachedUrlTrack(targetTrk));
+          await libraryService.deleteSingleTrackAndCache(id, true);
+          refreshUI({ forceFullBody: true });
+          notify(
+            hadUrlCache
+              ? `🧹 已清除「${trkTitle}」的 URL 缓存（歌曲链接已保留）`
+              : `「${trkTitle}」当前暂无已占用的 URL 缓存（如需从曲库删歌请点 🛠️）`,
+            hadUrlCache ? 'success' : 'info'
+          );
         }
+      } else if (act === 'ask-delete-cache-local-track') {
+        const targetTrk =
+          (st.allTracksCache || []).find((t) => t && t.id === id) ||
+          (st.tracks || []).find((t) => t && t.id === id);
+        if (!targetTrk) return;
         store.setState({
+          confirmingKey: '',
           activeSubModal: {
             type: 'delete_local',
-            step: 1,
-            scopeLabel: payload.scopeLabel,
-            trackIds: payload.trackIds,
-            count: payload.count,
-            totalBytes: payload.totalBytes
+            trackId: targetTrk.id,
+            trackTitle: targetTrk.title || '未命名曲目',
+            totalBytes: Number(targetTrk.size) || 0
           }
-        }, 'ui:ask_delete_local');
+        }, 'ui:ask_delete_local_single');
         syncSubModalDom(modalEl, store.getState());
-      } else if (act === 'confirm-delete-local-step1') {
-        const curModal = store.getState().activeSubModal;
-        if (!curModal || curModal.type !== 'delete_local') return;
-        store.setState({
-          activeSubModal: Object.assign({}, curModal, { step: 2 })
-        }, 'ui:delete_local_step2');
-        syncSubModalDom(modalEl, store.getState());
-      } else if (act === 'execute-delete-local-step2') {
+      } else if (act === 'execute-delete-cache-local-track') {
         await withAsyncActionLock(asyncLocks, 'exec-del-local', async () => {
           const curModal = store.getState().activeSubModal;
           store.setState({ activeSubModal: null }, 'ui:exec_delete_local');
-          if (curModal && curModal.type === 'delete_local' && Array.isArray(curModal.trackIds)) {
-            await libraryService.executeBatchDeleteLocalImportTracks(curModal.trackIds);
+          if (curModal && curModal.type === 'delete_local' && curModal.trackId) {
+            await libraryService.deleteSingleTrackAndCache(curModal.trackId, false);
+            notify(`🗑️ 已删除「${curModal.trackTitle || '该歌曲'}」并清理酒馆目录对应文件`, 'info');
           }
           refreshUI({ forceFullBody: true });
         });
-      } else if (act === 'approve-card-pack' || act === 'approve-card-pack-local') {
-        const modeAct = act === 'approve-card-pack-local' ? 'local_only' : 'approve';
+      } else if (act === 'toggle-card-confirm-never-ask') {
+        store.setState({ cardConfirmDontAskAgain: !st.cardConfirmDontAskAgain }, 'ui:toggle_card_never_ask');
+        refreshUI({ forceFullBody: true });
+      } else if (act === 'approve-card-pack' || act === 'approve-card-risky-urls') {
+        const modeAct = act === 'approve-card-risky-urls' ? 'approve_with_risky' : 'approve';
+        const wantNeverAskFuture = Boolean(st.cardConfirmDontAskAgain);
+        if (wantNeverAskFuture) {
+          store.updateSettings({ requireFirstCardUrlConfirm: false }, 'settings:card_confirm_opt_out');
+          await persistSettingsNow();
+        }
         const activeDeck = playbackEngine.getActiveDeck();
         const standbyDeck = playbackEngine.getStandbyDeck();
         if (activeDeck) activeDeck.unlockChannels();
         if (standbyDeck) standbyDeck.unlockChannels();
         const res = await cardBundleService.checkAndUnpackEmbedded(st.currentChar, { action: modeAct });
-        store.setState({
-          pendingCardPackConsent: (res && res.consentState) || null,
-          viewScopeKey: null,
-          activePlayScopeKey: null
-        }, 'ui:card_pack_approved');
+        const nextConsent = (res && res.consentState) || null;
+        let subModalPatch =
+          st.activeSubModal && st.activeSubModal.type === 'card_anomaly_prompt' ? { activeSubModal: null } : {};
+        if (nextConsent && (nextConsent.status === 'risky_confirm' || nextConsent.status === 'blocked_notice')) {
+          subModalPatch = {
+            modalOpen: true,
+            activeSubModal: Object.assign({ type: 'card_anomaly_prompt' }, nextConsent)
+          };
+        }
+        store.setState(
+          Object.assign(
+            {
+              pendingCardPackConsent: nextConsent,
+              cardConfirmDontAskAgain: false,
+              viewScopeKey: null,
+              activePlayScopeKey: null
+            },
+            subModalPatch
+          ),
+          'ui:card_pack_approved'
+        );
         await libraryService.reloadViewTracks();
         const pool = await libraryService.getEffectiveBgmPool();
         plotDirector.syncAiDirectorPrompt(pool);
         refreshUI({ forceFullBody: true });
-        if (modeAct === 'local_only') {
-          notify('💾 已仅载入随卡本地音频（外链已全部跳过，零外部网络请求）', 'success');
+        if (wantNeverAskFuture) {
+          notify('已载入配乐，以后新角色卡将自动载入（可在设置恢复提示）', 'success');
         }
         const primaryCands = await libraryService.getCharacterPrimaryOrFallbackTracks();
         const curNow = store.getState();
@@ -2048,19 +2088,29 @@ export function createShadowUiShell({
           const def = primaryCands.find((t) => t.isDefault) || primaryCands[0];
           await playbackEngine.playTrack(def, modeAct === 'local_only' ? '载入随卡本地配乐' : '授权载入随卡配乐');
         }
+      } else if (act === 'dismiss-card-anomaly') {
+        const res = await cardBundleService.checkAndUnpackEmbedded(st.currentChar, { action: 'dismiss_anomaly' });
+        const clearAnomalyModal =
+          st.activeSubModal && st.activeSubModal.type === 'card_anomaly_prompt' ? { activeSubModal: null } : {};
+        store.setState(
+          Object.assign({ pendingCardPackConsent: (res && res.consentState) || null, cardConfirmDontAskAgain: false }, clearAnomalyModal),
+          'ui:card_anomaly_dismissed'
+        );
+        refreshUI({ forceFullBody: true });
       } else if (act === 'reject-card-pack') {
         const prevStatus = st.pendingCardPackConsent && st.pendingCardPackConsent.status;
         const res = await cardBundleService.checkAndUnpackEmbedded(st.currentChar, { action: 'reject' });
-        store.setState({ pendingCardPackConsent: (res && res.consentState) || null }, 'ui:card_pack_rejected');
+        const clearAnomalyModal =
+          st.activeSubModal && st.activeSubModal.type === 'card_anomaly_prompt' ? { activeSubModal: null } : {};
+        store.setState(
+          Object.assign({ pendingCardPackConsent: (res && res.consentState) || null, cardConfirmDontAskAgain: false }, clearAnomalyModal),
+          'ui:card_pack_rejected'
+        );
         refreshUI({ forceFullBody: true });
-        if (prevStatus !== 'all_blocked') {
-          notify('🚫 已拒绝此角色卡的外链配乐（未发出任何外部网络请求）', 'info');
+        if (prevStatus !== 'all_blocked' && prevStatus !== 'blocked_notice') {
+          notify('已拒绝载入此角色卡的随卡配乐', 'info');
         }
-      } else if (act === 'bundle-card') {
-        await withAsyncActionLock(asyncLocks, 'bundle-card', async () => {
-          await cardBundleService.bundleIntoCharacterCard();
-          refreshUI({ forceFullBody: true });
-        });
+
       } else if (act === 'bundle-export-trigger') {
         if (st.exportingCard) return;
         const prefFmt = st.settings.defaultCardExportFormat || 'ask';
@@ -2164,10 +2214,20 @@ export function createShadowUiShell({
           const refreshed = await cardBundleService.inspectLocalTracksForExportPrompt(nextList);
           const curSub = store.getState().activeSubModal;
           if (curSub && curSub.type === 'local_embed') {
+            const refreshedEstBytes =
+              typeof cardBundleService.estimateExportOutputBytes === 'function'
+                ? await cardBundleService.estimateExportOutputBytes({
+                    kind: curSub.kind || 'card_bundle_and_export',
+                    formatChoice: curSub.formatChoice || 'png',
+                    trackList: nextList,
+                    localCheck: refreshed
+                  })
+                : 0;
             store.setState({
               activeSubModal: Object.assign({}, curSub, {
                 items: refreshed.items,
                 totalBytes: refreshed.totalBytes,
+                estimatedExportBytes: refreshedEstBytes || curSub.estimatedExportBytes,
                 unreadableCount: refreshed.unreadableCount
               })
             }, 'ui:relinked_embed_refresh');
@@ -2178,13 +2238,70 @@ export function createShadowUiShell({
           else notify('未匹配到同名的待关联本地歌曲，请确认所选文件名与曲目一致', 'warning');
         });
       } else if (act === 'close-submodal') {
+        if (st.activeSubModal && st.activeSubModal.type === 'onboarding') {
+          markOnboardingDoneIfNeeded();
+        }
         store.setState({ activeSubModal: null, packModalUrlHelpOpen: false }, 'ui:close_submodal');
+        syncSubModalDom(modalEl, store.getState());
+      } else if (act === 'open-onboarding-guide') {
+        store.setState({ activeSubModal: { type: 'onboarding', step: 0 } }, 'ui:open_onboarding');
+        syncSubModalDom(modalEl, store.getState());
+      } else if (act === 'onboarding-step' || act === 'onboarding-prev' || act === 'onboarding-next') {
+        const curStep =
+          st.activeSubModal && st.activeSubModal.type === 'onboarding'
+            ? Math.max(0, Math.min(4, Math.floor(Number(st.activeSubModal.step) || 0)))
+            : 0;
+        let nextStep = curStep;
+        if (act === 'onboarding-step') {
+          nextStep = Math.max(0, Math.min(4, Math.floor(Number(actEl.getAttribute('data-step')) || 0)));
+        } else if (act === 'onboarding-prev') {
+          nextStep = Math.max(0, curStep - 1);
+        } else {
+          nextStep = Math.min(4, curStep + 1);
+        }
+        store.setState({ activeSubModal: { type: 'onboarding', step: nextStep } }, 'ui:onboarding_step');
+        syncSubModalDom(modalEl, store.getState());
+        const obCard = modalEl ? modalEl.querySelector('.submodal-card.ob-card') : null;
+        if (obCard) obCard.scrollTop = 0;
+      } else if (act === 'onboarding-finish') {
+        markOnboardingDoneIfNeeded();
+        store.setState({ activeSubModal: null }, 'ui:onboarding_finish');
         syncSubModalDom(modalEl, store.getState());
       } else if (act === 'clear-bundle') {
         if (Date.now() - st.confirmingAt < 180) return;
         store.setState({ confirmingKey: '' }, 'ui:clear_bundle');
         await cardBundleService.clearBundledCardData();
         refreshUI({ forceFullBody: true });
+      } else if (act === 'toggle-bundled-cards-panel') {
+        const nextOpen = !st.bundledCardsPanelOpen;
+        store.setState({ bundledCardsPanelOpen: nextOpen, confirmingKey: '' }, 'ui:toggle_bundled_cards_panel');
+        refreshUI({ forceFullBody: true });
+        if (nextOpen && cardBundleService && typeof cardBundleService.scanAllBundledCharacterCards === 'function') {
+          await cardBundleService.scanAllBundledCharacterCards({ forceRefresh: false });
+          refreshUI({ skipIfFormActive: true });
+        }
+      } else if (act === 'rescan-bundled-cards') {
+        store.setState({ confirmingKey: '' }, 'ui:rescan_bundled_cards');
+        if (cardBundleService && typeof cardBundleService.scanAllBundledCharacterCards === 'function') {
+          await cardBundleService.scanAllBundledCharacterCards({ forceRefresh: true });
+          refreshUI({ forceFullBody: true });
+        }
+      } else if (act === 'clear-target-card-bundle') {
+        if (Date.now() - st.confirmingAt < 180) return;
+        const targetAvatar = actEl.getAttribute('data-avatar') || '';
+        const targetName = actEl.getAttribute('data-cname') || '';
+        store.setState({ confirmingKey: '' }, 'ui:clear_target_card_bundle');
+        if (targetAvatar && cardBundleService && typeof cardBundleService.clearTargetCharacterBundledData === 'function') {
+          await cardBundleService.clearTargetCharacterBundledData(targetAvatar, targetName);
+          refreshUI({ forceFullBody: true });
+        }
+      } else if (act === 'clear-all-bundled-cards') {
+        if (Date.now() - st.confirmingAt < 180) return;
+        store.setState({ confirmingKey: '' }, 'ui:clear_all_bundled_cards');
+        if (cardBundleService && typeof cardBundleService.clearAllScannedBundledCards === 'function') {
+          await cardBundleService.clearAllScannedBundledCards();
+          refreshUI({ forceFullBody: true });
+        }
       } else if (act === 'toggle-qr-custom-btn') {
         const qAct = actEl.getAttribute('data-qact') || '';
         if (!qAct || !QR_CUSTOM_ACTION_CATALOG.some((c) => c.act === qAct)) return;
@@ -2290,6 +2407,50 @@ export function createShadowUiShell({
     ]);
     shadow.appendChild(uiRoot);
 
+    // 【宿主抽屉防误退隔离护盾】
+    // 在 Shadow Root 与 Host 边界的冒泡阶段彻底吞掉所有指针/触摸/鼠标/点击事件（内部 uiRoot 委托先执行完毕，顶层 window/document 捕获阶段首触解锁也不受影响），
+    // 彻底杜绝用户拖动悬浮球、点按迷你条或操作音乐盒时事件冒泡到 <html>/<body> 触发酒馆 $('html').on('touchstart mousedown') 把已打开的「用户设置 / 背景工坊 / 扩展」界面误关掉！
+    const HOST_SHIELD_BUBBLE_EVENTS = [
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+      'pointercancel',
+      'touchstart',
+      'touchmove',
+      'touchend',
+      'touchcancel',
+      'mousedown',
+      'mouseup',
+      'click',
+      'dblclick',
+      'contextmenu'
+    ];
+    const stopBubbleLeakToHostPage = (ev) => {
+      if (ev && typeof ev.stopPropagation === 'function') {
+        ev.stopPropagation();
+      }
+    };
+    const shieldTargets = [shadow, hostEl];
+    for (let ti = 0; ti < shieldTargets.length; ti++) {
+      const tgt = shieldTargets[ti];
+      if (!tgt || typeof tgt.addEventListener !== 'function') continue;
+      for (let ei = 0; ei < HOST_SHIELD_BUBBLE_EVENTS.length; ei++) {
+        const evtName = HOST_SHIELD_BUBBLE_EVENTS[ei];
+        const opts =
+          evtName === 'touchstart' || evtName === 'touchmove' ? { passive: true } : false;
+        tgt.addEventListener(evtName, stopBubbleLeakToHostPage, opts);
+      }
+    }
+    unhookHostEventShield = () => {
+      for (let ti = 0; ti < shieldTargets.length; ti++) {
+        const tgt = shieldTargets[ti];
+        if (!tgt || typeof tgt.removeEventListener !== 'function') continue;
+        for (let ei = 0; ei < HOST_SHIELD_BUBBLE_EVENTS.length; ei++) {
+          tgt.removeEventListener(HOST_SHIELD_BUBBLE_EVENTS[ei], stopBubbleLeakToHostPage, false);
+        }
+      }
+    };
+
     bindFloatingDrag({
       handleEl: orbNodes.orbEl,
       positionTargetEl: orbNodes.orbWrapEl,
@@ -2371,7 +2532,13 @@ export function createShadowUiShell({
         if (focusCompactHandler) focusCompactHandler();
         if (store.getState().modalOpen && sizeChanged) {
           if (backdropEl) syncBackdropToViewport(backdropEl, hostEl);
-          if (modalEl) modalEl.setAttribute('style', computeModalDimensionsStyle(store.getState()));
+          if (modalEl) {
+            modalEl.setAttribute('style', computeModalDimensionsStyle(store.getState()));
+            const curSub = store.getState().activeSubModal;
+            if (curSub && curSub.type === 'onboarding') {
+              refreshOnboardingDashedLines(modalEl);
+            }
+          }
           scheduleNowTitleMarqueeSync();
         }
       };
@@ -2379,6 +2546,52 @@ export function createShadowUiShell({
       if (win.visualViewport) {
         win.visualViewport.addEventListener('resize', vpResizeHandler);
       }
+      escKeyHandler = (ev) => {
+        if (!uiRoot || isDestroyed || !ev || ev.key !== 'Escape') return;
+        const stNow = store.getState();
+        if (stNow.openDropdownKey) {
+          ev.stopPropagation();
+          closeOpenDropdownDomOnly();
+          return;
+        }
+        if (stNow.activeSubModal) {
+          ev.stopPropagation();
+          if (stNow.activeSubModal.type === 'onboarding') {
+            markOnboardingDoneIfNeeded();
+          }
+          store.setState({ activeSubModal: null, packModalUrlHelpOpen: false }, 'ui:esc_submodal');
+          syncSubModalDom(modalEl, store.getState());
+          return;
+        }
+        if (stNow.confirmingKey) {
+          ev.stopPropagation();
+          store.setState({ confirmingKey: '' }, 'ui:esc_confirm');
+          refreshUI({ forceFullBody: true });
+          return;
+        }
+        if (stNow.modalOpen) {
+          ev.stopPropagation();
+          saveCurrentBodyScrollPosition();
+          const preferMini = Boolean(stNow.settings && stNow.settings.preferMiniMode);
+          if (preferMini) lastMiniOpenedAt = Date.now();
+          store.setState({
+            modalOpen: false,
+            miniOpen: preferMini,
+            cacheRoleStorageFilter: '__ALL__',
+            cacheGlobalStorageFilter: '__ALL__',
+            confirmingKey: '',
+            openDropdownKey: ''
+          }, 'ui:esc_modal');
+          refreshUI();
+          return;
+        }
+        if (stNow.miniOpen) {
+          ev.stopPropagation();
+          store.setState({ miniOpen: false }, 'ui:esc_mini');
+          refreshUI();
+        }
+      };
+      win.addEventListener('keydown', escKeyHandler);
     }
 
     // 订阅状态与事件总线：按动作标签分层局部刷新，避免全量重绘破坏输入焦点
@@ -2397,6 +2610,13 @@ export function createShadowUiShell({
         actionTag === 'ui:edit_url_tip_dom' ||
         actionTag === 'tts_duck_factor'
       ) {
+        return;
+      }
+      if (actionTag === 'events:unpack_checked') {
+        syncFloatingWidgetsOnly();
+        if (nextState.modalOpen) {
+          refreshUI({ forceFullBody: true });
+        }
         return;
       }
       if (actionTag === 'audio:url_load_progress') {
@@ -2421,6 +2641,15 @@ export function createShadowUiShell({
           if (nextState.activeTab === 'library') {
             refreshLibraryListPartial();
           }
+          if (nextState.activeSubModal !== (_prevState && _prevState.activeSubModal)) {
+            syncSubModalDom(modalEl, nextState);
+          }
+        }
+        return;
+      }
+      if (typeof actionTag === 'string' && actionTag.startsWith('pack:scan_bundled_cards_')) {
+        if (nextState.modalOpen && nextState.activeTab === 'pack') {
+          refreshUI({ skipIfFormActive: true });
         }
         return;
       }
@@ -2485,6 +2714,10 @@ export function createShadowUiShell({
       unhookMiniOutsideTap();
       unhookMiniOutsideTap = null;
     }
+    if (unhookHostEventShield) {
+      unhookHostEventShield();
+      unhookHostEventShield = null;
+    }
 
     const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
     if (vpResizeHandler && win) {
@@ -2493,6 +2726,10 @@ export function createShadowUiShell({
         if (win.visualViewport) win.visualViewport.removeEventListener('resize', vpResizeHandler);
       } catch (_) {}
       vpResizeHandler = null;
+    }
+    if (escKeyHandler && win) {
+      try { win.removeEventListener('keydown', escKeyHandler); } catch (_) {}
+      escKeyHandler = null;
     }
     if (focusCompactHandler && uiRoot) {
       try {

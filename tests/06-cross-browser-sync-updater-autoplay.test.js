@@ -5,15 +5,15 @@ import {
   ROOT_HOST_ID,
   SERVER_LIBRARY_CATALOG_FILE,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.1.1';
-import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=1.1.1';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.1.1';
-import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=1.1.1';
-import { createHostController } from '../index.js?v=1.1.1';
+} from '../src/core/constants.js?v=1.2.15';
+import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=1.2.15';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.15';
+import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=1.2.15';
+import { createHostController } from '../index.js?v=1.2.15';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.1.1';
+} from './helpers/mock-browser-env.js?v=1.2.15';
 
 test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：模拟换新浏览器后本地导入歌曲、URL 链接、自定义分类与删歌墓碑跨端同步收敛', async () => {
   const env = installMockBrowserEnv();
@@ -1173,8 +1173,9 @@ test('v8.0.2 六项体验全面验收：启动防抢播全局歌、不可播红�
     assert.ok(reasonTagInAuthor, '作者模式下必须在歌名旁显示不可播放原因标签');
     assert.equal(reasonTagInAuthor.textContent.includes('音频损坏或格式不支持'), true);
 
-    // [验收 1] 检查设置页自动播放开关说明文案已修正准确
+    // [验收 1] 检查开启「显示功能详细说明」开关后，设置页自动播放开关说明文案已修正准确
     ctrl.openModal('plot');
+    store.updateSettings({ showDetailedHints: true });
     store.setState({ expandedSettingSecs: { playback: true } });
     uiShell.refreshUI({ forceFullBody: true });
     const plotText = sr.querySelector('[data-region="body"]').textContent;
@@ -1273,9 +1274,10 @@ test('v8.0.3 六项修复全面验收：删全局缓存后免刷新复听即时�
     const hostEl = env.document.getElementById(ROOT_HOST_ID);
     const sr = hostEl.shadowRoot;
 
-    // 1) 检查设置页：创作者自述（by 苹果糖&喵喵） & 默认 15 天文案
+    // 1) 检查设置页：创作者自述（by 苹果糖&喵喵） & 开启详细说明后的默认 15 天文案
     ctrl.openModal('plot');
-    store.setState({ expandedSettingSecs: { ext_update: true, ext_user_manual: true, playback: true } });
+    store.updateSettings({ showDetailedHints: true });
+    store.setState({ expandedSettingSecs: { ext_update: true, guide_docs: true, ext_user_manual: true, playback: true } });
     uiShell.refreshUI({ forceFullBody: true });
     const settingsBodyText = sr.querySelector('[data-region="body"]').textContent;
     assert.equal(settingsBodyText.includes('💌 创作者自述（by 苹果糖&喵喵）'), true, '创作者自述后必须带有（by 苹果糖&喵喵）');
@@ -1305,24 +1307,15 @@ test('v8.0.3 六项修复全面验收：删全局缓存后免刷新复听即时�
     sr.querySelector('[data-act="switch-cache-subtab"][data-sub="global"]').click();
     sr.querySelector('[data-act="toggle-cache-group"][data-ckey="glbcat::default"]').click();
 
-    const clearGrpBtn = sr.querySelector('.cache-clear-grp-btn[data-act="ask-clear-cache-group"]');
+    const clearGrpBtn = sr.querySelector('.cache-clear-grp-btn[data-act="exec-clear-cache-group"]');
     assert.ok(clearGrpBtn, '展开缓存分类后必须出现带垃圾桶图标的「清空」按钮');
     assert.equal(clearGrpBtn.textContent.trim(), '清空', '按钮文案应精简为垃圾桶符号 + 清空');
     assert.ok(clearGrpBtn.querySelector('svg'), '清空按钮内必须包含垃圾桶 SVG 符号');
 
-    // 点击「清空」：不能直接清空，必须弹出确认弹窗提示清空的是什么！
+    // 点击「清空」：清除缓存音乐免确认，一键立即清除该分类 URL 缓存并保留歌单！
     clearGrpBtn.click();
-    const clearConfirmModal = sr.querySelector('[data-role="clear-url-cache-confirm-modal"]');
-    assert.ok(clearConfirmModal, '点击清空后必须弹出确认弹窗');
-    assert.equal(
-      clearConfirmModal.textContent.includes('全局音乐分类「默认 / 日常」'),
-      true,
-      '确认弹窗必须明确提示即将清空的具体分类名称'
-    );
-
-    // 点击弹窗内的「确认清空」执行清理
-    clearConfirmModal.querySelector('[data-act="confirm-exec-clear-cache-group"]').click();
     await new Promise((r) => setTimeout(r, 50));
+    assert.equal(sr.querySelector('[data-role="clear-url-cache-confirm-modal"]'), null, '清除缓存音乐无需确认弹窗');
 
     const ovAfterClear = sr.querySelector('[data-role="cache-overview-compact"]').textContent;
     assert.equal(ovAfterClear.includes('已缓存 0 首'), true, '确认清空后缓存页应归零为已缓存 0 首');
@@ -1346,8 +1339,7 @@ test('v8.0.3 六项修复全面验收：删全局缓存后免刷新复听即时�
 
     // 再测：歌曲正在播放途中直接在缓存页把缓存清空，继续听 350ms 不切歌也不刷新，缓存统计同样自动实时补记回来！
     sr.querySelector('[data-act="toggle-cache-group"][data-ckey="glbcat::default"]').click();
-    sr.querySelector('.cache-clear-grp-btn[data-act="ask-clear-cache-group"]').click();
-    sr.querySelector('[data-act="confirm-exec-clear-cache-group"]').click();
+    sr.querySelector('.cache-clear-grp-btn[data-act="exec-clear-cache-group"]').click();
     await new Promise((r) => setTimeout(r, 380));
     uiShell.refreshUI({ forceFullBody: true });
     const ovWhileStillPlaying = sr.querySelector('[data-role="cache-overview-compact"]').textContent;
@@ -1448,11 +1440,11 @@ test('v8.0.4 打包导出界面升级验收：独立音乐包标题包裹符号�
     const hostEl = env.document.getElementById(ROOT_HOST_ID);
     const sr = hostEl.shadowRoot;
 
-    // 1) 验证“📦 独立音乐包备份与导入 / 导出 (.bgmpack.json)”标题左侧带有包裹符号 📦
+    // 1) 验证“📦 音乐包导入导出”精简标题左侧带有包裹符号 📦
     const packSec = sr.querySelector('[data-role="independent-pack-sec"]');
     assert.ok(packSec);
     const packSecHdText = packSec.querySelector('.sec-hd').textContent;
-    assert.equal(packSecHdText.startsWith('📦 独立音乐包备份与导入 / 导出'), true, '独立音乐包标题左侧必须带有 📦 包裹符号');
+    assert.equal(packSecHdText, '📦 音乐包导入导出', '独立音乐包标题应精简为「📦 音乐包导入导出」且保留包裹符号');
 
     // 2) 验证独立音乐包导入/导出区域的 6 个按钮中，默认有底色 (.primary) 的只有“导入到当前角色音乐”那一个
     const allSixPackBtns = Array.from(packSec.querySelectorAll('button.btn'));
@@ -1461,8 +1453,11 @@ test('v8.0.4 打包导出界面升级验收：独立音乐包标题包裹符号�
     assert.equal(primaryPackBtns.length, 1, '6 个独立音乐包按钮中只能有 1 个带主色底色');
     assert.equal(primaryPackBtns[0].getAttribute('data-act'), 'import-pack-char', '唯一带底色的按钮必须是「导入到当前角色音乐」');
 
-    // 3) 点击“📌 仅打包写入当前角色卡”触发“检测到非 URL 本地音乐”弹窗
-    sr.querySelector('[data-act="bundle-card"]').click();
+    // 3) 点击作者专区唯一打包按钮“📦 打包并导出角色卡”并选定格式后，触发“检测到非 URL 本地音乐”弹窗
+    assert.equal(sr.querySelector('[data-act="bundle-card"]'), null, '已移除冗余的“仅写入当前角色卡”按钮');
+    sr.querySelector('[data-act="bundle-export-trigger"]').click();
+    await new Promise((r) => setTimeout(r, 20));
+    sr.querySelector('[data-act="confirm-bundle-export"][data-fmt="png"]').click();
     await new Promise((r) => setTimeout(r, 40));
 
     const localModal = sr.querySelector('[data-role="local-embed-modal"]');

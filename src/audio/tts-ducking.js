@@ -166,15 +166,39 @@ export function createTtsDuckingMonitor({ store, applyVolumeToDecks, onSpeakingC
       Proto.__stBgmActiveWatcher = registerExternalMediaElement;
     }
 
-    speechPollTimer = setInterval(() => {
-      const st = store.getState();
-      if (!st.isTtsSpeaking && !(st.settings && st.settings.enableTtsDucking)) return;
-      if (st.isTtsSpeaking || isBrowserSpeechSynthSpeaking()) {
-        recomputeTtsDuckingState();
+    const startSpeechPoll = () => {
+      if (speechPollTimer || doc.hidden) return;
+      speechPollTimer = setInterval(() => {
+        if (doc.hidden) {
+          clearInterval(speechPollTimer);
+          speechPollTimer = null;
+          return;
+        }
+        const st = store.getState();
+        if (!st.isTtsSpeaking && !(st.settings && st.settings.enableTtsDucking)) return;
+        if (st.isTtsSpeaking || isBrowserSpeechSynthSpeaking()) {
+          recomputeTtsDuckingState();
+        }
+      }, 1200);
+    };
+    const stopSpeechPoll = () => {
+      if (speechPollTimer) {
+        clearInterval(speechPollTimer);
+        speechPollTimer = null;
       }
-    }, 1200);
+    };
+    const onTtsDocVis = () => {
+      if (doc.hidden) {
+        stopSpeechPoll();
+      } else {
+        startSpeechPoll();
+      }
+    };
+    doc.addEventListener('visibilitychange', onTtsDocVis);
+    startSpeechPoll();
 
     unhookFn = () => {
+      doc.removeEventListener('visibilitychange', onTtsDocVis);
       doc.removeEventListener('play', onDocPlay, true);
       doc.removeEventListener('playing', onDocPlay, true);
       if (Proto && Proto.__stBgmActiveWatcher === registerExternalMediaElement) {

@@ -11,15 +11,244 @@
  * @publicExports renderPackTabDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=1.1.1';
-import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.1.1';
-import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.1.1';
-import { el } from '../primitives/dom.js?v=1.1.1';
+import { formatBytes } from '../../core/utils.js?v=1.2.15';
+import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.15';
+import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.15';
+import { el } from '../primitives/dom.js?v=1.2.15';
 import {
   createConfirmBtn,
   createSupportedUrlGuideNode,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.1.1';
+} from '../primitives/controls.js?v=1.2.15';
+
+function renderBundledCardsScannerSection(state) {
+  const isOpen = Boolean(state.bundledCardsPanelOpen);
+  const isScanning = Boolean(state.bundledCardsScanLoading);
+  const list = Array.isArray(state.bundledCardsList) ? state.bundledCardsList : [];
+  const countBadgeText = list.length > 0 ? `（检出 ${list.length} 张）` : '';
+
+  const toggleBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: `btn${isOpen ? ' active' : ''}`,
+      style: {
+        width: '100%',
+        justifyContent: 'space-between',
+        padding: '0 11px',
+        height: '32px',
+        fontSize: '11.6px'
+      },
+      dataset: { act: 'toggle-bundled-cards-panel' }
+    },
+    [
+      el(
+        'span',
+        {
+          style: {
+            fontWeight: '600',
+            minWidth: '0',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }
+        },
+        `🗂️ 查看卡库中已写入音乐的角色卡${countBadgeText}`
+      ),
+      el('span', { style: { fontSize: '11px', opacity: '0.78', flexShrink: '0', marginLeft: '6px' } }, isOpen ? '收起 ▴' : '展开 ▾')
+    ]
+  );
+
+  if (!isOpen) {
+    return el(
+      'div',
+      {
+        style: { paddingTop: '4px' },
+        dataset: { role: 'bundled-cards-scanner-wrap' }
+      },
+      [toggleBtn]
+    );
+  }
+
+  return el(
+    'div',
+    {
+      style: { paddingTop: '4px', display: 'flex', flexDirection: 'column', gap: '6px' },
+      dataset: { role: 'bundled-cards-scanner-wrap' }
+    },
+    [
+      toggleBtn,
+      el(
+        'div',
+        {
+          className: 'edit-box',
+          style: { marginTop: '0', gap: '7px' },
+          dataset: { role: 'bundled-cards-summary-panel' }
+        },
+        [
+          el(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap'
+              }
+            },
+            [
+              el(
+                'span',
+                { style: { fontSize: '11.8px', fontWeight: '700', color: 'var(--fg)' } },
+                isScanning
+                  ? `⏳ 正在扫描角色卡库${state.bundledCardsScanProgress ? `（${state.bundledCardsScanProgress}）` : ''}…`
+                  : `📋 已写入音乐的角色卡（共 ${list.length} 张）`
+              ),
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn',
+                  style: { height: '24px', padding: '0 8px', fontSize: '11px' },
+                  dataset: { act: 'rescan-bundled-cards' },
+                  disabled: isScanning
+                },
+                isScanning ? '扫描中…' : '🔄 刷新扫描'
+              )
+            ]
+          ),
+          el(
+            'div',
+            {
+              dataset: { role: 'bundled-cards-desc' },
+              style: { fontSize: '11.2px', color: 'var(--muted)', lineHeight: '1.48' }
+            },
+            '写入歌曲会让角色卡体积变大，点「清除」可恢复卡片原本大小，不会删除曲库里的歌。'
+          ),
+          !isScanning && list.length === 0
+            ? el(
+                'div',
+                {
+                  dataset: { role: 'bundled-cards-empty' },
+                  style: {
+                    padding: '10px 8px',
+                    borderRadius: '7px',
+                    border: '1px dashed var(--border)',
+                    textAlign: 'center',
+                    fontSize: '11.4px',
+                    color: 'var(--muted)'
+                  }
+                },
+                '✨ 当前角色卡库中没有写入配乐的角色卡，所有卡片均为纯净轻量状态。'
+              )
+            : null,
+          list.length > 0
+            ? el(
+                'div',
+                {
+                  dataset: { role: 'bundled-cards-list' },
+                  style: {
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                    maxHeight: '230px',
+                    overflowY: 'auto',
+                    paddingRight: '1px'
+                  }
+                },
+                list.map((item) => {
+                  const hasHeavyLocal = Number(item.localEmbeddedCount) > 0;
+                  return el(
+                    'div',
+                    {
+                      dataset: { role: 'bundled-card-summary-item', avatar: item.avatar },
+                      style: {
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '7px 9px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--inp-bg)'
+                      }
+                    },
+                    [
+                      el('div', { style: { minWidth: '0', flex: '1', display: 'flex', flexDirection: 'column', gap: '3px' } }, [
+                        el('div', { style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' } }, [
+                          el(
+                            'b',
+                            {
+                              style: {
+                                fontSize: '12px',
+                                color: 'var(--fg)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                maxWidth: '150px'
+                              },
+                              title: item.name
+                            },
+                            item.name
+                          ),
+                          item.isCurrentActive
+                            ? el('span', { className: 'tag-pill accent', style: { fontSize: '10px', padding: '1px 6px' } }, '当前卡')
+                            : null,
+                          item.cardBytes > 0
+                            ? el(
+                                'span',
+                                {
+                                  className: `tag ${hasHeavyLocal ? 'warn' : 'disk'}`,
+                                  style: hasHeavyLocal
+                                    ? {
+                                        background: 'rgba(239,68,68,0.13)',
+                                        color: '#ef4444',
+                                        border: '1px solid rgba(239,68,68,0.32)'
+                                      }
+                                    : null
+                                },
+                                `卡约 ${formatBytes(item.cardBytes)}`
+                              )
+                            : null
+                        ]),
+                        el(
+                          'div',
+                          { style: { fontSize: '10.9px', color: 'var(--muted)', lineHeight: '1.38' } },
+                          `内嵌 ${item.totalTracks} 首（本地 ${item.localCount} 首 / URL ${item.urlCount} 首）`
+                        )
+                      ]),
+                      createConfirmBtn({
+                        cfmKey: `clearcard:${item.avatar}`,
+                        confirmingKey: state.confirmingKey,
+                        normalAct: 'clear-target-card-bundle',
+                        extraDataset: { avatar: item.avatar, cname: item.name },
+                        normalLabel: '🧹 清除',
+                        confirmLabel: '⚠️ 确认清除',
+                        btnClass: 'btn danger',
+                        style: { height: '27px', padding: '0 9px', fontSize: '11.2px', flexShrink: '0' }
+                      })
+                    ]
+                  );
+                })
+              )
+            : null,
+          list.length >= 2
+            ? createConfirmBtn({
+                cfmKey: 'clearallbundledcards',
+                confirmingKey: state.confirmingKey,
+                normalAct: 'clear-all-bundled-cards',
+                normalLabel: `🧹 一键清除以上全部 ${list.length} 张卡的写入音乐（不删曲库）`,
+                confirmLabel: `⚠️ 确认全部清除（共 ${list.length} 张卡）`,
+                btnClass: 'btn danger',
+                style: { width: '100%', minHeight: '32px', fontSize: '11.4px' }
+              })
+            : null
+        ]
+      )
+    ]
+  );
+}
 
 export function renderPackTabDom({ state, cardBundleService }) {
   const liveChar = getCurrentCharacterInfo();
@@ -74,6 +303,8 @@ export function renderPackTabDom({ state, cardBundleService }) {
       isGroupCtx ? '当前处于群聊（角色卡内嵌仅支持单人角色卡，群聊请使用下方独立音乐包导出）' : '尚未写入随卡配乐数据'
     )
   ];
+  let clearBundleBtnContent = '🧹 清除卡内配乐';
+  let clearBundleConfirmLabel = '⚠️ 确认清除卡内配乐（不删曲库）';
   if (hasBundled) {
     const totalCnt = bundled.tracks.length;
     const b64Cnt =
@@ -90,7 +321,7 @@ export function renderPackTabDom({ state, cardBundleService }) {
     const uCnt = Number.isFinite(rawUrl) && rawUrl >= 0 ? rawUrl : 0;
     const fCnt = Array.isArray(bundled.customFolders) ? bundled.customFolders.length : 0;
     const safeBytes = Math.max(0, Number(bundled.totalBytes) || 0);
-    const sizeLabel = safeBytes > 0 ? `内嵌音频约 ${formatBytes(safeBytes)}` : '几乎零额外体积';
+    const sizeSuffix = safeBytes > 0 ? ` · 内嵌音频约 ${formatBytes(safeBytes)}` : '';
     const localStatusPart =
       metaLocalCnt > 0 && b64Cnt === 0
         ? `本地仅配置 ${metaLocalCnt} 首`
@@ -98,10 +329,24 @@ export function renderPackTabDom({ state, cardBundleService }) {
         ? `本地内嵌 ${b64Cnt} 首 + 仅配置 ${metaLocalCnt} 首`
         : `本地 ${lCnt} 首`;
 
+    const estCurrentCardBytes =
+      cardBundleService && typeof cardBundleService.getEstimatedCurrentCardBytes === 'function'
+        ? cardBundleService.getEstimatedCurrentCardBytes(bundled)
+        : 0;
+    const cardSizeHeadline =
+      estCurrentCardBytes > 0
+        ? `🧹 当前卡约 ${formatBytes(estCurrentCardBytes)}（内嵌 ${totalCnt} 首歌）· 点此清除`
+        : `🧹 当前卡内嵌 ${totalCnt} 首歌 · 点此清除`;
+    clearBundleBtnContent = [
+      el('span', { style: { fontSize: '11.8px', fontWeight: '600' } }, cardSizeHeadline),
+      el('span', { style: { fontSize: '10.5px', fontWeight: '500', opacity: '0.86' } }, '清除后不影响曲库里的歌')
+    ];
+    clearBundleConfirmLabel = `⚠️ 确认清除卡内 ${totalCnt} 首歌（不删曲库）`;
+
     bundleStatusChildren = [
       el('b', { style: { color: '#34d399' } }, `已写入 ${totalCnt} 首随卡配乐`),
       fCnt > 0 ? el('span', null, ` + ${fCnt} 个自创分类`) : null,
-      el('span', { style: { color: 'var(--muted)' } }, `（URL ${uCnt} 首 / ${localStatusPart} · ${sizeLabel}）`)
+      el('span', { style: { color: 'var(--muted)' } }, `（URL ${uCnt} 首 / ${localStatusPart}${sizeSuffix}）`)
     ];
   }
 
@@ -189,13 +434,17 @@ export function renderPackTabDom({ state, cardBundleService }) {
     ]
   );
 
+  const showHints = Boolean(state && state.settings && state.settings.showDetailedHints);
+
   return [
     createCardPackConsentBanner(state, true),
     el('div', { className: 'sec' }, [
       el('div', { className: 'sec-hd' }, [
         el('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } }, [
           el('span', null, '📌 作者专区：打包歌曲 & 导出角色卡'),
-          el('span', { style: { fontSize: '11.2px', fontWeight: '600', color: 'var(--muted)' } }, '推荐用外链 URL 歌曲打包，减轻角色卡体积')
+          showHints
+            ? el('span', { style: { fontSize: '11.2px', fontWeight: '600', color: 'var(--muted)' } }, '推荐用外链 URL 歌曲打包，减轻角色卡体积')
+            : null
         ]),
         el(
           'span',
@@ -203,36 +452,27 @@ export function renderPackTabDom({ state, cardBundleService }) {
           isGroupCtx ? `${effChar.name}（群聊）` : (hasCharCtx ? effChar.name : '未打开角色卡')
         )
       ]),
-      el('div', { className: 'sec-desc' }, [
-        '将当前角色的「角色音乐」歌单与对应分类设置写入角色卡扩展字段，支持直接导出为 ',
-        el('code', null, '.png'),
-        ' 或 ',
-        el('code', null, '.json'),
-        ' 角色卡：'
-      ]),
+      showHints
+        ? el('div', { className: 'sec-desc' }, [
+            '将当前角色的「角色音乐」歌单与对应分类设置写入角色卡扩展字段，支持直接导出为 ',
+            el('code', null, '.png'),
+            ' 或 ',
+            el('code', null, '.json'),
+            ' 角色卡：'
+          ])
+        : null,
       authorStudioOverviewBox,
-      el('div', { className: 'grid2' }, [
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn primary',
-            dataset: { act: 'bundle-export-trigger' },
-            disabled: Boolean(!hasSingleCardCtx || state.exportingCard)
-          },
-          state.exportingCard ? '⏳ 正在打包导出…' : `📦 打包并导出角色卡${fmtHint}`
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn',
-            dataset: { act: 'bundle-card' },
-            disabled: Boolean(!hasSingleCardCtx || state.exportingCard)
-          },
-          '📌 仅打包写入当前角色卡'
-        )
-      ]),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn primary',
+          style: { width: '100%' },
+          dataset: { act: 'bundle-export-trigger' },
+          disabled: Boolean(!hasSingleCardCtx || state.exportingCard)
+        },
+        state.exportingCard ? '⏳ 正在写入并打包导出…' : `📦 写入歌曲并打包导出角色卡${fmtHint}`
+      ),
       el(
         'div',
         {
@@ -254,41 +494,65 @@ export function renderPackTabDom({ state, cardBundleService }) {
               className: `btn${state.urlGuideOpen ? ' active' : ''}`,
               dataset: { act: 'toggle-url-guide' }
             },
-            state.urlGuideOpen ? '🛡️ 收起白名单平台列表' : '🛡️ 查看随卡外链白名单平台'
+            state.urlGuideOpen ? '🛡️ 收起作者白名单推荐表' : '🛡️ 作者白名单平台推荐表'
           ),
-          hasSingleCardCtx
+          hasSingleCardCtx && hasBundled
             ? createConfirmBtn({
                 cfmKey: 'clearbundle',
                 confirmingKey: state.confirmingKey,
                 normalAct: 'clear-bundle',
-                normalLabel: '🧹 清除已写入的随卡配乐（瘦身还原）',
-                confirmLabel: '⚠️ 确认清除卡内配乐',
-                btnClass: 'btn danger'
+                normalLabel: clearBundleBtnContent,
+                confirmLabel: clearBundleConfirmLabel,
+                btnClass: 'btn danger',
+                style: {
+                  width: '100%',
+                  height: 'auto',
+                  minHeight: '42px',
+                  padding: '6px 12px',
+                  flexDirection: 'column',
+                  gap: '2px',
+                  whiteSpace: 'normal',
+                  lineHeight: '1.28',
+                  textAlign: 'center'
+                },
+                confirmStyle: { flexDirection: 'row' },
+                cancelStyle: { flexDirection: 'row' }
               })
             : null
         ]
       ),
-      state.urlGuideOpen ? createSupportedUrlGuideNode() : null
+      state.urlGuideOpen ? createSupportedUrlGuideNode() : null,
+      renderBundledCardsScannerSection(state)
     ]),
     el('div', { className: 'sec', dataset: { role: 'independent-pack-sec' } }, [
-      el('div', { className: 'sec-hd' }, [el('span', null, '📦 独立音乐包备份与导入 / 导出 (.bgmpack.json)')]),
-      el(
-        'div',
-        { className: 'sec-desc' },
-        '单独导出或导入「角色音乐」「全局音乐：通用」歌单及全酒馆完整备份（自动连带导出对应分类、颜色与触发词设置，导入时自动去重）：'
-      ),
+      el('div', { className: 'sec-hd' }, [el('span', null, '📦 音乐包导入导出')]),
+      showHints
+        ? el(
+            'div',
+            { className: 'sec-desc' },
+            '单独导出或导入「角色音乐」「全局音乐：通用」歌单及全酒馆完整备份（自动连带导出对应分类、颜色与触发词设置，导入时自动去重）：'
+          )
+        : null,
       packOverviewNode,
       el('div', { style: { fontSize: '11.3px', fontWeight: '600', color: 'var(--muted)', marginTop: '2px' } }, '📤 导出音乐包'),
       el('div', { className: 'grid2' }, [
         hasCharCtx
-          ? el('button', { type: 'button', className: 'btn', dataset: { act: 'export-char-pack' } }, `📤 导出当前角色音乐 (${charPackCnt}首)`)
+          ? el(
+              'button',
+              { type: 'button', className: 'btn', dataset: { act: 'export-char-pack' } },
+              showHints ? `导出当前角色音乐 (${charPackCnt}首)` : '导出当前角色音乐'
+            )
           : null,
-        el('button', { type: 'button', className: 'btn', dataset: { act: 'export-global-pack' } }, `导出全局音乐 (${globalPackCnt}首)`)
+        el(
+          'button',
+          { type: 'button', className: 'btn', dataset: { act: 'export-global-pack' } },
+          showHints ? `导出全局音乐 (${globalPackCnt}首)` : '导出全局音乐'
+        )
       ]),
       el(
         'button',
         { type: 'button', className: 'btn', style: { width: '100%', height: '32px' }, dataset: { act: 'export-all' } },
-        `导出全酒馆完整备份 (全部 ${totalPackCnt} 首 + 分类与设置)`
+        showHints ? `导出全酒馆完整备份 (全部 ${totalPackCnt} 首 + 分类与设置)` : '导出全酒馆完整备份'
       ),
       el(
         'div',
@@ -297,14 +561,14 @@ export function renderPackTabDom({ state, cardBundleService }) {
       ),
       el('div', { className: 'grid2' }, [
         hasCharCtx
-          ? el('button', { type: 'button', className: 'btn primary', dataset: { act: 'import-pack-char' } }, '📥 导入到当前角色音乐')
+          ? el('button', { type: 'button', className: 'btn primary', dataset: { act: 'import-pack-char' } }, '导入到当前角色音乐')
           : null,
         el('button', { type: 'button', className: 'btn', dataset: { act: 'import-pack-global' } }, '导入到全局音乐')
       ]),
       el(
         'button',
         { type: 'button', className: 'btn', style: { width: '100%', height: '32px' }, dataset: { act: 'import-pack-keep' } },
-        '恢复全酒馆完整备份 (按原角色/全局归属还原)'
+        showHints ? '恢复全酒馆完整备份 (按原角色/全局归属还原)' : '恢复全酒馆完整备份'
       )
     ])
   ];

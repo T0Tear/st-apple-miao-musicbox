@@ -4,14 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ROOT_HOST_ID, VALID_PALETTE_IDS, VALID_ICON_IDS } from '../src/core/constants.js?v=1.1.1';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../src/ui/theme/palettes.js?v=1.1.1';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.1.1';
-import { createHostController } from '../index.js?v=1.1.1';
+import { ROOT_HOST_ID, VALID_PALETTE_IDS, VALID_ICON_IDS } from '../src/core/constants.js?v=1.2.15';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../src/ui/theme/palettes.js?v=1.2.15';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.15';
+import { createHostController } from '../index.js?v=1.2.15';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.1.1';
+} from './helpers/mock-browser-env.js?v=1.2.15';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -179,17 +179,10 @@ test('Bug 3 / Bug 4 / 音波律动与琉璃色卡渲染 / 生命周期全链路�
     assert.equal(authorBelowBadges.length, 2, '作者模式下歌曲 Tag 依旧保持在歌名正下方');
 
     const urlCardAuthorBtns = hostEl.shadowRoot.querySelectorAll('[data-track-card="trk_ui_1"] [data-role="author-actions-grid"] .author-uni-btn');
-    assert.equal(urlCardAuthorBtns.length, 6, '作者模式角色 URL 曲目应完整呈现 6 个等宽等高带参考图标的小按键');
+    assert.equal(urlCardAuthorBtns.length, 5, '移除互收藏按钮后，作者模式角色 URL 曲目应完整呈现 5 个等宽等高小按键');
 
     const playingWaves = hostEl.shadowRoot.querySelectorAll('.am-eq-bars.playing');
     assert.ok(playingWaves.length >= 2, '播放时顶部播放栏左侧与曲库当前歌曲左侧均应呈现实时三柱音波动效');
-
-    // 验证「收藏至全局」再次点击可取消收藏
-    assert.equal(libraryService.isTrackCollectedInGlobalSync(store.getState().tracks[0]), false);
-    await libraryService.collectCharacterTrackToGlobal('trk_ui_1');
-    assert.equal(libraryService.isTrackCollectedInGlobalSync(store.getState().tracks[0]), true, '首次点击应收藏至全局');
-    await libraryService.collectCharacterTrackToGlobal('trk_ui_1');
-    assert.equal(libraryService.isTrackCollectedInGlobalSync(store.getState().tracks[0]), false, '再次点击应可取消全局收藏');
 
     const editBoxAfter = hostEl.shadowRoot.querySelector('[data-edit-box="trk_ui_1"]');
     assert.equal(editBoxAfter, editBoxBefore, '后台播放状态更新绝不能销毁重建已打开的编辑框 DOM 节点');
@@ -206,7 +199,7 @@ test('Bug 3 / Bug 4 / 音波律动与琉璃色卡渲染 / 生命周期全链路�
     // 4) 验证设置页（含舒适分行 .setting-row、外观 15 款双拼胶囊色卡展开、使用说明与免责声明展开）与分享打包页完整渲染零报错
     const settingsTabBtn = hostEl.shadowRoot.querySelector('[data-tab="plot"]');
     assert.ok(settingsTabBtn);
-    store.setState({ expandedSettingSecs: { appearance: true, playback: true, ext_update: true, ext_user_manual: true, ext_disclaimer: true } });
+    store.setState({ expandedSettingSecs: { appearance: true, playback: true, ext_update: true, guide_docs: true, ext_user_manual: true, ext_disclaimer: true } });
     settingsTabBtn.click();
     assert.equal(store.getState().activeTab, 'plot');
     const swatchPairs = hostEl.shadowRoot.querySelectorAll('.pal-swatch-pair');
@@ -220,8 +213,15 @@ test('Bug 3 / Bug 4 / 音波律动与琉璃色卡渲染 / 生命周期全链路�
     assert.equal(store.getState().activeTab, 'pack');
     const authorOverview = hostEl.shadowRoot.querySelector('[data-role="author-pack-char-overview"]');
     assert.ok(authorOverview && authorOverview.textContent.includes('共 2 首'), '打包导出作者专区应准确显示当前角色曲库总首数及 URL/本地分项首数');
+    assert.equal(
+      hostEl.shadowRoot.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]'),
+      null,
+      '未写入随卡配乐时自动隐藏瘦身还原按钮'
+    );
+    store.setState({ bundledInfoCache: { packId: 'pk_test', tracks: [{ title: 't1', sourceType: 'url', url: 'https://files.catbox.moe/t1.mp3' }] } });
+    uiShell.refreshUI({ forceFullBody: true });
     const clearBundleBtn = hostEl.shadowRoot.querySelector('[data-act="ask-confirm"][data-cfm-key="clearbundle"]');
-    assert.ok(clearBundleBtn, '打包导出作者专区应提供清除已写入随卡配乐的反悔按钮');
+    assert.ok(clearBundleBtn, '卡片已写入随卡配乐时自动显示瘦身还原反悔按钮');
 
     // 5) 验证缓存页：切换进入缓存页时 expandedCacheGroups 默认全部收拢，单行工具栏含无符号「展开/折叠」，且筛选「本地导入」时出现实心红「删除本地导入」按钮
     store.setState({ expandedCacheGroups: { 'char::alice.png': true } });
@@ -235,7 +235,7 @@ test('Bug 3 / Bug 4 / 音波律动与琉璃色卡渲染 / 生命周期全链路�
     store.setState({ cacheRoleStorageFilter: 'local_import' });
     uiShell.refreshUI({ forceFullBody: true });
     const redDelBtns = hostEl.shadowRoot.querySelectorAll('[data-act="ask-delete-local-import"]');
-    assert.ok(redDelBtns.length >= 2, '筛选「本地导入」后总览与角色汇总栏必须显示实心红色「删除本地导入」按钮');
+    assert.equal(redDelBtns.length, 0, '筛选「本地导入」或「音乐包导入」后不再显示汇总级批量删除本地歌曲按钮');
 
     // 6) 【Bug 4 & 生命周期零泄漏验证】调用 destroy() 后检查所有监听器、观察器、DOM 节点全部归零
     controller.destroy();

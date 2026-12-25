@@ -13,16 +13,16 @@ import {
   VERSION,
   EXT_TOPBAR_SHORT_NAME,
   LOOP_META
-} from '../../core/constants.js?v=1.1.1';
-import { formatTime } from '../../core/utils.js?v=1.1.1';
-import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.1.1';
-import { el, svgEl } from '../primitives/dom.js?v=1.1.1';
+} from '../../core/constants.js?v=1.2.15';
+import { formatTime } from '../../core/utils.js?v=1.2.15';
+import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.2.15';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.15';
 import {
   createSoundWaveIcon,
   createCustomSlider,
   updateCustomSliderDom
-} from '../primitives/controls.js?v=1.1.1';
-import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.1.1';
+} from '../primitives/controls.js?v=1.2.15';
+import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.2.15';
 
 export function shouldShowExtUpdateRedDot(state) {
   return Boolean(
@@ -196,7 +196,7 @@ export function renderModalChromeNode(state, currentTimeSec = 0, durationSec = 0
             ? el('span', {
                 className: 'upd-dot',
                 dataset: { role: 'topbar-upd-dot' },
-                title: '检测到插件新版本，前往「设置 -> 检测插件更新与说明书」查看'
+                title: '检测到插件新版本，前往「设置 -> 检测插件更新」查看'
               })
             : null
         ])

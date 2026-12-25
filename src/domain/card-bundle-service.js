@@ -12,10 +12,11 @@ import {
   EMBED_VAR_KEY,
   BUILTIN_FOLDERS,
   LEGACY_BUILTIN_REMAP,
+  GLOBAL_CHAR_FAV_FOLDER_ID,
   FOLDER_COLOR_SWATCHES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_IMPORT_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -24,21 +25,250 @@ import {
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport,
   formatBytes
-} from '../core/utils.js?v=1.1.1';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.15';
 import {
+  isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../security/url-policy-guard.js?v=1.1.1';
-import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.1.1';
+} from '../security/url-policy-guard.js?v=1.2.15';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.15';
 import {
   stripDataUrlBase64Prefix,
   blobToBase64,
   base64ToBlob,
   getSafeCanonicalDiskPath,
   isUrlOriginTrack
-} from '../storage/tavern-disk-store.js?v=1.1.1';
+} from '../storage/tavern-disk-store.js?v=1.2.15';
+
+const PNG_MAGIC_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+let pngCrc32Table = null;
+
+function computePngCrc32(typeBytes, dataBytes) {
+  if (!pngCrc32Table) {
+    pngCrc32Table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      pngCrc32Table[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < typeBytes.length; i++) {
+    crc = pngCrc32Table[(crc ^ typeBytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  for (let j = 0; j < dataBytes.length; j++) {
+    crc = pngCrc32Table[(crc ^ dataBytes[j]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function decodeUtf8Base64ToString(b64Str) {
+  const clean = String(b64Str || '').replace(/\s+/g, '');
+  const binStr = atob(clean);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i) & 0xff;
+  }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+function encodeStringToUtf8Base64Bytes(str) {
+  const utf8 = new TextEncoder().encode(String(str || ''));
+  const CHUNK = 0x8000;
+  const parts = [];
+  for (let i = 0; i < utf8.length; i += CHUNK) {
+    parts.push(String.fromCharCode.apply(null, utf8.subarray(i, i + CHUNK)));
+  }
+  const b64 = btoa(parts.join(''));
+  const out = new Uint8Array(b64.length);
+  for (let j = 0; j < b64.length; j++) {
+    out[j] = b64.charCodeAt(j) & 0x7f;
+  }
+  return out;
+}
+
+function buildPngTextChunk(keyword, jsonStr) {
+  const kwStr = String(keyword || 'chara');
+  const b64Bytes = encodeStringToUtf8Base64Bytes(jsonStr);
+  const dataLen = kwStr.length + 1 + b64Bytes.length;
+  const chunk = new Uint8Array(12 + dataLen);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, dataLen, false);
+  const typeBytes = new Uint8Array([0x74, 0x45, 0x58, 0x74]); // 'tEXt'
+  chunk.set(typeBytes, 4);
+  const dataSlice = chunk.subarray(8, 8 + dataLen);
+  for (let i = 0; i < kwStr.length; i++) {
+    dataSlice[i] = kwStr.charCodeAt(i) & 0x7f;
+  }
+  dataSlice[kwStr.length] = 0;
+  dataSlice.set(b64Bytes, kwStr.length + 1);
+  const crc = computePngCrc32(typeBytes, dataSlice);
+  view.setUint32(8 + dataLen, crc, false);
+  return chunk;
+}
+
+function injectPackIntoCharacterCardObject(cardObj, packObj, ch) {
+  if (!cardObj || typeof cardObj !== 'object' || Array.isArray(cardObj)) {
+    throw new Error('酒馆导出的角色卡 JSON 结构异常，无法写入随卡配乐');
+  }
+  if (!cardObj.data || typeof cardObj.data !== 'object' || Array.isArray(cardObj.data)) {
+    cardObj.data = {
+      name: cardObj.name || (ch && ch.name) || '',
+      description: cardObj.description || (ch && ch.description) || '',
+      personality: cardObj.personality || (ch && ch.personality) || '',
+      scenario: cardObj.scenario || (ch && ch.scenario) || '',
+      first_mes: cardObj.first_mes || (ch && ch.first_mes) || '',
+      mes_example: cardObj.mes_example || (ch && ch.mes_example) || '',
+      extensions: {}
+    };
+    if (!cardObj.spec) cardObj.spec = 'chara_card_v2';
+    if (!cardObj.spec_version) cardObj.spec_version = '2.0';
+  }
+  if (!cardObj.data.extensions || typeof cardObj.data.extensions !== 'object' || Array.isArray(cardObj.data.extensions)) {
+    cardObj.data.extensions = {};
+  }
+  cardObj.data.extensions[EMBED_VAR_KEY] = packObj;
+  if (cardObj.extensions && typeof cardObj.extensions === 'object' && cardObj.extensions !== cardObj.data.extensions) {
+    delete cardObj.extensions[EMBED_VAR_KEY];
+  }
+  if (typeof cardObj.json_data === 'string') {
+    delete cardObj.json_data;
+  }
+  return cardObj;
+}
+
+async function ensureEmbeddedPackInJsonCardBlob(rawBlob, packObj, ch) {
+  if (!packObj || !Array.isArray(packObj.tracks) || packObj.tracks.length === 0) return rawBlob;
+  const rawText = await rawBlob.text();
+  let cardJson = null;
+  try {
+    cardJson = JSON.parse(rawText);
+  } catch (_) {
+    throw new Error('酒馆导出的角色卡 JSON 格式无效，无法写入随卡配乐');
+  }
+  const existing = cardJson && cardJson.data && cardJson.data.extensions && cardJson.data.extensions[EMBED_VAR_KEY];
+  if (
+    existing &&
+    existing.packId === packObj.packId &&
+    Array.isArray(existing.tracks) &&
+    existing.tracks.length === packObj.tracks.length
+  ) {
+    return rawBlob;
+  }
+  injectPackIntoCharacterCardObject(cardJson, packObj, ch);
+  return new Blob([JSON.stringify(cardJson, null, 2)], { type: 'application/json' });
+}
+
+async function ensureEmbeddedPackInPngCardBlob(rawBlob, packObj, ch) {
+  if (!packObj || !Array.isArray(packObj.tracks) || packObj.tracks.length === 0) return rawBlob;
+  if (!rawBlob || typeof rawBlob.arrayBuffer !== 'function') return rawBlob;
+  const bytes = new Uint8Array(await rawBlob.arrayBuffer());
+  if (bytes.length < 20) return rawBlob;
+  for (let m = 0; m < 8; m++) {
+    if (bytes[m] !== PNG_MAGIC_BYTES[m]) return rawBlob;
+  }
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const outParts = [bytes.subarray(0, 8)];
+  let offset = 8;
+  let foundCardChunk = false;
+  let allMatchedAlready = true;
+  let sawIend = false;
+
+  while (offset + 12 <= bytes.length) {
+    const len = view.getUint32(offset, false);
+    const chunkEnd = offset + 12 + len;
+    if (chunkEnd > bytes.length) return rawBlob;
+    const typeStr = String.fromCharCode(
+      bytes[offset + 4],
+      bytes[offset + 5],
+      bytes[offset + 6],
+      bytes[offset + 7]
+    );
+    if (typeStr === 'tEXt' && len > 5) {
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + len;
+      let nulIdx = -1;
+      const maxKwEnd = Math.min(dataEnd, dataStart + 16);
+      for (let k = dataStart; k < maxKwEnd; k++) {
+        if (bytes[k] === 0) {
+          nulIdx = k;
+          break;
+        }
+      }
+      if (nulIdx > dataStart) {
+        let kw = '';
+        for (let k = dataStart; k < nulIdx; k++) kw += String.fromCharCode(bytes[k]);
+        const kwLow = kw.toLowerCase();
+        if (kwLow === 'chara' || kwLow === 'ccv3') {
+          foundCardChunk = true;
+          let b64Ascii = '';
+          const b64Slice = bytes.subarray(nulIdx + 1, dataEnd);
+          const CHUNK = 0x8000;
+          for (let s = 0; s < b64Slice.length; s += CHUNK) {
+            b64Ascii += String.fromCharCode.apply(null, b64Slice.subarray(s, s + CHUNK));
+          }
+          try {
+            const parsed = JSON.parse(decodeUtf8Base64ToString(b64Ascii));
+            const existing = parsed && parsed.data && parsed.data.extensions && parsed.data.extensions[EMBED_VAR_KEY];
+            if (
+              existing &&
+              existing.packId === packObj.packId &&
+              Array.isArray(existing.tracks) &&
+              existing.tracks.length === packObj.tracks.length
+            ) {
+              outParts.push(bytes.subarray(offset, chunkEnd));
+            } else {
+              allMatchedAlready = false;
+              injectPackIntoCharacterCardObject(parsed, packObj, ch);
+              if (kwLow === 'ccv3') {
+                parsed.spec = 'chara_card_v3';
+                parsed.spec_version = parsed.spec_version || '3.0';
+              }
+              outParts.push(buildPngTextChunk(kw, JSON.stringify(parsed)));
+            }
+            offset = chunkEnd;
+            continue;
+          } catch (_) {}
+        }
+      }
+    }
+    if (typeStr === 'IEND') {
+      sawIend = true;
+      if (!foundCardChunk) {
+        allMatchedAlready = false;
+        const baseCard = {
+          name: (ch && ch.name) || '',
+          description: (ch && ch.description) || '',
+          personality: (ch && ch.personality) || '',
+          scenario: (ch && ch.scenario) || '',
+          first_mes: (ch && ch.first_mes) || '',
+          mes_example: (ch && ch.mes_example) || '',
+          spec: 'chara_card_v2',
+          spec_version: '2.0',
+          data: Object.assign({}, (ch && ch.data) || {}, {
+            name: (ch && ch.name) || '',
+            extensions: Object.assign({}, (ch && ch.data && ch.data.extensions) || {}, {
+              [EMBED_VAR_KEY]: packObj
+            })
+          })
+        };
+        outParts.push(buildPngTextChunk('chara', JSON.stringify(baseCard)));
+      }
+      outParts.push(bytes.subarray(offset, chunkEnd));
+      break;
+    }
+    outParts.push(bytes.subarray(offset, chunkEnd));
+    offset = chunkEnd;
+  }
+
+  if (!sawIend || (foundCardChunk && allMatchedAlready)) return rawBlob;
+  return new Blob(outParts, { type: 'image/png' });
+}
 
 export function extractEmbeddedPackFromCharExtensions(extObj) {
   if (!extObj || typeof extObj !== 'object') return null;
@@ -86,6 +316,186 @@ export function createCardBundleService({
     : (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
 
   let unpackChain = Promise.resolve();
+  const probedCardDiskBytesMap = new Map();
+  const scannedCardSummaryCache = new Map();
+  let activeBundledScanSeq = 0;
+
+  function measureCleanCharacterJsonBytes(ch) {
+    if (!ch || typeof ch !== 'object') return 2048;
+    try {
+      const cleanExt = Object.assign({}, (ch.data && ch.data.extensions) || {});
+      delete cleanExt[EMBED_VAR_KEY];
+      const cleanData = Object.assign({}, ch.data || {}, { extensions: cleanExt });
+      const cleanRoot = Object.assign({}, ch, { data: cleanData });
+      delete cleanRoot.json_data;
+      if (cleanRoot.extensions && typeof cleanRoot.extensions === 'object') {
+        const rootExt = Object.assign({}, cleanRoot.extensions);
+        delete rootExt[EMBED_VAR_KEY];
+        cleanRoot.extensions = rootExt;
+      }
+      const str = JSON.stringify(cleanRoot, null, 2);
+      const len = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(str).byteLength : str.length;
+      return Math.max(512, len);
+    } catch (_) {
+      return 2048;
+    }
+  }
+
+  function estimatePackSerializedJsonBytes({
+    readableLocalBytes = 0,
+    localTrackCount = 0,
+    urlTrackCount = 0,
+    extraMetaBytes = 0
+  } = {}) {
+    const rawAudio = Math.max(0, Number(readableLocalBytes) || 0);
+    const b64AudioChars = rawAudio > 0 ? Math.ceil(rawAudio / 3) * 4 : 0;
+    return (
+      360 +
+      b64AudioChars +
+      Math.max(0, Number(localTrackCount) || 0) * 380 +
+      Math.max(0, Number(urlTrackCount) || 0) * 360 +
+      Math.max(0, Number(extraMetaBytes) || 0)
+    );
+  }
+
+  function estimatePngDualTextChunksBytes(packJsonBytes) {
+    const safeJson = Math.max(0, Number(packJsonBytes) || 0);
+    if (!(safeJson > 0)) return 0;
+    // SillyTavern PNG 角色卡同时写入 chara (V2) 与 ccv3 (V3) 双 tEXt Base64 块：2 * (4/3) * (4/3) ≈ 3.556x
+    return 2 * (20 + Math.ceil(safeJson / 3) * 4);
+  }
+
+  function estimateBundledPackPngOverheadBytes(bundled) {
+    if (!bundled || !Array.isArray(bundled.tracks) || bundled.tracks.length === 0) return 0;
+    const safeAudio = Math.max(0, Number(bundled.totalBytes) || 0);
+    if (safeAudio > 0) {
+      const totalCnt = bundled.tracks.length;
+      const b64Cnt =
+        bundled.localEmbeddedCount !== undefined
+          ? parseInt(bundled.localEmbeddedCount, 10) || 0
+          : bundled.tracks.filter((x) => x && x.b64).length;
+      const urlCnt = Math.max(0, totalCnt - b64Cnt);
+      const packJson = estimatePackSerializedJsonBytes({
+        readableLocalBytes: safeAudio,
+        localTrackCount: b64Cnt || 1,
+        urlTrackCount: urlCnt
+      });
+      return estimatePngDualTextChunksBytes(packJson);
+    }
+    try {
+      const rawJson = JSON.stringify(bundled);
+      const jsonBytes =
+        typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(rawJson).byteLength : rawJson.length;
+      return estimatePngDualTextChunksBytes(jsonBytes);
+    } catch (_) {
+      return 1024;
+    }
+  }
+
+  async function probeActiveCharacterDiskBytes(explicitAvatar = '') {
+    const resolved = resolveActiveSTCharacterEntry();
+    const avatar = String(explicitAvatar || (resolved && resolved.ch && resolved.ch.avatar) || '').trim();
+    if (!avatar || !fetchFn) return 0;
+    const cached = probedCardDiskBytesMap.get(avatar);
+    if (cached && Date.now() - cached.at < 15000 && cached.bytes > 0) {
+      return cached.bytes;
+    }
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 800) : null;
+    try {
+      const resp = await fetchFn(
+        `/characters/${encodeURIComponent(avatar)}`,
+        Object.assign(
+          { method: 'HEAD', credentials: 'same-origin', cache: 'no-store' },
+          ctrl ? { signal: ctrl.signal } : {}
+        )
+      );
+      if (resp && resp.ok && resp.headers && typeof resp.headers.get === 'function') {
+        const ctype = String(resp.headers.get('content-type') || '').toLowerCase();
+        if (!ctype.includes('text/html')) {
+          const clen = Number(resp.headers.get('content-length') || 0);
+          if (Number.isFinite(clen) && clen > 0) {
+            const prev = cached ? cached.bytes : 0;
+            probedCardDiskBytesMap.set(avatar, { bytes: clen, at: Date.now() });
+            return prev !== clen ? clen : clen;
+          }
+        }
+      }
+    } catch (_) {
+    } finally {
+      if (tid) clearTimeout(tid);
+    }
+    return cached ? cached.bytes : 0;
+  }
+
+  function getEstimatedCurrentCardBytes(bundledOverride = null) {
+    const bundled = bundledOverride || getBundledInfo();
+    const resolved = resolveActiveSTCharacterEntry();
+    const ch = resolved && resolved.ch ? resolved.ch : null;
+    const avatar = ch && ch.avatar ? String(ch.avatar).trim() : '';
+    const existingPngOverhead = estimateBundledPackPngOverheadBytes(bundled);
+    const cached = avatar ? probedCardDiskBytesMap.get(avatar) : null;
+    const diskBytes = cached && cached.bytes > 0 ? cached.bytes : 0;
+    if (diskBytes > 0) {
+      if (existingPngOverhead > 0 && diskBytes < existingPngOverhead * 0.85) {
+        return diskBytes + existingPngOverhead;
+      }
+      return diskBytes;
+    }
+    const baseJsonBytes = measureCleanCharacterJsonBytes(ch);
+    const estCleanPngBytes = Math.round(baseJsonBytes * (8 / 3)) + 320 * 1024;
+    return estCleanPngBytes + existingPngOverhead;
+  }
+
+  async function estimateExportOutputBytes({
+    kind = 'card_bundle_and_export',
+    formatChoice = 'png',
+    trackList = [],
+    localCheck = null
+  } = {}) {
+    const items = localCheck && Array.isArray(localCheck.items) ? localCheck.items : [];
+    const hasReadableFlag = items.some((it) => it && typeof it.readable === 'boolean');
+    const readableLocalBytes = hasReadableFlag
+      ? items.reduce((acc, it) => acc + (it && it.readable ? Math.max(0, Number(it.bytes) || 0) : 0), 0)
+      : Math.max(0, Number(localCheck && localCheck.totalBytes) || 0);
+    const localTrackCount = items.length;
+    const totalListCount = Array.isArray(trackList) && trackList.length >= localTrackCount ? trackList.length : localTrackCount;
+    const urlTrackCount = Math.max(0, totalListCount - localTrackCount);
+    const packJsonBytes = estimatePackSerializedJsonBytes({
+      readableLocalBytes,
+      localTrackCount,
+      urlTrackCount
+    });
+
+    if (kind === 'music_pack') {
+      return 512 + packJsonBytes;
+    }
+
+    const resolved = resolveActiveSTCharacterEntry();
+    const ch = resolved && resolved.ch ? resolved.ch : null;
+    const avatar = ch && ch.avatar ? String(ch.avatar).trim() : '';
+    const baseJsonBytes = measureCleanCharacterJsonBytes(ch);
+    const fmt = String(formatChoice || 'png').toLowerCase();
+
+    if (kind === 'card_bundle_and_export' && fmt === 'json') {
+      return baseJsonBytes + packJsonBytes;
+    }
+
+    const newPngPackBytes = estimatePngDualTextChunksBytes(packJsonBytes);
+    const diskBytes = avatar ? await probeActiveCharacterDiskBytes(avatar) : 0;
+    let cleanBasePngBytes = 0;
+    if (diskBytes > 0) {
+      const existingPack = findEmbeddedPackFromCardSources();
+      const oldPngOverhead = estimateBundledPackPngOverheadBytes(existingPack);
+      cleanBasePngBytes =
+        existingPack && diskBytes > oldPngOverhead + 16384
+          ? diskBytes - oldPngOverhead
+          : diskBytes;
+    } else {
+      cleanBasePngBytes = Math.round(baseJsonBytes * (8 / 3)) + 320 * 1024;
+    }
+    return cleanBasePngBytes + newPngPackBytes;
+  }
 
   function resolveActiveSTCharacterEntry() {
     const ctx = getSTContext();
@@ -102,9 +512,35 @@ export function createCardBundleService({
     return { ctx, chIdx, ch: ctx.characters[chIdx] };
   }
 
-  function findEmbeddedPackFromCardSources() {
+  function resolveCharacterEntryForTarget(targetCharInfo = null) {
+    const ctx = getSTContext();
+    if (!ctx || !Array.isArray(ctx.characters)) return null;
+    if (targetCharInfo && targetCharInfo.isCharacter && targetCharInfo.key && String(targetCharInfo.key).startsWith('char::')) {
+      const wantedAvatar = targetCharInfo.avatar || String(targetCharInfo.key).slice(6);
+      if (wantedAvatar) {
+        const idxByAvatar = ctx.characters.findIndex((c) => c && c.avatar === wantedAvatar);
+        if (idxByAvatar >= 0) return { ctx, chIdx: idxByAvatar, ch: ctx.characters[idxByAvatar] };
+        const idxByName = ctx.characters.findIndex((c) => c && !c.avatar && c.name === wantedAvatar);
+        if (idxByName >= 0) return { ctx, chIdx: idxByName, ch: ctx.characters[idxByName] };
+      }
+    }
+    return resolveActiveSTCharacterEntry();
+  }
+
+  function getCardInstanceSig(targetCharInfo = null) {
     try {
-      const resolved = resolveActiveSTCharacterEntry();
+      const resolved = resolveCharacterEntryForTarget(targetCharInfo);
+      if (resolved && resolved.ch) {
+        const ch = resolved.ch;
+        return String(ch.create_date || ch.date_added || '').trim().slice(0, 120);
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function findEmbeddedPackFromCardSources(targetCharInfo = null) {
+    try {
+      const resolved = resolveCharacterEntryForTarget(targetCharInfo);
       if (resolved && resolved.ch) {
         const ch = resolved.ch;
         if (ch.data && ch.data.extensions) {
@@ -114,6 +550,26 @@ export function createCardBundleService({
         if (ch.extensions) {
           const hitRoot = extractEmbeddedPackFromCharExtensions(ch.extensions);
           if (hitRoot) return hitRoot;
+        }
+        if (typeof ch.json_data === 'string' && ch.json_data.includes(EMBED_VAR_KEY)) {
+          try {
+            const parsedJson = JSON.parse(ch.json_data);
+            const hitJson =
+              extractEmbeddedPackFromCharExtensions(parsedJson && parsedJson.data && parsedJson.data.extensions) ||
+              extractEmbeddedPackFromCharExtensions(parsedJson && parsedJson.extensions);
+            if (hitJson) return hitJson;
+          } catch (_) {}
+        }
+        if (
+          resolved.ctx &&
+          resolved.ctx.characterData &&
+          (!resolved.ctx.characterData.avatar || resolved.ctx.characterData.avatar === ch.avatar)
+        ) {
+          const hitCtxData =
+            extractEmbeddedPackFromCharExtensions(
+              resolved.ctx.characterData.data && resolved.ctx.characterData.data.extensions
+            ) || extractEmbeddedPackFromCharExtensions(resolved.ctx.characterData.extensions);
+          if (hitCtxData) return hitCtxData;
         }
       }
     } catch (_) {}
@@ -159,12 +615,17 @@ export function createCardBundleService({
 
   async function serializeTrackForExport(t, index, includeOfflineCachedUrlAudio = false, exportOpts = {}) {
     const embedLocalFiles = Boolean(exportOpts.embedLocalFiles);
+    const rawExportMood = String(t.mood || 'default').trim();
+    const cleanExportMood =
+      rawExportMood === GLOBAL_CHAR_FAV_FOLDER_ID || rawExportMood.endsWith('::cf_char_favorites')
+        ? 'default'
+        : (LEGACY_BUILTIN_REMAP[rawExportMood] || rawExportMood);
     const common = {
       layer: 'bgm',
       charKey: t.charKey,
       charName: t.charName,
       title: t.title,
-      mood: t.mood || 'default',
+      mood: cleanExportMood,
       keywords: t.keywords,
       sceneRule: t.sceneRule || '',
       gainPct: t.gainPct !== undefined ? Number(t.gainPct) : 100,
@@ -173,10 +634,7 @@ export function createCardBundleService({
       mime: t.mime || 'audio/mpeg',
       order: t.order !== undefined ? t.order : index,
       fromEmbeddedCard: t.fromEmbeddedCard ? true : undefined,
-      favOriginTrackId: t.favOriginTrackId || undefined,
-      favFromCharName: t.favFromCharName || undefined,
       addedAt: t.addedAt || undefined,
-      collectedAt: t.collectedAt || undefined,
       playCount: Number(t.playCount) || undefined
     };
     if (t.cover && typeof t.cover === 'string') {
@@ -347,8 +805,10 @@ export function createCardBundleService({
     };
   }
 
-  async function writeExtensionPackOnChar(packObjOrNull) {
-    const resolved = resolveActiveSTCharacterEntry();
+  async function writeExtensionPackOnChar(packObjOrNull, targetCharInfo = null) {
+    const resolved = targetCharInfo
+      ? resolveCharacterEntryForTarget(targetCharInfo)
+      : resolveActiveSTCharacterEntry();
     if (!resolved) return false;
     const { ctx, chIdx, ch } = resolved;
     if (!ch || !ch.avatar) return false;
@@ -362,9 +822,28 @@ export function createCardBundleService({
 
     if (packObjOrNull) {
       ch.data.extensions[EMBED_VAR_KEY] = packObjOrNull;
+      if (ctx.characterData && (!ctx.characterData.avatar || ctx.characterData.avatar === ch.avatar)) {
+        if (!ctx.characterData.data) ctx.characterData.data = {};
+        if (!ctx.characterData.data.extensions) ctx.characterData.data.extensions = {};
+        ctx.characterData.data.extensions[EMBED_VAR_KEY] = packObjOrNull;
+      }
     } else {
       delete ch.data.extensions[EMBED_VAR_KEY];
       if (ch.extensions) delete ch.extensions[EMBED_VAR_KEY];
+      if (typeof ch.json_data === 'string' && ch.json_data.includes(EMBED_VAR_KEY)) {
+        try {
+          const parsedJd = JSON.parse(ch.json_data);
+          if (parsedJd && parsedJd.data && parsedJd.data.extensions) delete parsedJd.data.extensions[EMBED_VAR_KEY];
+          if (parsedJd && parsedJd.extensions) delete parsedJd.extensions[EMBED_VAR_KEY];
+          ch.json_data = JSON.stringify(parsedJd);
+        } catch (_) {}
+      }
+      if (ctx.characterData && (!ctx.characterData.avatar || ctx.characterData.avatar === ch.avatar)) {
+        if (ctx.characterData.data && ctx.characterData.data.extensions) {
+          delete ctx.characterData.data.extensions[EMBED_VAR_KEY];
+        }
+        if (ctx.characterData.extensions) delete ctx.characterData.extensions[EMBED_VAR_KEY];
+      }
     }
 
     let ok = false;
@@ -379,7 +858,7 @@ export function createCardBundleService({
       }
     } catch (_) {}
 
-    if (!ok && fetchFn) {
+    if ((!ok || !packObjOrNull) && fetchFn) {
       try {
         const headers =
           typeof ctx.getRequestHeaders === 'function'
@@ -397,6 +876,11 @@ export function createCardBundleService({
       } catch (_) {}
     }
 
+    if (ok && ch.avatar) {
+      const avKey = String(ch.avatar).trim();
+      probedCardDiskBytesMap.delete(avKey);
+      scannedCardSummaryCache.delete(avKey);
+    }
     if (!ok) {
       if (hadPrevDataExt) ch.data.extensions[EMBED_VAR_KEY] = prevDataExtVal;
       else delete ch.data.extensions[EMBED_VAR_KEY];
@@ -460,6 +944,12 @@ export function createCardBundleService({
     if (opts.embedLocalFiles === undefined) {
       const localCheck = await inspectLocalTracksForExportPrompt(list);
       if (localCheck.hasLocal) {
+        const estimatedExportBytes = await estimateExportOutputBytes({
+          kind: 'card_bundle_only',
+          formatChoice: 'png',
+          trackList: list,
+          localCheck
+        });
         store.setState({
           activeSubModal: {
             type: 'local_embed',
@@ -468,6 +958,7 @@ export function createCardBundleService({
             scopeTitle: `角色音乐：${st.currentChar.name}`,
             items: localCheck.items,
             totalBytes: localCheck.totalBytes,
+            estimatedExportBytes,
             unreadableCount: localCheck.unreadableCount
           },
           modalOpen: true
@@ -615,18 +1106,37 @@ export function createCardBundleService({
       );
     }
 
-    await settingsRepo.setArbitrarySetting(`unpacked_${st.currentChar.key}_${newPackId}`, true);
+    const bundledCardSig = getCardInstanceSig(st.currentChar);
+    await settingsRepo.setArbitrarySetting(`unpacked_${st.currentChar.key}_${newPackId}`, {
+      unpacked: true,
+      authorBundled: true,
+      cardSig: bundledCardSig,
+      at: Date.now()
+    });
     await settingsRepo.setArbitrarySetting(`card_url_consent_${st.currentChar.key}_${newPackId}`, 'approved');
+    await settingsRepo.setArbitrarySetting(`card_anomaly_ack_${st.currentChar.key}_${newPackId}`, 'ack');
+
+    if (typeof opts.onBuiltPackObj === 'function') {
+      opts.onBuiltPackObj(packObj);
+    }
 
     const savedOk = await writeExtensionPackOnChar(packObj);
-    if (savedOk) {
+    if (savedOk || opts.forDirectCardExport) {
+      if (!savedOk) {
+        const fallbackEntry = resolveActiveSTCharacterEntry();
+        if (fallbackEntry && fallbackEntry.ch) {
+          if (!fallbackEntry.ch.data) fallbackEntry.ch.data = {};
+          if (!fallbackEntry.ch.data.extensions) fallbackEntry.ch.data.extensions = {};
+          fallbackEntry.ch.data.extensions[EMBED_VAR_KEY] = packObj;
+        }
+      }
       store.setState({
         pendingCardPackConsent: null,
         bundledInfoCache: packObj || findEmbeddedPackFromCardSources(),
         activeSubModal: null
       }, 'pack:bundled_ok');
       if (!opts.quietSuccess && notify) {
-        const sizeNote = totalBytes > 0 ? `内嵌音频约 ${formatBytes(totalBytes)}` : '几乎零额外体积';
+        const sizeSuffix = totalBytes > 0 ? `，内嵌音频约 ${formatBytes(totalBytes)}` : '';
         const localDetail =
           localCount > 0
             ? localEmbeddedCount > 0 && localMetaOnlyCount > 0
@@ -635,7 +1145,7 @@ export function createCardBundleService({
               ? `本地内嵌 ${localEmbeddedCount}`
               : `本地仅配置 ${localMetaOnlyCount}`
             : '本地 0';
-        notify(`已将 ${packedTracks.length} 首角色音乐（${localDetail} / 外链 ${urlCount}，${sizeNote}）写入当前角色卡！`, 'success');
+        notify(`已将 ${packedTracks.length} 首角色音乐（${localDetail} / 外链 ${urlCount}${sizeSuffix}）写入当前角色卡！`, 'success');
       }
       return true;
     }
@@ -665,9 +1175,20 @@ export function createCardBundleService({
         if (notify) notify('卸载内嵌数据失败：未能写入当前角色卡扩展数据，请确认酒馆后端接口正常', 'error');
         return false;
       }
+      if (settingsRepo && typeof settingsRepo.purgeCardPackSettingsForCharKeys === 'function' && st.currentChar && st.currentChar.key) {
+        await settingsRepo.purgeCardPackSettingsForCharKeys([st.currentChar.key]);
+      }
+      const activeEntryAfterClear = resolveActiveSTCharacterEntry();
+      const clearedAvatar = activeEntryAfterClear && activeEntryAfterClear.ch && activeEntryAfterClear.ch.avatar
+        ? String(activeEntryAfterClear.ch.avatar).trim()
+        : '';
+      const prevBundledCards = Array.isArray(store.getState().bundledCardsList) ? store.getState().bundledCardsList : [];
       store.setState({
         bundledInfoCache: null,
-        pendingCardPackConsent: null
+        pendingCardPackConsent: null,
+        bundledCardsList: clearedAvatar
+          ? prevBundledCards.filter((it) => it && it.avatar !== clearedAvatar)
+          : prevBundledCards
       }, 'pack:cleared_bundle');
       if (notify) {
         notify(
@@ -737,6 +1258,12 @@ export function createCardBundleService({
       if (preTracks.length > 0 && cardExportOpts.embedLocalFiles === undefined) {
         const localCheck = await inspectLocalTracksForExportPrompt(preTracks);
         if (localCheck.hasLocal) {
+          const estimatedExportBytes = await estimateExportOutputBytes({
+            kind: 'card_bundle_and_export',
+            formatChoice: fmt,
+            trackList: preTracks,
+            localCheck
+          });
           store.setState({
             activeSubModal: {
               type: 'local_embed',
@@ -747,6 +1274,7 @@ export function createCardBundleService({
               scopeTitle: `角色音乐：${st.currentChar.name}`,
               items: localCheck.items,
               totalBytes: localCheck.totalBytes,
+              estimatedExportBytes,
               unreadableCount: localCheck.unreadableCount
             },
             modalOpen: true
@@ -760,20 +1288,25 @@ export function createCardBundleService({
     store.setState({ activeSubModal: null, exportingCard: true }, 'pack:export_card_start');
 
     try {
+      let builtPackForExport = null;
       if (preTracks.length > 0) {
         if (notify) notify(`正在打包角色音乐并生成角色卡 ${fmtUpper}，请稍候…`, 'info');
         const ok = await bundleIntoCharacterCard({
           quietStart: true,
           quietSuccess: true,
+          forDirectCardExport: true,
           embedLocalFiles: embedLocal,
           skipFailedTracks,
-          _preflightVerifiedList: preTracks
+          _preflightVerifiedList: preTracks,
+          onBuiltPackObj: (p) => {
+            builtPackForExport = p;
+          }
         });
         if (!ok) {
           store.setState({ exportingCard: false }, 'pack:export_card_aborted');
           return false;
         }
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => setTimeout(r, 120));
       } else if (!skipBundleIfEmpty && notify) {
         notify(`当前角色音乐曲库为空，正在直接导出当前角色卡 ${fmtUpper}…`, 'info');
       }
@@ -792,15 +1325,29 @@ export function createCardBundleService({
       if (!resp || !resp.ok) {
         throw new Error(`酒馆导出接口返回 HTTP ${resp ? resp.status : '错误'}`);
       }
-      const outBlob = await resp.blob();
-      if (!outBlob || outBlob.size === 0) {
+      const rawOutBlob = await resp.blob();
+      if (!rawOutBlob || rawOutBlob.size === 0) {
         throw new Error(`导出的 ${fmtUpper} 数据为空`);
+      }
+
+      let finalBlob = rawOutBlob;
+      const activePackForExport = builtPackForExport || (preTracks.length > 0 ? getBundledInfo() : null);
+      if (
+        preTracks.length > 0 &&
+        activePackForExport &&
+        Array.isArray(activePackForExport.tracks) &&
+        activePackForExport.tracks.length > 0
+      ) {
+        finalBlob =
+          fmt === 'json'
+            ? await ensureEmbeddedPackInJsonCardBlob(rawOutBlob, activePackForExport, ch)
+            : await ensureEmbeddedPackInPngCardBlob(rawOutBlob, activePackForExport, ch);
       }
 
       const safeName = String(ch.name || avatar.replace(/\.png$/i, '') || '角色卡').replace(/[\\/:*?"<>|]/g, '_');
       const doc = typeof globalThis.document !== 'undefined' ? globalThis.document : null;
       if (doc && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        const dlUrl = URL.createObjectURL(outBlob);
+        const dlUrl = URL.createObjectURL(finalBlob);
         const a = doc.createElement('a');
         a.href = dlUrl;
         a.download = `${safeName}${preTracks.length > 0 ? `_带配乐角色卡.${fmt}` : `.${fmt}`}`;
@@ -812,11 +1359,20 @@ export function createCardBundleService({
         }, 5000);
       }
 
+      if (avatar) {
+        scannedCardSummaryCache.delete(String(avatar).trim());
+      }
+      if (fmt === 'png' && avatar && finalBlob && finalBlob.size > 0) {
+        probedCardDiskBytesMap.set(String(avatar).trim(), { bytes: finalBlob.size, at: Date.now() });
+      }
       store.setState({
         exportingCard: false,
-        bundledInfoCache: findEmbeddedPackFromCardSources()
+        bundledInfoCache: activePackForExport || findEmbeddedPackFromCardSources()
       }, 'pack:export_card_done');
-      if (notify) notify(`🎉 已成功导出角色卡 ${fmtUpper}（${formatBytes(outBlob.size)}）！`, 'success');
+      if (store.getState().bundledCardsPanelOpen) {
+        scanAllBundledCharacterCards({ forceRefresh: false }).catch(() => {});
+      }
+      if (notify) notify(`🎉 已成功导出角色卡 ${fmtUpper}（${formatBytes(finalBlob.size)}）！`, 'success');
       return true;
     } catch (err) {
       store.setState({ exportingCard: false }, 'pack:export_card_err');
@@ -830,12 +1386,12 @@ export function createCardBundleService({
    */
   async function _checkAndUnpackEmbeddedLocked(targetCharInfo, unpackOpts = {}) {
     try {
-      const pack = unpackOpts.explicitPack || findEmbeddedPackFromCardSources();
+      const charInfo = targetCharInfo || getCurrentCharacterInfo();
+      const pack = unpackOpts.explicitPack || findEmbeddedPackFromCardSources(charInfo);
       if (!pack || !Array.isArray(pack.tracks) || pack.tracks.length === 0) {
         return { unpacked: false, consentState: null };
       }
 
-      const charInfo = targetCharInfo || getCurrentCharacterInfo();
       if (!charInfo || !charInfo.isCharacter) return { unpacked: false, consentState: null };
       const bindKey = sanitizeScopeKey(charInfo.key, '__GLOBAL__');
       if (bindKey === '__GLOBAL__') return { unpacked: false, consentState: null };
@@ -843,7 +1399,9 @@ export function createCardBundleService({
       const safePackId = String(pack.packId || 'v1').slice(0, 80);
       const unpackStampKey = `unpacked_${bindKey}_${safePackId}`;
       const consentKey = `card_url_consent_${bindKey}_${safePackId}`;
+      const anomalyAckKey = `card_anomaly_ack_${bindKey}_${safePackId}`;
       const explicitAction = unpackOpts.action;
+      const curCardSig = getCardInstanceSig(charInfo);
 
       const info = inspectEmbeddedCardPack(pack);
       if (!info.validStructure) {
@@ -854,34 +1412,65 @@ export function createCardBundleService({
         return { unpacked: false, consentState: null };
       }
 
+      const riskyList = Array.isArray(info.riskyUrlItems) ? info.riskyUrlItems : [];
+      const hardBlockedList = Array.isArray(info.hardBlockedItems) ? info.hardBlockedItems : [];
+      const hasCompliant = info.trustedUrlCount > 0 || info.localCount > 0;
+      const hasRisky = riskyList.length > 0;
+      const hasHardBlocked = hardBlockedList.length > 0;
+      const hasAnyAnomaly = hasRisky || hasHardBlocked;
+
       if (explicitAction === 'approve') {
         await settingsRepo.setArbitrarySetting(consentKey, 'approved');
+        if (!hasAnyAnomaly) {
+          await settingsRepo.setArbitrarySetting(anomalyAckKey, 'ack');
+        }
+        await settingsRepo.setArbitrarySetting(unpackStampKey, false);
+      } else if (explicitAction === 'approve_with_risky') {
+        await settingsRepo.setArbitrarySetting(consentKey, 'approved_with_risky');
+        await settingsRepo.setArbitrarySetting(anomalyAckKey, 'approved_with_risky');
         await settingsRepo.setArbitrarySetting(unpackStampKey, false);
       } else if (explicitAction === 'local_only') {
         await settingsRepo.setArbitrarySetting(consentKey, 'local_only');
+        await settingsRepo.setArbitrarySetting(anomalyAckKey, 'ack');
         await settingsRepo.setArbitrarySetting(unpackStampKey, false);
+      } else if (explicitAction === 'dismiss_anomaly') {
+        await settingsRepo.setArbitrarySetting(anomalyAckKey, 'dismissed');
+        await settingsRepo.setArbitrarySetting(unpackStampKey, { unpacked: true, cardSig: curCardSig, at: Date.now() });
+        return { unpacked: false, consentState: null };
       } else if (explicitAction === 'reject') {
         await settingsRepo.setArbitrarySetting(consentKey, 'rejected');
+        await settingsRepo.setArbitrarySetting(anomalyAckKey, 'ack');
         return {
           unpacked: false,
           consentState:
-            info.trustedUrlCount > 0 || info.localCount > 0
+            hasCompliant || hasRisky
               ? Object.assign({ status: 'rejected', charKey: bindKey, charName: bindName, packId: safePackId }, info)
               : null
         };
       }
 
-      const savedConsent = await settingsRepo.getArbitrarySetting(consentKey, null);
-      if (await settingsRepo.getArbitrarySetting(unpackStampKey, false)) {
-        return { unpacked: false, consentState: null };
-      }
+      let savedConsent = await settingsRepo.getArbitrarySetting(consentKey, null);
+      const rawUnpackStamp = await settingsRepo.getArbitrarySetting(unpackStampKey, false);
+      let anomalyAck = await settingsRepo.getArbitrarySetting(anomalyAckKey, null);
+      let alreadyUnpacked = Boolean(
+        rawUnpackStamp === true || (rawUnpackStamp && typeof rawUnpackStamp === 'object' && rawUnpackStamp.unpacked)
+      );
 
-      if (info.trustedUrlCount === 0 && info.localCount === 0 && (info.blockedUrlCount > 0 || info.blockedB64Count > 0)) {
-        if (savedConsent === 'rejected') return { unpacked: false, consentState: null };
-        return {
-          unpacked: false,
-          consentState: Object.assign({ status: 'all_blocked', charKey: bindKey, charName: bindName, packId: safePackId }, info)
-        };
+      // 若角色卡曾被删除并重新导入（create_date / date_added 实例签名已变化），自动清除旧印记重新解包！
+      if (
+        !explicitAction &&
+        rawUnpackStamp &&
+        typeof rawUnpackStamp === 'object' &&
+        rawUnpackStamp.cardSig &&
+        curCardSig &&
+        rawUnpackStamp.cardSig !== curCardSig
+      ) {
+        alreadyUnpacked = false;
+        savedConsent = null;
+        anomalyAck = null;
+        await settingsRepo.deleteArbitrarySetting(unpackStampKey);
+        await settingsRepo.deleteArbitrarySetting(consentKey);
+        await settingsRepo.deleteArbitrarySetting(anomalyAckKey);
       }
 
       let requireManualUrlConfirm = Boolean(unpackOpts.requireManualUrlConfirm);
@@ -889,13 +1478,15 @@ export function createCardBundleService({
         requireManualUrlConfirm = Boolean(store.getState().settings.requireFirstCardUrlConfirm);
       }
 
-      if ((info.trustedUrlCount > 0 || info.localCount > 0) && savedConsent !== 'approved' && savedConsent !== 'local_only') {
-        if (requireManualUrlConfirm) {
+      if (alreadyUnpacked) {
+        if (!requireManualUrlConfirm && hasAnyAnomaly && !anomalyAck) {
+          const prevImported = await trackRepo.getTracksByChar(bindKey, '');
           return {
             unpacked: false,
             consentState: Object.assign(
               {
-                status: savedConsent === 'rejected' ? 'rejected' : 'pending',
+                status: hasRisky ? 'risky_confirm' : 'blocked_notice',
+                importedCompliantCount: prevImported.length,
                 charKey: bindKey,
                 charName: bindName,
                 packId: safePackId
@@ -904,10 +1495,77 @@ export function createCardBundleService({
             )
           };
         }
+        return { unpacked: false, consentState: null };
       }
 
+      // 整张卡仅包含第二档无法导入的高危/非音频网页链接（无论是否开启初次提示，均温和告知歌名与原因，不提供继续导入按钮）
+      if (!hasCompliant && !hasRisky && hasHardBlocked) {
+        await settingsRepo.setArbitrarySetting(unpackStampKey, { unpacked: true, cardSig: curCardSig, at: Date.now() });
+        if (anomalyAck || savedConsent === 'rejected') {
+          return { unpacked: false, consentState: null };
+        }
+        return {
+          unpacked: false,
+          consentState: Object.assign(
+            {
+              status: 'blocked_notice',
+              importedCompliantCount: 0,
+              charKey: bindKey,
+              charName: bindName,
+              packId: safePackId
+            },
+            info
+          )
+        };
+      }
+
+      // 模式一：用户在设置中主动开启了「初次进入新角色卡时需手动确认」 -> 每次新卡均先弹确认框
+      if (
+        requireManualUrlConfirm &&
+        savedConsent !== 'approved' &&
+        savedConsent !== 'approved_with_risky' &&
+        savedConsent !== 'local_only'
+      ) {
+        return {
+          unpacked: false,
+          consentState: Object.assign(
+            {
+              status: savedConsent === 'rejected' ? 'rejected' : 'pending',
+              charKey: bindKey,
+              charName: bindName,
+              packId: safePackId
+            },
+            info
+          )
+        };
+      }
+
+      // 模式二：未开启初次提示（或已点击初次载入），但整张卡没有合规白名单曲目、仅有第一档非白名单公网外链 -> 弹窗列出歌名请玩家知情决定是否继续导入
+      if ((!requireManualUrlConfirm || savedConsent === 'approved') && !hasCompliant && hasRisky && savedConsent !== 'approved_with_risky') {
+        if (anomalyAck) {
+          await settingsRepo.setArbitrarySetting(unpackStampKey, { unpacked: true, cardSig: curCardSig, at: Date.now() });
+          return { unpacked: false, consentState: null };
+        }
+        return {
+          unpacked: false,
+          consentState: Object.assign(
+            {
+              status: 'risky_confirm',
+              importedCompliantCount: 0,
+              charKey: bindKey,
+              charName: bindName,
+              packId: safePackId
+            },
+            info
+          )
+        };
+      }
+
+      const allowUserApprovedRiskyPublicUrls = savedConsent === 'approved_with_risky';
       const allowTrustedExternalUrls =
-        savedConsent === 'approved' || (!requireManualUrlConfirm && savedConsent !== 'local_only');
+        allowUserApprovedRiskyPublicUrls ||
+        savedConsent === 'approved' ||
+        (!requireManualUrlConfirm && savedConsent !== 'local_only');
 
       const folderIdRemap = Object.create(null);
       const curCustom = await folderRepo.getCustomFoldersRaw();
@@ -1012,7 +1670,7 @@ export function createCardBundleService({
         }
       }
 
-      const existingTracks = await trackRepo.getTracksByChar(bindKey, bindName);
+      const existingTracks = await trackRepo.getTracksByChar(bindKey, '');
       const existingUrlSet = new Set();
       const existingByTitle = new Map();
       existingTracks.forEach((et) => {
@@ -1033,18 +1691,29 @@ export function createCardBundleService({
         if (!item || (item.layer && item.layer !== 'bgm')) continue;
         const isUrlItem = Boolean((item.sourceType === 'url' || !item.b64) && item.url);
         let candUrl = '';
+        let isPlayerApprovedRiskyUrl = false;
         const isLocalMetaOnlyItem = Boolean(
           !isUrlItem && !item.b64 && (item.sourceType === 'local_file' || item.originType === 'local')
         );
 
         if (isUrlItem) {
-          if (!allowTrustedExternalUrls) continue;
+          if (!allowTrustedExternalUrls && !allowUserApprovedRiskyPublicUrls) continue;
           const cardCls = classifyCardShareAudioUrl(item.url);
-          if (cardCls.tier !== 'trusted_platform' || !cardCls.allowedNow) {
+          if (cardCls.tier === 'trusted_platform' && cardCls.allowedNow) {
+            candUrl = cardCls.normalizedUrl;
+          } else if (allowUserApprovedRiskyPublicUrls) {
+            const normRisky = cardCls.normalizedUrl || normalizeAudioUrl(item.url);
+            if (normRisky && isValidAudioUrl(normRisky, false)) {
+              candUrl = normRisky;
+              isPlayerApprovedRiskyUrl = true;
+            } else {
+              skippedBlockedInLoop++;
+              continue;
+            }
+          } else {
             skippedBlockedInLoop++;
             continue;
           }
-          candUrl = cardCls.normalizedUrl;
         } else if (!item.b64 && !isLocalMetaOnlyItem) {
           continue;
         }
@@ -1098,7 +1767,7 @@ export function createCardBundleService({
           startSec: item.startSec !== undefined ? Number(item.startSec) || 0 : 0,
           isDefault: Boolean(item.isDefault),
           mime: safeImportedMime(item.mime),
-          fromEmbeddedCard: true,
+          fromEmbeddedCard: !isPlayerApprovedRiskyUrl,
           order: i
         };
         if (candTitle && !existingByTitle.has(candTitle)) existingByTitle.set(candTitle, baseMeta);
@@ -1167,18 +1836,31 @@ export function createCardBundleService({
       }
 
       await folderRepo.dedupeIdenticalFolders(bindKey);
-      await settingsRepo.setArbitrarySetting(unpackStampKey, true);
+      await settingsRepo.setArbitrarySetting(unpackStampKey, { unpacked: true, cardSig: curCardSig, at: Date.now() });
 
       const totalStaticBlocked = Number(info.blockedUrlCount || 0) + Number(info.blockedB64Count || 0);
+      if ((!requireManualUrlConfirm || savedConsent === 'approved') && hasAnyAnomaly && !anomalyAck && savedConsent !== 'approved_with_risky') {
+        if (importedCount > 0 && notify) {
+          notify(`已自动载入 ${importedCount} 首合规随卡配乐（另有异常链接请查看提示）`, 'info');
+        }
+        return {
+          unpacked: importedCount > 0 || repairedCount > 0,
+          consentState: Object.assign(
+            {
+              status: hasRisky ? 'risky_confirm' : 'blocked_notice',
+              importedCompliantCount: importedCount,
+              charKey: bindKey,
+              charName: bindName,
+              packId: safePackId
+            },
+            info
+          )
+        };
+      }
+
       if (importedCount > 0 || repairedCount > 0 || skippedBlockedInLoop > 0 || totalStaticBlocked > 0) {
-        const blkCnt = Math.max(skippedBlockedInLoop, (!allowTrustedExternalUrls ? Number(info.blockedB64Count || 0) : totalStaticBlocked));
-        const blkMsg = blkCnt > 0 ? `（已自动拦截剔除 ${blkCnt} 首非合规外链或伪造音频数据）` : '';
-        if (notify) {
-          if (importedCount > 0) {
-            notify(`已载入 ${importedCount} 首随卡专属配乐（${bindName}）${blkMsg}`, 'success');
-          } else if (blkCnt > 0) {
-            notify(`🛡️ 已自动拦截随卡非白名单或不安全外链 ${blkCnt} 首`, 'warning');
-          }
+        if (importedCount > 0 && notify) {
+          notify(`已载入 ${importedCount} 首随卡专属配乐（${bindName}）`, 'success');
         }
         return { unpacked: importedCount > 0 || repairedCount > 0, consentState: null };
       }
@@ -1202,16 +1884,556 @@ export function createCardBundleService({
     }
   }
 
+  /**
+   * 【v1.2.5 曲库/缓存删歌联动角色卡自动瘦身】
+   * 当用户在「曲库」或「缓存」中彻底删除某张角色卡的歌曲时（不含仅清 URL 浏览器缓存）：
+   * 若该角色卡的 `data.extensions.__st_bgm_embedded_pack__` 内嵌有对应歌曲（如导入了别人的 15MB 大卡或自己曾打包过），
+   * 自动同步将其从卡内扩展字段中剔除（若卡内配乐已全部删空则直接置空卸载），无需手动再点瘦身还原即可让角色卡自动变回轻量体积。
+   */
+  async function syncRemoveDeletedTracksFromCard(deletedTracks) {
+    if (!Array.isArray(deletedTracks) || deletedTracks.length === 0) return false;
+    const byChar = new Map();
+    for (let i = 0; i < deletedTracks.length; i++) {
+      const dt = deletedTracks[i];
+      if (!dt || !dt.charKey || dt.charKey === '__GLOBAL__' || String(dt.charKey).startsWith('group::')) {
+        continue;
+      }
+      if (!byChar.has(dt.charKey)) byChar.set(dt.charKey, []);
+      byChar.get(dt.charKey).push(dt);
+    }
+    if (byChar.size === 0) return false;
+
+    let anyUpdated = false;
+    for (const [charKey, delGroup] of byChar.entries()) {
+      const avatar = charKey.startsWith('char::') ? charKey.slice(6) : '';
+      const targetChar = { key: charKey, avatar, isCharacter: true };
+      const resolvedEntry = resolveCharacterEntryForTarget(targetChar);
+      if (!resolvedEntry || !resolvedEntry.ch) continue;
+
+      const existingPack = findEmbeddedPackFromCardSources(targetChar);
+      if (!existingPack || !Array.isArray(existingPack.tracks) || existingPack.tracks.length === 0) {
+        continue;
+      }
+
+      const remainingTracks = await trackRepo.getTracksByChar(charKey, '');
+      const curSt = store.getState();
+      const isActiveChar = Boolean(curSt.currentChar && curSt.currentChar.key === charKey);
+
+      if (remainingTracks.length === 0) {
+        const cleared = await writeExtensionPackOnChar(null, targetChar);
+        if (cleared) {
+          anyUpdated = true;
+          if (settingsRepo && typeof settingsRepo.purgeCardPackSettingsForCharKeys === 'function') {
+            await settingsRepo.purgeCardPackSettingsForCharKeys([charKey]);
+          }
+          if (isActiveChar) {
+            store.setState({ bundledInfoCache: null, pendingCardPackConsent: null }, 'pack:auto_slimmed_empty');
+          }
+        }
+        continue;
+      }
+
+      const remainingUrlSet = new Set();
+      const remainingLocalTitleSet = new Set();
+      const remainingLocalFileSet = new Set();
+      let hasAnyRemainingUrl = false;
+      let hasAnyRemainingLocal = false;
+
+      for (let r = 0; r < remainingTracks.length; r++) {
+        const rt = remainingTracks[r];
+        if (!rt) continue;
+        if (isUrlOriginTrack(rt)) {
+          hasAnyRemainingUrl = true;
+          const ru = normalizeAudioUrl(rt.url || rt.originalUrl || '');
+          if (ru) remainingUrlSet.add(ru);
+        } else {
+          hasAnyRemainingLocal = true;
+          const rTit = String(rt.title || '').trim().toLowerCase();
+          const rFn = String(rt.localFileName || '').trim().toLowerCase();
+          if (rTit) remainingLocalTitleSet.add(rTit);
+          if (rFn) remainingLocalFileSet.add(rFn);
+        }
+      }
+
+      const deletedUrlSet = new Set();
+      const deletedLocalTitleSet = new Set();
+      const deletedLocalFileSet = new Set();
+      let deletedGroupHasUrl = false;
+      let deletedGroupHasLocal = false;
+
+      for (let d = 0; d < delGroup.length; d++) {
+        const dt = delGroup[d];
+        if (!dt) continue;
+        if (isUrlOriginTrack(dt)) {
+          deletedGroupHasUrl = true;
+          const du = normalizeAudioUrl(dt.url || dt.originalUrl || '');
+          if (du) deletedUrlSet.add(du);
+        } else {
+          deletedGroupHasLocal = true;
+          const dTit = String(dt.title || '').trim().toLowerCase();
+          const dFn = String(dt.localFileName || '').trim().toLowerCase();
+          if (dTit) deletedLocalTitleSet.add(dTit);
+          if (dFn) deletedLocalFileSet.add(dFn);
+        }
+      }
+
+      const nextPackedTracks = [];
+      for (let p = 0; p < existingPack.tracks.length; p++) {
+        const item = existingPack.tracks[p];
+        if (!item) continue;
+        const isUrlItem = Boolean((item.sourceType === 'url' || !item.b64) && item.url);
+        let shouldRemove = false;
+
+        if (isUrlItem) {
+          const iu = normalizeAudioUrl(item.url);
+          if (!hasAnyRemainingUrl && deletedGroupHasUrl) {
+            shouldRemove = true;
+          } else if (iu && deletedUrlSet.has(iu) && !remainingUrlSet.has(iu)) {
+            shouldRemove = true;
+          }
+        } else {
+          const iTit = String(item.title || '').trim().toLowerCase();
+          const iFn = String(item.localFileName || '').trim().toLowerCase();
+          if (!hasAnyRemainingLocal && deletedGroupHasLocal) {
+            shouldRemove = true;
+          } else if (iFn && deletedLocalFileSet.has(iFn) && !remainingLocalFileSet.has(iFn)) {
+            shouldRemove = true;
+          } else if (iTit && deletedLocalTitleSet.has(iTit) && !remainingLocalTitleSet.has(iTit)) {
+            shouldRemove = true;
+          }
+        }
+
+        if (!shouldRemove) {
+          nextPackedTracks.push(item);
+        }
+      }
+
+      if (nextPackedTracks.length === existingPack.tracks.length) {
+        continue;
+      }
+
+      if (nextPackedTracks.length === 0) {
+        const clearedAll = await writeExtensionPackOnChar(null, targetChar);
+        if (clearedAll) {
+          anyUpdated = true;
+          if (settingsRepo && typeof settingsRepo.purgeCardPackSettingsForCharKeys === 'function') {
+            await settingsRepo.purgeCardPackSettingsForCharKeys([charKey]);
+          }
+          if (isActiveChar) {
+            store.setState({ bundledInfoCache: null, pendingCardPackConsent: null }, 'pack:auto_slimmed_empty');
+          }
+        }
+      } else {
+        let totalBytes = 0;
+        let localEmbeddedCount = 0;
+        let localMetaOnlyCount = 0;
+        let urlCount = 0;
+        for (let k = 0; k < nextPackedTracks.length; k++) {
+          const it = nextPackedTracks[k];
+          if (it.b64) {
+            totalBytes += Math.floor((String(it.b64).replace(/=+$/, '').length * 3) / 4);
+            localEmbeddedCount++;
+          } else if ((it.sourceType === 'url' || !it.b64) && it.url) {
+            urlCount++;
+          } else {
+            localMetaOnlyCount++;
+          }
+        }
+        const slimmedPack = Object.assign({}, existingPack, {
+          totalBytes,
+          localCount: localEmbeddedCount + localMetaOnlyCount,
+          localEmbeddedCount,
+          localMetaOnlyCount,
+          urlCount,
+          tracks: nextPackedTracks
+        });
+        const updatedOk = await writeExtensionPackOnChar(slimmedPack, targetChar);
+        if (updatedOk) {
+          anyUpdated = true;
+          if (isActiveChar) {
+            store.setState({ bundledInfoCache: slimmedPack }, 'pack:auto_slimmed_partial');
+          }
+        }
+      }
+    }
+    return anyUpdated;
+  }
+
+  function extractPackFromRawCharRecord(chObj) {
+    if (!chObj || typeof chObj !== 'object') return null;
+    if (chObj.data && chObj.data.extensions) {
+      const hit = extractEmbeddedPackFromCharExtensions(chObj.data.extensions);
+      if (hit) return hit;
+    }
+    if (chObj.extensions) {
+      const hitRoot = extractEmbeddedPackFromCharExtensions(chObj.extensions);
+      if (hitRoot) return hitRoot;
+    }
+    if (typeof chObj.json_data === 'string' && chObj.json_data.includes(EMBED_VAR_KEY)) {
+      try {
+        const parsed = JSON.parse(chObj.json_data);
+        return (
+          extractEmbeddedPackFromCharExtensions(parsed && parsed.data && parsed.data.extensions) ||
+          extractEmbeddedPackFromCharExtensions(parsed && parsed.extensions)
+        );
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function buildBundledCardSummaryEntry(chObj, pack, diskBytes, activeAvatar) {
+    if (!chObj || !pack || !Array.isArray(pack.tracks) || pack.tracks.length === 0) return null;
+    const avatar = String(chObj.avatar || chObj.name || '').trim();
+    if (!avatar) return null;
+    const totalTracks = pack.tracks.length;
+    const localEmbeddedCount =
+      pack.localEmbeddedCount !== undefined
+        ? Math.max(0, parseInt(pack.localEmbeddedCount, 10) || 0)
+        : pack.tracks.filter((x) => x && x.b64).length;
+    const localMetaOnlyCount =
+      pack.localMetaOnlyCount !== undefined
+        ? Math.max(0, parseInt(pack.localMetaOnlyCount, 10) || 0)
+        : pack.tracks.filter((x) => x && !x.b64 && !x.url).length;
+    const localCount = localEmbeddedCount + localMetaOnlyCount;
+    const rawUrl =
+      pack.urlCount !== undefined ? parseInt(pack.urlCount, 10) : Math.max(0, totalTracks - localCount);
+    const urlCount = Number.isFinite(rawUrl) && rawUrl >= 0 ? rawUrl : Math.max(0, totalTracks - localCount);
+    const rawAudioBytes = Math.max(0, Number(pack.totalBytes) || 0);
+    const pngOverhead = estimateBundledPackPngOverheadBytes(pack);
+    let cardBytes = 0;
+    if (diskBytes > 0) {
+      cardBytes = pngOverhead > 0 && diskBytes < pngOverhead * 0.85 ? diskBytes + pngOverhead : diskBytes;
+    } else {
+      const baseJsonBytes = measureCleanCharacterJsonBytes(chObj);
+      cardBytes = Math.round(baseJsonBytes * (8 / 3)) + 320 * 1024 + pngOverhead;
+    }
+    return {
+      charKey: `char::${avatar}`,
+      avatar,
+      name: String(chObj.name || avatar.replace(/\.png$/i, '') || '未命名角色卡'),
+      isCurrentActive: Boolean(activeAvatar && avatar === activeAvatar),
+      packId: String(pack.packId || ''),
+      totalTracks,
+      localEmbeddedCount,
+      localMetaOnlyCount,
+      localCount,
+      urlCount,
+      rawAudioBytes,
+      cardBytes
+    };
+  }
+
+  function sortBundledCardSummaries(items) {
+    return items.slice().sort((a, b) => {
+      if ((b.cardBytes || 0) !== (a.cardBytes || 0)) {
+        return (b.cardBytes || 0) - (a.cardBytes || 0);
+      }
+      if (Boolean(a.isCurrentActive) !== Boolean(b.isCurrentActive)) {
+        return a.isCurrentActive ? -1 : 1;
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+    });
+  }
+
+  async function scanAllBundledCharacterCards({ forceRefresh = false } = {}) {
+    const scanSeq = ++activeBundledScanSeq;
+    if (forceRefresh) {
+      scannedCardSummaryCache.clear();
+    }
+    const ctx = getSTContext();
+    const chars = ctx && Array.isArray(ctx.characters) ? ctx.characters : [];
+    if (chars.length === 0) {
+      store.setState({
+        bundledCardsList: [],
+        bundledCardsScanLoading: false,
+        bundledCardsScanProgress: ''
+      }, 'pack:scan_bundled_cards_empty');
+      return [];
+    }
+
+    const activeResolved = resolveActiveSTCharacterEntry();
+    const activeAvatar =
+      activeResolved && activeResolved.ch && activeResolved.ch.avatar
+        ? String(activeResolved.ch.avatar).trim()
+        : '';
+
+    const foundMap = new Map();
+    const needDeepFetchChars = [];
+
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (!ch) continue;
+      const avatar = String(ch.avatar || ch.name || '').trim();
+      if (!avatar) continue;
+      const sig = `${ch.create_date || ''}_${ch.date_added || ''}_${ch.date_last_chat || ''}`;
+      const memPack =
+        (activeAvatar && avatar === activeAvatar ? getBundledInfo() : null) ||
+        extractPackFromRawCharRecord(ch);
+
+      if (memPack && Array.isArray(memPack.tracks) && memPack.tracks.length > 0) {
+        const cachedDisk = probedCardDiskBytesMap.get(avatar);
+        const summary = buildBundledCardSummaryEntry(
+          ch,
+          memPack,
+          cachedDisk && cachedDisk.bytes > 0 ? cachedDisk.bytes : 0,
+          activeAvatar
+        );
+        if (summary) {
+          foundMap.set(avatar, summary);
+          scannedCardSummaryCache.set(avatar, { sig, hasPack: true, summary });
+        }
+        continue;
+      }
+
+      if (!forceRefresh && scannedCardSummaryCache.has(avatar)) {
+        const hitCache = scannedCardSummaryCache.get(avatar);
+        if (hitCache && hitCache.sig === sig) {
+          if (hitCache.hasPack && hitCache.summary) {
+            foundMap.set(
+              avatar,
+              Object.assign({}, hitCache.summary, { isCurrentActive: Boolean(activeAvatar && avatar === activeAvatar) })
+            );
+          }
+          continue;
+        }
+      }
+
+      // 若 SillyTavern 1.12+ 启用了懒加载，未点开过的角色卡在内存中可能是浅对象（无 data.extensions），需向 /api/characters/get 核验
+      const mayBeShallow = Boolean(
+        ch.shallow ||
+          !ch.data ||
+          !ch.data.extensions ||
+          Object.keys(ch.data.extensions).length === 0 ||
+          forceRefresh
+      );
+      if (mayBeShallow && fetchFn && ch.avatar) {
+        needDeepFetchChars.push({ ch, avatar, sig });
+      } else {
+        scannedCardSummaryCache.set(avatar, { sig, hasPack: false, summary: null });
+      }
+    }
+
+    store.setState({
+      bundledCardsList: sortBundledCardSummaries(Array.from(foundMap.values())),
+      bundledCardsScanLoading: needDeepFetchChars.length > 0,
+      bundledCardsScanProgress: needDeepFetchChars.length > 0 ? `0 / ${needDeepFetchChars.length}` : ''
+    }, 'pack:scan_bundled_cards_start');
+
+    if (needDeepFetchChars.length > 0 && fetchFn) {
+      const headers =
+        ctx && typeof ctx.getRequestHeaders === 'function'
+          ? Object.assign({}, ctx.getRequestHeaders(), { 'Content-Type': 'application/json' })
+          : { 'Content-Type': 'application/json' };
+      let endpointUnsupported = false;
+      const BATCH_SIZE = 4;
+
+      for (let b = 0; b < needDeepFetchChars.length && !endpointUnsupported; b += BATCH_SIZE) {
+        if (scanSeq !== activeBundledScanSeq) return Array.from(foundMap.values());
+        const slice = needDeepFetchChars.slice(b, b + BATCH_SIZE);
+        await Promise.all(
+          slice.map(async ({ ch, avatar, sig }) => {
+            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 2500) : null;
+            try {
+              const resp = await fetchFn(
+                '/api/characters/get',
+                Object.assign(
+                  {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ avatar_url: avatar })
+                  },
+                  ctrl ? { signal: ctrl.signal } : {}
+                )
+              );
+              if (!resp || resp.status === 404 || resp.status === 405) {
+                endpointUnsupported = true;
+                scannedCardSummaryCache.set(avatar, { sig, hasPack: false, summary: null });
+                return;
+              }
+              if (!resp.ok || typeof resp.json !== 'function') {
+                scannedCardSummaryCache.set(avatar, { sig, hasPack: false, summary: null });
+                return;
+              }
+              const fullChar = await resp.json();
+              const deepPack = extractPackFromRawCharRecord(fullChar);
+              if (deepPack && Array.isArray(deepPack.tracks) && deepPack.tracks.length > 0) {
+                const diskBytes = await probeActiveCharacterDiskBytes(avatar);
+                const summary = buildBundledCardSummaryEntry(
+                  Object.assign({}, ch, { name: (fullChar && fullChar.name) || ch.name }),
+                  deepPack,
+                  diskBytes,
+                  activeAvatar
+                );
+                if (summary) {
+                  foundMap.set(avatar, summary);
+                  scannedCardSummaryCache.set(avatar, { sig, hasPack: true, summary });
+                  return;
+                }
+              }
+              scannedCardSummaryCache.set(avatar, { sig, hasPack: false, summary: null });
+            } catch (_) {
+              scannedCardSummaryCache.set(avatar, { sig, hasPack: false, summary: null });
+            } finally {
+              if (tid) clearTimeout(tid);
+            }
+          })
+        );
+        if (scanSeq !== activeBundledScanSeq) return Array.from(foundMap.values());
+        const doneCnt = Math.min(needDeepFetchChars.length, b + slice.length);
+        store.setState({
+          bundledCardsList: sortBundledCardSummaries(Array.from(foundMap.values())),
+          bundledCardsScanProgress: `${doneCnt} / ${needDeepFetchChars.length}`
+        }, 'pack:scan_bundled_cards_tick');
+      }
+    }
+
+    // 为内存中直接命中的已嵌歌角色卡补齐真实磁盘 PNG 大小
+    const foundEntries = Array.from(foundMap.values());
+    if (foundEntries.length > 0 && fetchFn) {
+      await Promise.all(
+        foundEntries.slice(0, 24).map(async (entry) => {
+          if (!entry || !entry.avatar) return;
+          const diskBytes = await probeActiveCharacterDiskBytes(entry.avatar);
+          if (diskBytes > 0) {
+            const resolvedEntry = resolveCharacterEntryForTarget({
+              key: entry.charKey,
+              avatar: entry.avatar,
+              isCharacter: true
+            });
+            const memPack =
+              (entry.isCurrentActive ? getBundledInfo() : null) ||
+              (resolvedEntry && resolvedEntry.ch ? extractPackFromRawCharRecord(resolvedEntry.ch) : null);
+            const pngOverhead = memPack ? estimateBundledPackPngOverheadBytes(memPack) : 0;
+            const updatedCardBytes =
+              pngOverhead > 0 && diskBytes < pngOverhead * 0.85 ? diskBytes + pngOverhead : diskBytes;
+            const nextSummary = Object.assign({}, entry, { cardBytes: updatedCardBytes });
+            foundMap.set(entry.avatar, nextSummary);
+            const prevCache = scannedCardSummaryCache.get(entry.avatar);
+            if (prevCache && prevCache.hasPack) {
+              scannedCardSummaryCache.set(entry.avatar, Object.assign({}, prevCache, { summary: nextSummary }));
+            }
+          }
+        })
+      );
+    }
+
+    if (scanSeq !== activeBundledScanSeq) return Array.from(foundMap.values());
+    const finalSorted = sortBundledCardSummaries(Array.from(foundMap.values()));
+    store.setState({
+      bundledCardsList: finalSorted,
+      bundledCardsScanLoading: false,
+      bundledCardsScanProgress: ''
+    }, 'pack:scan_bundled_cards_done');
+    return finalSorted;
+  }
+
+  async function clearTargetCharacterBundledData(targetAvatarOrKey, targetName = '', clearOpts = {}) {
+    const raw = String(targetAvatarOrKey || '').trim();
+    if (!raw) return false;
+    const cleanAvatar = raw.startsWith('char::') ? raw.slice(6) : raw;
+    const charKey = `char::${cleanAvatar}`;
+    const activeEntry = resolveActiveSTCharacterEntry();
+    const isActiveTarget = Boolean(
+      activeEntry && activeEntry.ch && String(activeEntry.ch.avatar || '').trim() === cleanAvatar
+    );
+
+    let clearedOk = await writeExtensionPackOnChar(null, {
+      key: charKey,
+      avatar: cleanAvatar,
+      name: targetName || cleanAvatar,
+      isCharacter: true
+    });
+
+    if (!clearedOk && fetchFn) {
+      const ctx = getSTContext();
+      try {
+        const headers =
+          ctx && typeof ctx.getRequestHeaders === 'function'
+            ? Object.assign({}, ctx.getRequestHeaders(), { 'Content-Type': 'application/json' })
+            : { 'Content-Type': 'application/json' };
+        const resp = await fetchFn('/api/characters/merge-attributes', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            avatar: cleanAvatar,
+            data: { extensions: { [EMBED_VAR_KEY]: null } }
+          })
+        });
+        if (resp && resp.ok) clearedOk = true;
+      } catch (_) {}
+    }
+
+    if (!clearedOk) {
+      if (!clearOpts.silent && notify) {
+        notify(`未能清除角色卡「${targetName || cleanAvatar}」的内嵌数据，请确认酒馆后端连接正常`, 'error');
+      }
+      return false;
+    }
+
+    probedCardDiskBytesMap.delete(cleanAvatar);
+    scannedCardSummaryCache.delete(cleanAvatar);
+    if (settingsRepo && typeof settingsRepo.purgeCardPackSettingsForCharKeys === 'function') {
+      await settingsRepo.purgeCardPackSettingsForCharKeys([charKey]);
+    }
+
+    const prevList = Array.isArray(store.getState().bundledCardsList) ? store.getState().bundledCardsList : [];
+    const nextPatch = {
+      bundledCardsList: prevList.filter((it) => it && it.avatar !== cleanAvatar && it.charKey !== charKey)
+    };
+    if (isActiveTarget) {
+      nextPatch.bundledInfoCache = null;
+      nextPatch.pendingCardPackConsent = null;
+    }
+    store.setState(nextPatch, 'pack:cleared_target_card');
+    if (!clearOpts.silent && notify) {
+      notify(
+        `✅ 已清除角色卡「${targetName || cleanAvatar}」内写入的配乐（卡片已瘦身，曲库里的歌完好保留！）`,
+        'success'
+      );
+    }
+    return true;
+  }
+
+  async function clearAllScannedBundledCards() {
+    const curList = Array.isArray(store.getState().bundledCardsList)
+      ? store.getState().bundledCardsList.slice()
+      : [];
+    if (curList.length === 0) return 0;
+    let clearedCount = 0;
+    for (let i = 0; i < curList.length; i++) {
+      const it = curList[i];
+      if (!it || !it.avatar) continue;
+      const ok = await clearTargetCharacterBundledData(it.avatar, it.name, { silent: true });
+      if (ok) clearedCount++;
+    }
+    if (notify) {
+      if (clearedCount > 0) {
+        notify(`🎉 已一键清除 ${clearedCount} 张角色卡内写入的配乐（所有角色曲库里的歌均完好保留！）`, 'success');
+      } else {
+        notify('未能清除角色卡内嵌配乐，请确认酒馆后端连接正常', 'error');
+      }
+    }
+    return clearedCount;
+  }
+
   return {
     resolveActiveSTCharacterEntry,
     findEmbeddedPackFromCardSources,
     getBundledInfo,
+    getEstimatedCurrentCardBytes,
+    probeActiveCharacterDiskBytes,
+    estimateExportOutputBytes,
+    scanAllBundledCharacterCards,
+    clearTargetCharacterBundledData,
+    clearAllScannedBundledCards,
     inspectLocalTracksForExportPrompt,
     serializeTrackForExport,
     runAuthorCardPackPreflight,
     writeExtensionPackOnChar,
     bundleIntoCharacterCard,
     clearBundledCardData,
+    syncRemoveDeletedTracksFromCard,
     bundleAndExportCharacterCard,
     checkAndUnpackEmbedded
   };

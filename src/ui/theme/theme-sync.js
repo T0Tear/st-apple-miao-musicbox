@@ -6,7 +6,7 @@
  * @publicExports parseCssColorRgba, syncThemeVariablesOnUiRoot, createSillyTavernThemeWatcher
  */
 
-import { THEME_PALETTES } from './palettes.js?v=1.1.1';
+import { THEME_PALETTES } from './palettes.js?v=1.2.15';
 
 export function parseCssColorRgba(raw, docOpt = null, winOpt = null) {
   if (!raw) return null;
@@ -358,6 +358,7 @@ export function createSillyTavernThemeWatcher({ store, getUiRoot, onThemeResynce
   let observer = null;
   let syncTimer = null;
   let bootTimers = [];
+  let unhookVis = null;
   let pendingResampleOnOpen = false;
 
   function runSync() {
@@ -384,9 +385,23 @@ export function createSillyTavernThemeWatcher({ store, getUiRoot, onThemeResynce
 
     if (!win || typeof win.MutationObserver !== 'function' || !doc) return;
 
+    const onVisChange = () => {
+      if (!doc.hidden && pendingResampleOnOpen && store.getState().modalOpen) {
+        runSync();
+      }
+    };
+    if (typeof doc.addEventListener === 'function') {
+      doc.addEventListener('visibilitychange', onVisChange);
+      unhookVis = () => doc.removeEventListener('visibilitychange', onVisChange);
+    }
+
     const scheduleResync = (records) => {
       const st = store.getState();
       if (st.settings && st.settings.theme !== 'auto') return;
+      if (doc.hidden) {
+        pendingResampleOnOpen = true;
+        return;
+      }
       // 当音乐盒主窗口处于收起状态时，若仅是 <head> 内酒馆前端卡/正则脚本动态刷 <style>，延迟到下次打开面板时再重采样，避免聊天期间强制同步回流
       if (!st.modalOpen && Array.isArray(records) && records.length > 0) {
         const onlyHeadMutations = records.every((r) => {
@@ -420,6 +435,10 @@ export function createSillyTavernThemeWatcher({ store, getUiRoot, onThemeResynce
   }
 
   function destroy() {
+    if (unhookVis) {
+      unhookVis();
+      unhookVis = null;
+    }
     bootTimers.forEach((tid) => clearTimeout(tid));
     bootTimers = [];
     if (syncTimer) {

@@ -16,16 +16,16 @@ import {
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES,
   buildFactoryDefaultSettings
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   clampSettingNumber,
   sanitizePosSetting,
   sanitizeQrCustomActions,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
 
 const BOOLEAN_SETTING_KEYS = [
-  'overrideAutoAccent', 'muted', 'autoPlayOnStartup', 'autoPlayOnCharSwitch', 'requireFirstCardUrlConfirm',
+  'overrideAutoAccent', 'muted', 'autoPlayOnStartup', 'autoPlayOnCharSwitch', 'requireFirstCardUrlConfirm', 'showDetailedHints', 'onboardingDone',
   'fallbackToGlobal', 'includeGlobalFoldersInChar', 'enableKeywordSwitch', 'pauseOnBackground',
   'enableSceneMvuSync', 'enableAiTagInject', 'enableTtsDucking',
   'enableFloorRollback', 'showSwitchToast', 'showFloatingOrb', 'showLibraryScopeCount',
@@ -74,8 +74,10 @@ export function sanitizePlayerSettings(raw, fromImportedBackup = false) {
     : 'ask';
   out.charSortMode = CHAR_SORT_MODES.some((m) => m.id === raw.charSortMode) ? raw.charSortMode : 'default';
   out.globalSortMode = GLOBAL_SORT_MODES.some((m) => m.id === raw.globalSortMode) ? raw.globalSortMode : 'default';
+  if (fromImportedBackup && raw.onboardingDone === undefined) {
+    out.onboardingDone = true;
+  }
 
-  void fromImportedBackup;
   return out;
 }
 
@@ -247,6 +249,63 @@ export function createSettingsRepository(opts = {}) {
     return idb.deleteSettingRaw(key);
   }
 
+  async function getKnownSeenCharKeys() {
+    const raw = await idb.getSettingRaw(SETTING_KEYS.KNOWN_SEEN_CHAR_KEYS, []);
+    return Array.isArray(raw) ? raw.filter((k) => typeof k === 'string' && k.startsWith('char::')) : [];
+  }
+
+  async function saveKnownSeenCharKeys(keysList) {
+    const clean = Array.from(
+      new Set((Array.isArray(keysList) ? keysList : []).filter((k) => typeof k === 'string' && k.startsWith('char::')))
+    ).slice(0, 2000);
+    await idb.setSettingRaw(SETTING_KEYS.KNOWN_SEEN_CHAR_KEYS, clean);
+    return clean;
+  }
+
+  /**
+   * 当角色卡被删除或清空配乐时，原子清除该角色名下所有随卡解包印记（unpacked_*、card_url_consent_*、card_anomaly_ack_*）
+   * 并同步从 KNOWN_SEEN_CHAR_KEYS 移除，彻底解决「删歌后再删卡重导同角色卡不显示角色音乐」的问题。
+   */
+  async function purgeCardPackSettingsForCharKeys(charKeysIterable) {
+    const targets = Array.from(new Set(Array.from(charKeysIterable || []).filter((k) => typeof k === 'string' && k && k !== '__GLOBAL__')));
+    if (targets.length === 0) return 0;
+    const prefixes = [];
+    targets.forEach((dk) => {
+      prefixes.push(`unpacked_${dk}_`);
+      prefixes.push(`card_url_consent_${dk}_`);
+      prefixes.push(`card_anomaly_ack_${dk}_`);
+    });
+    const targetSet = new Set(targets);
+
+    return idb.runReadwriteTx(['settings'], ({ settings }, _tx, setResult) => {
+      const reqAll = settings.getAll();
+      reqAll.onsuccess = () => {
+        const rows = Array.isArray(reqAll.result) ? reqAll.result : [];
+        let deletedCnt = 0;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const k = row && typeof row.key === 'string' ? row.key : '';
+          if (!k) continue;
+          if (k === SETTING_KEYS.KNOWN_SEEN_CHAR_KEYS && Array.isArray(row.value)) {
+            const filtered = row.value.filter((ck) => !targetSet.has(ck));
+            if (filtered.length !== row.value.length) {
+              settings.put({ key: SETTING_KEYS.KNOWN_SEEN_CHAR_KEYS, value: filtered });
+            }
+            continue;
+          }
+          for (let p = 0; p < prefixes.length; p++) {
+            if (k.startsWith(prefixes[p])) {
+              settings.delete(k);
+              deletedCnt++;
+              break;
+            }
+          }
+        }
+        setResult(deletedCnt);
+      };
+    });
+  }
+
   return {
     loadPlayerSettings,
     savePlayerSettings,
@@ -258,6 +317,9 @@ export function createSettingsRepository(opts = {}) {
     setLastPlayedTrackId,
     getArbitrarySetting,
     setArbitrarySetting,
-    deleteArbitrarySetting
+    deleteArbitrarySetting,
+    getKnownSeenCharKeys,
+    saveKnownSeenCharKeys,
+    purgeCardPackSettingsForCharKeys
   };
 }

@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — 苹果喵音乐盒 v1.1.1 软件架构与多 AI 协作契约
+# ARCHITECTURE.md — 苹果喵音乐盒 v1.2.15 软件架构与多 AI 协作契约
 
 > **致后续接手的 AI 助手（Claude / Gemini / ChatGPT 等）**：
 > 在修改本项目任何代码之前，请务必完整阅读本文档。本项目由非程序员项目主理人通过多 AI 接力维护，**架构清晰度、历史数据 100% 向后兼容、零构建原生运行（Zero-Build Native ES Modules）以及 96 项既有功能零删减** 是不可逾越的最高工程红线。
@@ -74,7 +74,7 @@ st-apple-miao-musicbox/
 │   │   ├── st-context.js                 # SillyTavern.getContext() 安全封装、角色/群聊唯一键提取、插件目录自动识别
 │   │   ├── st-events-bridge.js           # 酒馆事件全托管绑定与解绑（修复 Bug 4 零泄漏）、启动 750ms 防抢播状态机
 │   │   ├── chat-chip-decorator.js        # 聊天楼层 [BGM:] 免正则 TreeWalker 迷你黑胶胶囊渲染与点击即时回听
-│   │   ├── qr-helper-bridge.js           # TavernHelper 脚本树桥接 (v6) 与原生 #qr--bar 自定义快捷按钮组同步
+│   │   ├── qr-helper-bridge.js           # 纯内存/运行态 QR助手 垫片与原生 #qr--bar 快捷按钮组同步（自动清理旧版持久化脚本零残留）
 │   │   ├── ext-panel-wand.js             # 酒馆「扩展」管理抽屉 6 键面板与魔法棒菜单入口挂载
 │   │   └── extension-updater.js          # 酒馆 Git API 在线更新与纯本地 ZIP 安装的 GitHub manifest.json 版本比对
 │   └── ui/                               # [Layer 5] 统一 Design System 与 Hermetic Shadow DOM 视图层
@@ -89,7 +89,7 @@ st-apple-miao-musicbox/
 │       ├── shell/
 │       │   ├── floating-orb.js           # 严格圆形几何命中悬浮球、Pointer Capture 拖拽与切歌悬浮气泡
 │       │   ├── mini-bar.js               # 常驻迷你悬浮播放条与点击外部空白自动收起控制器
-│       │   ├── modal-chrome.js           # 主弹窗顶栏（苹果喵 1.1.1）、快捷缩放抽屉、播放器控制面板与四页签栏
+│       │   ├── modal-chrome.js           # 主弹窗顶栏（苹果喵 1.1.4）、快捷缩放抽屉、播放器控制面板与四页签栏
 │       │   └── shadow-host.js            # <html> Shadow DOM 挂载根、按 actionTag 分区增量渲染调度与全局委托事件处理器
 │       └── views/
 │           ├── library-view.js           # 🎧 曲库视图（角色/全局切换、分类管理抽屉、URL 批量导入、>80 首分片渲染与保草稿卡片）
@@ -133,7 +133,7 @@ st-apple-miao-musicbox/
 - 角色卡内嵌配乐扩展字段：`character.data.extensions.__st_bgm_embedded_pack__`
 - 独立音乐包文件头标识：`format: "ST_BGM_STUDIO_PACK"`
 - 酒馆扩展启用配置：`extensionSettings.apple_miao_musicbox`（自动无缝回退读取历史 `extensionSettings.apple_candy_musicbox`）
-- 全局窗口桥接句柄：`window.__ST_APPLE_MIAO_BGM_EXT__`（同时挂载兼容别名 `window.__ST_APPLE_CANDY_BGM_EXT__`），暴露 `openModal`、`openPrimarySurface`、`togglePlayPause`、`playNextTrack`、`playPreviousTrack`、`cycleLoopMode`、`toggleFloatingOrbVisibility`、`toggleMute`、`resetFloatingPosition`、`init`、`destroy`，供 `TavernHelper` 脚本 `st-apple-miao-qr-bridge-v6` 与用户自定义快速回复直接调用。
+- 全局窗口桥接句柄：`window.__ST_APPLE_MIAO_BGM_EXT__`（同时挂载兼容别名 `window.__ST_APPLE_CANDY_BGM_EXT__`），暴露 `openModal`、`openPrimarySurface`、`togglePlayPause`、`playNextTrack`、`playPreviousTrack`、`cycleLoopMode`、`toggleFloatingOrbVisibility`、`toggleMute`、`resetFloatingPosition`、`init`、`destroy`，供内存级 QR助手 桥接垫片与用户自定义快速回复直接调用（零持久化外部脚本写入）。
 
 ## 4. 数据流、状态管理与增量 UI 刷新机制
 

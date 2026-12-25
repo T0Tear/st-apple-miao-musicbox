@@ -5,16 +5,17 @@
  * @dependencies ../../core/utils.js, ../../security/platform-whitelist.js, ./dom.js
  * @publicExports createSoundWaveIcon, createCustomSlider, updateCustomSliderDom, bindCustomSlidersIn, createToggleSwitch,
  *   createConfirmBtn, createColorDot, createCategoryBadge, createSupportedUrlGuideNode,
- *   hasActivePendingCardConsent, createCardPackConsentBanner, triggerFilePicker,
+ *   createCardAnomalyItemsListNode, hasActivePendingCardConsent, createCardPackConsentBanner, triggerFilePicker,
  *   triggerLocalAudioOrPackPicker, withAsyncActionLock
  */
 
-import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.1.1';
+import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.2.15';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
+  AUTHOR_RECOMMENDED_CARD_PLATFORMS,
   getTrustedPlatformGuideGroups
-} from '../../security/platform-whitelist.js?v=1.1.1';
-import { el } from './dom.js?v=1.1.1';
+} from '../../security/platform-whitelist.js?v=1.2.15';
+import { el } from './dom.js?v=1.2.15';
 
 export function createSoundWaveIcon(isPlaying, extraClass = '') {
   const cls = `am-eq-bars${isPlaying ? ' playing' : ''}${extraClass ? ` ${extraClass}` : ''}`;
@@ -274,9 +275,9 @@ export function bindCustomSlidersIn(container, handlers) {
           dragging = false;
           wrap.removeAttribute('data-dragging');
           if (win && !captured) {
-            win.removeEventListener('pointermove', onWinMove);
-            win.removeEventListener('pointerup', onWinUp);
-            win.removeEventListener('pointercancel', onWinUp);
+            win.removeEventListener('pointermove', onWinMove, true);
+            win.removeEventListener('pointerup', onWinUp, true);
+            win.removeEventListener('pointercancel', onWinUp, true);
           }
           setPct(calcFromClientX(ev.clientX), true);
         };
@@ -295,9 +296,9 @@ export function bindCustomSlidersIn(container, handlers) {
             captured = false;
           }
           if (win && !captured) {
-            win.addEventListener('pointermove', onWinMove);
-            win.addEventListener('pointerup', onWinUp);
-            win.addEventListener('pointercancel', onWinUp);
+            win.addEventListener('pointermove', onWinMove, true);
+            win.addEventListener('pointerup', onWinUp, true);
+            win.addEventListener('pointercancel', onWinUp, true);
           }
           setPct(calcFromClientX(ev.clientX), false);
         });
@@ -353,6 +354,70 @@ export function createSupportedUrlGuideNode() {
   const groups = getTrustedPlatformGuideGroups();
   const platformCount = CARD_TRUSTED_AUDIO_PLATFORMS.length;
 
+  const thStyle = {
+    textAlign: 'left',
+    padding: '5px 6px',
+    borderBottom: '1px solid var(--border)',
+    color: 'var(--fg)',
+    fontWeight: '700',
+    fontSize: '10.8px',
+    background: 'var(--card-bg)'
+  };
+  const tdBaseStyle = {
+    padding: '5px 6px',
+    borderBottom: '1px dashed var(--border)',
+    verticalAlign: 'top',
+    fontSize: '10.8px',
+    lineHeight: '1.45',
+    wordBreak: 'break-word'
+  };
+
+  const recommendTableWrap = el(
+    'div',
+    {
+      dataset: { role: 'author-whitelist-recommend-table' },
+      style: {
+        border: '1px solid var(--border)',
+        borderRadius: '8px',
+        overflowX: 'auto',
+        marginTop: '2px',
+        marginBottom: '3px'
+      }
+    },
+    [
+      el(
+        'table',
+        {
+          style: {
+            width: '100%',
+            borderCollapse: 'collapse',
+            tableLayout: 'fixed'
+          }
+        },
+        [
+          el('thead', null, [
+            el('tr', null, [
+              el('th', { style: Object.assign({}, thStyle, { width: '28%' }) }, '推荐白名单平台'),
+              el('th', { style: Object.assign({}, thStyle, { width: '36%' }) }, '直链格式示例'),
+              el('th', { style: Object.assign({}, thStyle, { width: '36%' }) }, '打包注意事项')
+            ])
+          ]),
+          el(
+            'tbody',
+            null,
+            AUTHOR_RECOMMENDED_CARD_PLATFORMS.map((row) =>
+              el('tr', null, [
+                el('td', { style: Object.assign({}, tdBaseStyle, { color: 'var(--fg)', fontWeight: '600' }) }, row.name),
+                el('td', { style: tdBaseStyle }, [el('code', { style: { wordBreak: 'break-all' } }, row.format)]),
+                el('td', { style: Object.assign({}, tdBaseStyle, { color: 'var(--muted)' }) }, row.note)
+              ])
+            )
+          )
+        ]
+      )
+    ]
+  );
+
   return el(
     'div',
     {
@@ -361,21 +426,17 @@ export function createSupportedUrlGuideNode() {
     },
     [
       el('div', null, [
-        el('b', { style: { color: 'var(--accent-fg)' } }, '✅ 支持的 URL 链接（明确区分个人自用与作者随卡两套规则）：')
+        el('b', { style: { color: 'var(--accent-fg)' } }, '⭐ 作者随卡打包推荐平台速查表（玩家下载角色卡免确认即刻听歌）：')
       ]),
+      recommendTableWrap,
       el('div', null, [
         '• ',
-        el('b', null, '个人自用导入（广泛兼容公网直链，不受作者白名单限制）'),
-        '：支持任意公开可播放的 ',
-        el('code', null, 'https://'),
-        ' 或 ',
+        el('b', { style: { color: 'var(--fg)' } }, `完整 ${platformCount} 类随卡白名单覆盖范围`),
+        '（填写白名单 ',
         el('code', null, 'http://'),
-        ' 音频直链（.mp3 / .ogg / .wav / .flac / .m4a / .aac / .webm / .opus），自动转换 GitHub / GitLab / Codeberg / Gitee / HuggingFace 文件页、Dropbox 分享链、Vocaroo 与网易云公开单曲链接。'
-      ]),
-      el('div', null, [
-        '• ',
-        el('b', null, `作者随卡打包分享（${platformCount} 类公共平台白名单保护，全程零授权弹窗）`),
-        '：'
+        ' 打包时会自动实测升级为 ',
+        el('code', null, 'https://'),
+        '）：'
       ]),
       ...groups.map((grp) =>
         el('div', { style: { paddingLeft: '8px' } }, [
@@ -383,24 +444,104 @@ export function createSupportedUrlGuideNode() {
           (grp.items || []).map((it) => it.label).join('、')
         ])
       ),
-      el('div', { style: { paddingLeft: '8px' } }, [
-        '若可信白名单平台填写了 ',
-        el('code', null, 'http://'),
-        '，打包时将自动尝试升级并实测验证 ',
+      el('div', { style: { marginTop: '2px' } }, [
+        '• ',
+        el('b', { style: { color: 'var(--fg)' } }, '个人自用导入不受白名单限制'),
+        '：自己本地听歌支持任意公开可播的 ',
         el('code', null, 'https://'),
-        ' 音频可用性。'
+        ' 或 ',
+        el('code', null, 'http://'),
+        ' 音频直链；仅在「打包写入/导出角色卡」分发给其他玩家时才限制为上述公共托管平台，防止私人域名记录玩家 IP 或临时链接过期失效。'
       ]),
       el('div', { style: { marginTop: '2px' } }, [
-        el('b', { style: { color: '#ef4444' } }, '❌ 明确禁止的 URL 链接：')
+        el('b', { style: { color: '#ef4444' } }, '❌ 无法直接打包或播放的链接（避坑说明）：')
       ]),
       el('div', null, [
-        '• 普通视频/音乐网页播放页（如 B 站、YouTube、QQ音乐/酷狗网页页、网易云歌单/专辑页、百度/阿里/夸克网盘分享页）；非音频文件（HTML / JS / JSON / 图片 / 压缩包）；',
+        '• 普通视频/音乐网页与网盘分享页（如 B 站视频或音频页、YouTube、百度/阿里/夸克网盘分享页、网易云歌单页）返回的是网页而非音频流，请先导出为 ',
+        el('code', null, '.mp3 / .ogg'),
+        ' 上传至上方推荐平台或本地导入内嵌；严禁 ',
         el('code', null, 'file://'),
-        ' 等非 HTTP(S) 协议、',
-        el('code', null, 'localhost / 127.0.0.1 / 192.168.x.x'),
-        ' 等本地内网 IP、DNS 重绑定域名或含账号密码的私有地址。'
+        '、',
+        el('code', null, '127.0.0.1 / 192.168.x.x'),
+        ' 等内网地址及带私有 ',
+        el('code', null, 'Signature / token'),
+        ' 鉴权参数的临时链接随卡导出。'
       ])
     ]
+  );
+}
+
+export function createCardAnomalyItemsListNode(riskyUrlItems = [], hardBlockedItems = []) {
+  const risky = Array.isArray(riskyUrlItems) ? riskyUrlItems : [];
+  const blocked = Array.isArray(hardBlockedItems) ? hardBlockedItems : [];
+  if (risky.length === 0 && blocked.length === 0) return null;
+
+  const renderRow = (it, idx, isRiskyChoice) =>
+    el(
+      'div',
+      {
+        dataset: { role: isRiskyChoice ? 'card-anomaly-risky-item' : 'card-anomaly-blocked-item' },
+        style: {
+          padding: '6px 8px',
+          borderRadius: '7px',
+          border: '1px solid var(--border)',
+          background: 'var(--inp-bg)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '3px'
+        }
+      },
+      [
+        el('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' } }, [
+          el(
+            'span',
+            { style: { fontWeight: '650', fontSize: '11.4px', color: 'var(--fg)', wordBreak: 'break-word' } },
+            `${idx}. 《${it.title || '未命名曲目'}》`
+          ),
+          el(
+            'span',
+            {
+              className: 'tag',
+              style: isRiskyChoice
+                ? { background: 'rgba(245,158,11,0.14)', color: '#d97706', border: '1px solid rgba(245,158,11,0.32)', fontSize: '10.3px' }
+                : { background: 'rgba(148,163,184,0.16)', color: 'var(--muted)', border: '1px solid var(--border)', fontSize: '10.3px' }
+            },
+            isRiskyChoice ? '非白名单外链 · 可自选' : '无法作为音频导入'
+          )
+        ]),
+        it.host
+          ? el('div', { style: { fontSize: '10.6px', color: 'var(--muted)', wordBreak: 'break-all' } }, [
+              '来源：',
+              el('code', null, it.host)
+            ])
+          : null,
+        el(
+          'div',
+          { style: { fontSize: '10.9px', lineHeight: '1.45', color: 'var(--fg)', opacity: '0.9' } },
+          `说明：${it.reason || '链接不在随卡支持平台范围内'}`
+        )
+      ]
+    );
+
+  const rows = [];
+  let seq = 1;
+  risky.forEach((it) => rows.push(renderRow(it, seq++, true)));
+  blocked.forEach((it) => rows.push(renderRow(it, seq++, false)));
+
+  return el(
+    'div',
+    {
+      dataset: { role: 'card-anomaly-items-list' },
+      style: {
+        maxHeight: '185px',
+        overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '5px',
+        padding: '1px 0'
+      }
+    },
+    rows
   );
 }
 
@@ -412,6 +553,8 @@ export function hasActivePendingCardConsent(state) {
       state.currentChar.isCharacter &&
       state.pendingCardPackConsent.charKey === state.currentChar.key &&
       (state.pendingCardPackConsent.status === 'pending' ||
+        state.pendingCardPackConsent.status === 'risky_confirm' ||
+        state.pendingCardPackConsent.status === 'blocked_notice' ||
         state.pendingCardPackConsent.status === 'all_blocked')
   );
 }
@@ -424,122 +567,126 @@ export function createCardPackConsentBanner(state, inPackTab = false) {
 
   if (pc.status === 'rejected') {
     if (!inPackTab && Array.isArray(state.tracks) && state.tracks.length > 0) return null;
-    const totalExtCnt = Number(pc.trustedUrlCount || 0);
-    const totalLocCnt = Number(pc.localCount || 0);
-    const summaryRejectTxt =
-      totalExtCnt > 0
-        ? `🛡️ 已拒绝载入此卡自带的 ${totalExtCnt} 首外链${totalLocCnt > 0 ? `与 ${totalLocCnt} 首内嵌` : ''}配乐（未联网、未写盘）`
-        : `🛡️ 已暂不载入此卡自带的 ${totalLocCnt} 首内嵌本地配乐（未写入 user/files/）`;
     return el('div', { className: 'sec', style: { borderStyle: 'dashed', padding: '8px 10px' } }, [
       el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, [
-        el('span', { style: { fontSize: '11.4px', color: 'var(--muted)' } }, summaryRejectTxt),
-        el('div', { style: { display: 'flex', gap: '5px', flexWrap: 'wrap' } }, [
-          totalLocCnt > 0 && totalExtCnt > 0
-            ? el(
-                'button',
-                { type: 'button', className: 'btn', style: { height: '25px' }, dataset: { act: 'approve-card-pack-local' } },
-                '💾 仅载入本地音频'
-              )
-            : null,
-          el(
-            'button',
-            { type: 'button', className: 'btn primary', style: { height: '25px' }, dataset: { act: 'approve-card-pack' } },
-            totalExtCnt > 0 ? '✅ 允许并载入配乐' : '✅ 载入内嵌本地音频'
+        el('span', { style: { fontSize: '11.4px', color: 'var(--muted)' } }, `已拒绝随卡配乐「${pc.charName || '当前角色'}」`),
+        el(
+          'button',
+          { type: 'button', className: 'btn primary', style: { height: '25px' }, dataset: { act: 'approve-card-pack' } },
+          '载入'
+        )
+      ])
+    ]);
+  }
+
+  if (pc.status === 'risky_confirm' || pc.status === 'blocked_notice' || pc.status === 'all_blocked') {
+    const riskyList = Array.isArray(pc.riskyUrlItems) ? pc.riskyUrlItems : [];
+    const hardList = Array.isArray(pc.hardBlockedItems) ? pc.hardBlockedItems : [];
+    const hasRisky = pc.status === 'risky_confirm' && riskyList.length > 0;
+    const loadedOkCnt = Math.max(0, Number(pc.importedCompliantCount) || 0);
+
+    return el('div', { className: 'consent-card', dataset: { role: 'card-consent-banner' } }, [
+      el('div', { className: 'sec-hd' }, [
+        el(
+          'span',
+          null,
+          hasRisky
+            ? `💡 「${pc.charName || '当前角色'}」随卡配乐链接提示`
+            : `💡 「${pc.charName || '当前角色'}」部分随卡配乐未能导入`
+        )
+      ]),
+      el('div', { style: { fontSize: '11.3px', lineHeight: '1.5', color: 'var(--fg)' } }, [
+        loadedOkCnt > 0
+          ? `已自动载入 ${loadedOkCnt} 首合规配乐。检测到以下曲目存在非白名单链接或格式异常：`
+          : '检测到该角色卡携带的以下配乐存在非白名单链接或格式异常：'
+      ]),
+      createCardAnomalyItemsListNode(riskyList, hardList),
+      hasRisky
+        ? el(
+            'div',
+            { style: { fontSize: '10.8px', lineHeight: '1.45', color: 'var(--muted)' } },
+            '提示：非白名单公网外链本身通过了基础音频格式检查，但加载时对方网站可见你的访问网络 IP，可自行选择跳过或继续导入。'
           )
-        ])
+        : null,
+      el('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', flexWrap: 'wrap' } }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: hasRisky && loadedOkCnt > 0 ? 'btn primary' : 'btn',
+            style: { height: '27px' },
+            dataset: { act: 'dismiss-card-anomaly' }
+          },
+          hasRisky ? (loadedOkCnt > 0 ? '跳过风险曲目' : '暂不导入') : '我知道了'
+        ),
+        hasRisky
+          ? el(
+              'button',
+              {
+                type: 'button',
+                className: loadedOkCnt > 0 ? 'btn' : 'btn primary',
+                style: { height: '27px' },
+                dataset: { act: 'approve-card-risky-urls' }
+              },
+              `已知晓风险，继续导入 (${riskyList.length}首)`
+            )
+          : null
       ])
     ]);
   }
 
-  if (pc.status === 'all_blocked') {
-    const blkTotal = Number(pc.blockedUrlCount || 0) + Number(pc.blockedB64Count || 0);
-    const blkHostsStr =
-      Array.isArray(pc.blockedHosts) && pc.blockedHosts.length > 0
-        ? `（来源：${pc.blockedHosts.join('、')}）`
-        : '';
-    return el('div', { className: 'consent-card blocked', dataset: { role: 'card-consent-banner' } }, [
-      el('div', { className: 'sec-hd', style: { color: '#ef4444' } }, [
-        el('span', null, '🛡️ 已拦截不安全或伪造的随卡配乐数据（未发请求、未写磁盘）')
-      ]),
-      el('div', { style: { fontSize: '11.4px', lineHeight: '1.48', color: 'var(--fg)' } }, [
-        '检测到「',
-        el('b', null, pc.charName || '当前角色'),
-        '」随卡携带了 ',
-        el('b', null, String(blkTotal)),
-        ` 首非合规外链（如非白名单/含私有签名）或非真实音频数据${blkHostsStr}，已自动阻断。`
-      ]),
-      el('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, [
-        el('button', { type: 'button', className: 'btn', style: { height: '26px' }, dataset: { act: 'reject-card-pack' } }, '我知道了')
-      ])
-    ]);
+  const urlCnt =
+    Math.max(0, Number(pc.trustedUrlCount || 0)) +
+    (Array.isArray(pc.riskyUrlItems) ? pc.riskyUrlItems.length : 0);
+  const locCnt = Math.max(0, Number(pc.localCount || 0));
+  const locSizeTxt =
+    locCnt > 0 && Number(pc.approxLocalBytes) > 0
+      ? `（${formatBytes(pc.approxLocalBytes).replace(/\s+/g, '')}）`
+      : '';
+  let conciseBodyTxt = '';
+  if (urlCnt > 0 && locCnt > 0) {
+    conciseBodyTxt = `含 ${urlCnt} 首外链 + ${locCnt} 首本地${locSizeTxt}`;
+  } else if (urlCnt > 0) {
+    conciseBodyTxt = `含 ${urlCnt} 首外链`;
+  } else {
+    conciseBodyTxt = `含 ${locCnt} 首本地${locSizeTxt}`;
   }
-
-  const hostBadges = Array.isArray(pc.hostEntries)
-    ? pc.hostEntries.map((he) =>
-        el('span', { className: 'tag disk' }, `${he.host} × ${Number(he.count || 0)}`)
-      )
-    : [];
-  const hasUrls = Number(pc.trustedUrlCount || 0) > 0;
-  const hasLocals = Number(pc.localCount || 0) > 0;
-  const totalBlockedExtra = Number(pc.blockedUrlCount || 0) + Number(pc.blockedB64Count || 0);
+  const dontAskChecked = Boolean(state && state.cardConfirmDontAskAgain);
 
   return el('div', { className: 'consent-card', dataset: { role: 'card-consent-banner' } }, [
     el('div', { className: 'sec-hd' }, [
-      el('span', null, `🛡️ 发现「${pc.charName || '当前角色'}」随卡配乐包 · 待你确认`),
-      el('span', { className: 'tag url' }, hasUrls ? '当前未联网' : '待确认写入')
+      el('span', null, `发现随卡配乐「${pc.charName || '当前角色'}」`)
     ]),
-    el('div', { style: { fontSize: '11.4px', lineHeight: '1.48', color: 'var(--fg)' } },
-      hasUrls
-        ? [
-            '包含 🔗 已验证公共 HTTPS 托管外链 ',
-            el('b', null, String(Number(pc.trustedUrlCount || 0))),
-            ' 首',
-            hasLocals
-              ? [
-                  ' + 💾 本地内嵌音频 ',
-                  el('b', null, String(Number(pc.localCount))),
-                  ` 首（约 ${formatBytes(pc.approxLocalBytes)}）`
-                ]
-              : null,
-            '。点允许后将载入配乐（外链启用 ',
-            el('code', null, 'no-referrer'),
-            ' 匿名请求，内嵌音频经魔数校验后存入 ',
-            el('code', null, 'user/files/'),
-            '）：'
-          ]
-        : [
-            '包含 💾 本地内嵌音频 ',
-            el('b', null, String(Number(pc.localCount || 0))),
-            ` 首（约 ${formatBytes(pc.approxLocalBytes)}，无外部网络链接）。点允许后将写入当前酒馆 `,
-            el('code', null, 'user/files/'),
-            ' 目录并加入角色歌单。'
-          ]
-    ),
-    hostBadges.length > 0
-      ? el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '5px' } }, hostBadges)
-      : null,
-    totalBlockedExtra > 0
-      ? el('div', { style: { fontSize: '11.2px', color: '#f59e0b', lineHeight: '1.42' } }, [
-          '⚠️ 另有 ',
-          el('b', null, String(totalBlockedExtra)),
-          ` 首非合规外链或非真实音频数据${(pc.blockedHosts || []).length ? `（${(pc.blockedHosts || []).join('、')}）` : ''}已被自动剔除。`
-        ])
-      : null,
-    el('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', flexWrap: 'wrap' } }, [
+    el('div', { style: { fontSize: '11.6px', lineHeight: '1.45', color: 'var(--fg)' } }, conciseBodyTxt),
+    el('div', { style: { display: 'flex', gap: '8px', marginTop: '2px' } }, [
       el(
         'button',
-        { type: 'button', className: 'btn', style: { height: '27px' }, dataset: { act: 'reject-card-pack' } },
-        hasUrls ? '🚫 拒绝外链 (不联网)' : '🚫 暂不载入'
+        { type: 'button', className: 'btn', style: { height: '29px', flex: '1' }, dataset: { act: 'reject-card-pack' } },
+        '拒绝'
       ),
-      hasLocals && hasUrls
-        ? el(
-            'button',
-            { type: 'button', className: 'btn', style: { height: '27px' }, dataset: { act: 'approve-card-pack-local' } },
-            '💾 仅载入本地音频'
-          )
-        : null,
-      el('button', { type: 'button', className: 'btn primary', style: { height: '27px' }, dataset: { act: 'approve-card-pack' } }, '✅ 允许并载入配乐')
-    ])
+      el(
+        'button',
+        { type: 'button', className: 'btn primary', style: { height: '29px', flex: '1' }, dataset: { act: 'approve-card-pack' } },
+        '载入'
+      )
+    ]),
+    el(
+      'button',
+      {
+        type: 'button',
+        className: `btn${dontAskChecked ? ' active' : ''}`,
+        style: {
+          height: '26px',
+          width: '100%',
+          fontSize: '11px',
+          justifyContent: 'center',
+          opacity: dontAskChecked ? '1' : '0.86'
+        },
+        dataset: { act: 'toggle-card-confirm-never-ask' },
+        'aria-pressed': dontAskChecked ? 'true' : 'false'
+      },
+      `${dontAskChecked ? '☑' : '☐'} 以后新卡不再提示（可在设置恢复）`
+    )
   ]);
 }
 

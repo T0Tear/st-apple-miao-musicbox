@@ -7,7 +7,7 @@
  * @publicExports UNLOCK_GESTURE_EVENTS, createAutoplayUnlockManager
  */
 
-import { configureAmbientAudioSession } from './audio-deck.js?v=1.1.1';
+import { configureAmbientAudioSession } from './audio-deck.js?v=1.2.15';
 
 export const UNLOCK_GESTURE_EVENTS = Object.freeze([
   'pointerdown', 'touchstart', 'mousedown',
@@ -20,7 +20,8 @@ export function createAutoplayUnlockManager({
   onAudioContextStateChanged,
   onUnlockGestureTriggered,
   onAnyUserGesture,
-  isPausedByBackground
+  isPausedByBackground,
+  shouldSkipUnlockOnEvent
 }) {
   const hookedIframeDocs = new Set();
   const hookedIframeEls = new Set();
@@ -37,13 +38,16 @@ export function createAutoplayUnlockManager({
   let wakeGlobalListenersFn = null;
   let hibernateGlobalListenersFn = null;
 
-  function triggerAllRegisteredUnlockGestures() {
+  function triggerAllRegisteredUnlockGestures(ev) {
+    if (ev && typeof shouldSkipUnlockOnEvent === 'function' && shouldSkipUnlockOnEvent(ev)) {
+      return;
+    }
     hasObservedUserGesture = true;
     if (typeof globalResumeGestureFn === 'function') {
-      try { globalResumeGestureFn(); } catch (_) {}
+      try { globalResumeGestureFn(ev); } catch (_) {}
     }
     if (typeof activeUnlockGestureFn === 'function') {
-      try { activeUnlockGestureFn(); } catch (_) {}
+      try { activeUnlockGestureFn(ev); } catch (_) {}
     }
   }
 
@@ -99,7 +103,10 @@ export function createAutoplayUnlockManager({
     const win = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
     if (!doc || !win) return;
 
-    const resumeOnceOrWhenSuspended = () => {
+    const resumeOnceOrWhenSuspended = (ev) => {
+      if (ev && typeof shouldSkipUnlockOnEvent === 'function' && shouldSkipUnlockOnEvent(ev)) {
+        return;
+      }
       hasObservedUserGesture = true;
       configureAmbientAudioSession();
       if (isPausedByBackground && isPausedByBackground()) return;
@@ -154,6 +161,10 @@ export function createAutoplayUnlockManager({
 
     const onPageShowOrFocus = () => {
       if (doc.hidden) return;
+      if (unlockArmed) {
+        ensureIframeObserver();
+        bindIframeUnlockTargets();
+      }
       if (!shouldTryResumeOnFocus || shouldTryResumeOnFocus()) {
         configureAmbientAudioSession();
         if (isPausedByBackground && isPausedByBackground()) return;
@@ -212,8 +223,10 @@ export function createAutoplayUnlockManager({
     disconnectIframeObserverFn = disconnectIframeObserver;
     wakeGlobalListenersFn = () => {
       bindGlobalGestures();
-      ensureIframeObserver();
-      bindIframeUnlockTargets();
+      if (!doc.hidden) {
+        ensureIframeObserver();
+        bindIframeUnlockTargets();
+      }
     };
     hibernateGlobalListenersFn = () => {
       if (unlockArmed) return;

@@ -11,10 +11,10 @@ import {
   VERSION,
   BUILTIN_EXT_GITHUB_REPO_URL,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=1.1.1';
-import { compareSemverStrings } from '../core/utils.js?v=1.1.1';
-import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.1.1';
-import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
+import { compareSemverStrings } from '../core/utils.js?v=1.2.15';
+import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.2.15';
+import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.2.15';
 
 function isRetiredLegacyRepoUrl(rawUrl) {
   const gh = parseGitHubOwnerRepo(rawUrl);
@@ -336,7 +336,7 @@ export function createExtensionUpdater({
 
         if (notify) {
           if (hasUpd && (manual || store.getState().settings.autoCheckExtUpdate)) {
-            notify(`🎉 苹果喵音乐盒检测到新版本${remoteManifestVer ? ` v${remoteManifestVer}` : ''}，可在「设置 -> 检测插件更新与说明书」中自行确认是否更新`, 'info');
+            notify(`🎉 苹果喵音乐盒检测到新版本${remoteManifestVer ? ` v${remoteManifestVer}` : ''}，可在「设置 -> 检测插件更新」中自行确认是否更新`, 'info');
           } else if (manual && !effectiveNeedReload) {
             notify(`✅ 当前已是最新版本 v${VERSION}`, 'success');
           }
@@ -379,7 +379,7 @@ export function createExtensionUpdater({
 
         if (notify) {
           if (hasUpd && (manual || store.getState().settings.autoCheckExtUpdate)) {
-            notify(`🎉 发现新版本 v${remoteVer}，可在「设置 -> 检测插件更新与说明书」中自行选择是否更新`, 'info');
+            notify(`🎉 发现新版本 v${remoteVer}，可在「设置 -> 检测插件更新」中自行选择是否更新`, 'info');
           } else if (manual && !effectiveNeedReload) {
             notify(`✅ 当前已是最新版本 v${VERSION}`, 'success');
           }

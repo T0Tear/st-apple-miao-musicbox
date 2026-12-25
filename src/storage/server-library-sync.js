@@ -8,7 +8,7 @@
  *   4) 分类五级全序状态戳（folderItemStamps，移除优先平局裁决，物理隔离不挂 _provenance）；
  *   5) pendingMutations 键级状态差量精确销账（严禁用整曲 updatedAt 误销账）与 Pre-Flight 先行同步染色；
  *   6) 所有外部序列化载荷（stbgm_server_library_v1.json 与 extensionSettings.libraryMirror）100% 正白名单新建对象构造。
- * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ./tavern-disk-store.js, ./idb-adapter.js, ./track-repository.js, ./folder-repository.js
+ * @dependencies ../core/constants.js, ../core/utils.js, ../security/url-normalizer.js, ./tavern-disk-store.js, ./idb-adapter.js, ./track-repository.js
  * @publicExports sanitizeFieldStampsForCatalog, sanitizeFolderItemStampsForCatalog, sanitizeTrackForServerCatalog, createServerLibrarySync
  */
 
@@ -20,14 +20,14 @@ import {
   SERVER_LIBRARY_CATALOG_FILE,
   MAX_INLINE_EXTENSION_MIRROR_TRACKS,
   MAX_BACKUP_TRACKS
-} from '../core/constants.js?v=1.1.1';
+} from '../core/constants.js?v=1.2.15';
 import {
   isUnsafeObjKey,
   sanitizeScopeKey,
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport
-} from '../core/utils.js?v=1.1.1';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.1.1';
+} from '../core/utils.js?v=1.2.15';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.15';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -35,7 +35,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.1.1';
+} from './tavern-disk-store.js?v=1.2.15';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -52,11 +52,11 @@ import {
   compareFolderItemStamps,
   pickWinningFolderStamp,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=1.1.1';
+} from './idb-adapter.js?v=1.2.15';
 import {
   sumPlayByClientMap,
   normalizeTrackPlayVector
-} from './track-repository.js?v=1.1.1';
+} from './track-repository.js?v=1.2.15';
 
 const MAX_TOMBSTONES = 3000;
 const TOMBSTONE_TTL_MS = 180 * 24 * 3600 * 1000;

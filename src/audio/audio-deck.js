@@ -164,7 +164,11 @@ function markOwnedAudio(a) {
 
 function hardKillAudioElement(a) {
   if (!a) return;
+  try { a.loop = false; } catch (_) {}
+  try { a.muted = true; } catch (_) {}
+  try { a.volume = 0; } catch (_) {}
   try { a.pause(); } catch (_) {}
+  try { a.src = ''; } catch (_) {}
   try { a.removeAttribute('src'); } catch (_) {}
   try { a.srcObject = null; } catch (_) {}
   try { a.load(); } catch (_) {}
@@ -431,10 +435,7 @@ export function createAudioDeck(opts = {}) {
     },
 
     pauseDeck() {
-      if (this.mode === 'webaudio') {
-        this.stopWebAudioNodeOnly(true);
-        return;
-      }
+      this.stopWebAudioNodeOnly(this.mode === 'webaudio');
       if (mediaEl) {
         try { mediaEl.pause(); } catch (_) {}
       }
@@ -447,6 +448,7 @@ export function createAudioDeck(opts = {}) {
         return Promise.reject(new Error('WebAudio unavailable'));
       }
       this.stopWebAudioNodeOnly(false);
+      this.destroyFallbackAudio();
 
       const siblingDeck = getSiblingDeck(this);
       if (
@@ -525,11 +527,15 @@ export function createAudioDeck(opts = {}) {
             settled = true;
             clearTimeout(unlockWaitTimer);
             cleanupWait();
-            if (this.waSource === srcNode && this.loadSeq === seqSnap) {
-              this.waPendingAutoStart = false;
-              this.waStartCtxTime = ctx.currentTime;
-              this.waPlaying = true;
+            if (this.waSource !== srcNode || this.loadSeq !== seqSnap) {
+              const stoppedErr = new Error('WebAudio source stopped before context resumed');
+              stoppedErr.name = 'AbortError';
+              reject(stoppedErr);
+              return;
             }
+            this.waPendingAutoStart = false;
+            this.waStartCtxTime = ctx.currentTime;
+            this.waPlaying = true;
             suppressBrowserMediaSession();
             if (this.onPlayingCb) this.onPlayingCb();
             resolve();
@@ -675,6 +681,7 @@ export function createAudioDeck(opts = {}) {
         return this.startWebAudioFromOffset(curOff);
       }
       if (this.mode === 'html5' && mediaEl) {
+        this.stopWebAudioNodeOnly(false);
         try {
           const p = mediaEl.play();
           return p && typeof p.then === 'function' ? p : Promise.resolve();
@@ -851,6 +858,17 @@ export function createAudioDeck(opts = {}) {
       this.pendingWaSrcLabel = '';
       this.pendingWaTrackId = '';
       this.stopWebAudioNodeOnly(false);
+      if (this.waGain) {
+        const ctx = getSharedAudioCtx();
+        try {
+          if (ctx && typeof this.waGain.gain.cancelScheduledValues === 'function') {
+            this.waGain.gain.cancelScheduledValues(ctx.currentTime);
+          }
+        } catch (_) {}
+        try { this.waGain.gain.value = 0; } catch (_) {}
+        try { this.waGain.disconnect(); } catch (_) {}
+        this.waGain = null;
+      }
       this.waBuffer = null;
       this.waByteLength = 0;
       this.waRawBlob = null;

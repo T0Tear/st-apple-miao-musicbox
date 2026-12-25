@@ -2,38 +2,37 @@
  * @module src/ui/views/cache-view
  * @layer UI Presentation (Layer 5)
  * @responsibility 缓存管理视图（物理去重计量总览、角色/全局双子栏、存储类型四态筛选、默认全收拢策略、
- *   5 处汇总级实心红色「🗑️ 删除本地导入」按钮与范围计算、孤儿角色卡迁移重绑与跳转作者编辑）
+ *   单曲本地删除确认与 URL 缓存直清、孤儿角色卡迁移重绑与跳转作者编辑）
  * @dependencies ../../core/utils.js, ../../security/url-normalizer.js, ../../storage/tavern-disk-store.js,
  *   ../../storage/folder-repository.js, ../../integrations/st-context.js,
  *   ../theme/palettes.js, ../primitives/dom.js, ../primitives/controls.js, ./library-view.js
  * @publicExports buildCacheManagerData, getMatchedRoleCacheEntries, buildGlobalCacheCategoryGroups,
- *   computeDeleteLocalImportScopePayload, renderRoleCacheGroupsDom, renderGlobalCacheListDom, renderCacheManagerTabDom
+ *   renderRoleCacheGroupsDom, renderGlobalCacheListDom, renderCacheManagerTabDom
  */
 
-import { clampSettingNumber, formatBytes } from '../../core/utils.js?v=1.1.1';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.1.1';
+import { clampSettingNumber, formatBytes } from '../../core/utils.js?v=1.2.15';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.2.15';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
-  isTrueLocalOriginalLinkTrack,
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.1.1';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.1.1';
+} from '../../storage/tavern-disk-store.js?v=1.2.15';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.15';
 import {
   resolveLiveCharCardDisplayName,
   collectAliveCharKeySet
-} from '../../integrations/st-context.js?v=1.1.1';
-import { UI_ICONS } from '../theme/palettes.js?v=1.1.1';
-import { el, svgEl } from '../primitives/dom.js?v=1.1.1';
+} from '../../integrations/st-context.js?v=1.2.15';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.15';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.15';
 import {
   createColorDot,
   createCategoryBadge,
   createConfirmBtn
-} from '../primitives/controls.js?v=1.1.1';
-import { getTrackSearchableCharNames } from './library-view.js?v=1.1.1';
+} from '../primitives/controls.js?v=1.2.15';
+import { getTrackSearchableCharNames } from './library-view.js?v=1.2.15';
 
 export function buildCacheManagerData(state, diskStore) {
   const all = state.allTracksCache || [];
@@ -87,7 +86,10 @@ export function buildCacheManagerData(state, diskStore) {
         tracks: [],
         bytes: 0,
         cachedUrlCount: 0,
-        urlCacheBytes: 0
+        urlCacheBytes: 0,
+        seenGroupUrls: new Set(),
+        seenGroupPacks: new Set(),
+        seenGroupLocals: new Set()
       };
     }
     const g = groupsMap[key];
@@ -99,8 +101,8 @@ export function buildCacheManagerData(state, diskStore) {
 
     const storageKind = isUrl ? 'url_browser' : isPackImp ? 'pack_import' : 'local_import';
     let bytes = 0;
+    let groupBytes = 0;
     let rawCachedBytes = 0;
-    let isSharedCacheDup = false;
 
     if (isUrl) {
       totalUrlTrackCount++;
@@ -109,19 +111,23 @@ export function buildCacheManagerData(state, diskStore) {
       if (browserCachedUrl) {
         const normU = normalizeAudioUrl(t.url || t.originalUrl || '');
         rawCachedBytes = Number(t.browserCacheBytes) || 0;
+        bytes = rawCachedBytes;
         g.cachedUrlCount++;
-        g.urlCacheBytes += rawCachedBytes;
-        if (normU && accountedCachedUrls.has(normU)) {
-          isSharedCacheDup = true;
-          bytes = 0;
+        if (normU && g.seenGroupUrls.has(normU)) {
+          groupBytes = 0;
         } else {
+          if (normU) g.seenGroupUrls.add(normU);
+          groupBytes = rawCachedBytes;
+          g.urlCacheBytes += rawCachedBytes;
+        }
+        if (!(normU && accountedCachedUrls.has(normU))) {
           if (normU) accountedCachedUrls.add(normU);
-          bytes = rawCachedBytes;
           totalBrowserCachedUrlCount++;
-          totalBrowserCachedUrlBytes += bytes;
+          totalBrowserCachedUrlBytes += rawCachedBytes;
         }
       } else {
         bytes = 0;
+        groupBytes = 0;
         totalUncachedUrlCount++;
       }
     } else if (isPackImp) {
@@ -132,13 +138,16 @@ export function buildCacheManagerData(state, diskStore) {
       const sbKey = getSharedBlobKeyForTrack(t);
       const packDedupKey = diskPath ? `disk::${diskPath}` : sbKey ? `blob::${sbKey}` : '';
       rawCachedBytes = Number(t.size) > 0 ? Number(t.size) : 0;
-      if (packDedupKey && accountedSharedPackSources.has(packDedupKey)) {
-        isSharedCacheDup = true;
-        bytes = 0;
+      bytes = rawCachedBytes;
+      if (packDedupKey && g.seenGroupPacks.has(packDedupKey)) {
+        groupBytes = 0;
       } else {
+        if (packDedupKey) g.seenGroupPacks.add(packDedupKey);
+        groupBytes = rawCachedBytes;
+      }
+      if (!(packDedupKey && accountedSharedPackSources.has(packDedupKey))) {
         if (packDedupKey) accountedSharedPackSources.add(packDedupKey);
-        bytes = rawCachedBytes;
-        totalPackImportBytes += bytes;
+        totalPackImportBytes += rawCachedBytes;
       }
     } else {
       totalLocalOriginalCount++;
@@ -149,13 +158,16 @@ export function buildCacheManagerData(state, diskStore) {
       const locDedupKey = locDiskPath ? `disk::${locDiskPath}` : locRefKey ? `loc::${locRefKey}` : '';
       const isMissing = diskStore ? diskStore.isLocalTrackMarkedMissing(t) : false;
       rawCachedBytes = locDiskPath && !isMissing && Number(t.size) > 0 ? Number(t.size) : 0;
-      if (rawCachedBytes > 0 && locDedupKey && accountedSharedLocalSources.has(locDedupKey)) {
-        isSharedCacheDup = true;
-        bytes = 0;
+      bytes = rawCachedBytes;
+      if (rawCachedBytes > 0 && locDedupKey && g.seenGroupLocals.has(locDedupKey)) {
+        groupBytes = 0;
       } else {
+        if (rawCachedBytes > 0 && locDedupKey) g.seenGroupLocals.add(locDedupKey);
+        groupBytes = rawCachedBytes;
+      }
+      if (!(rawCachedBytes > 0 && locDedupKey && accountedSharedLocalSources.has(locDedupKey))) {
         if (rawCachedBytes > 0 && locDedupKey) accountedSharedLocalSources.add(locDedupKey);
-        bytes = rawCachedBytes;
-        totalLocalOriginalBytes += bytes;
+        totalLocalOriginalBytes += rawCachedBytes;
       }
     }
 
@@ -168,11 +180,11 @@ export function buildCacheManagerData(state, diskStore) {
       browserCachedUrl,
       localOriginalRef,
       bytes,
+      groupBytes,
       rawCachedBytes,
-      isSharedCacheDup,
       inIdb: Boolean(blobMap[getSharedBlobKeyForTrack(t)])
     });
-    g.bytes += bytes;
+    g.bytes += groupBytes;
   });
 
   const curCharKey = (state.currentChar && state.currentChar.key) || '';
@@ -318,7 +330,7 @@ export function buildGlobalCacheCategoryGroups(state, globalGroup, libraryServic
       };
     }
     catMap[fid].tracks.push(item);
-    catMap[fid].bytes += Number(item.bytes) || 0;
+    catMap[fid].bytes += Number(item.groupBytes !== undefined ? item.groupBytes : item.bytes) || 0;
     if (item.isUrl && item.browserCachedUrl) {
       catMap[fid].cachedUrlCount++;
       catMap[fid].urlCacheBytes += Number(item.rawCachedBytes) || Number(item.bytes) || 0;
@@ -329,120 +341,6 @@ export function buildGlobalCacheCategoryGroups(state, globalGroup, libraryServic
     if (a.orderIdx !== b.orderIdx) return a.orderIdx - b.orderIdx;
     return String(a.label).localeCompare(String(b.label), 'zh-CN');
   });
-}
-
-export function computeDeleteLocalImportScopePayload({
-  delScope,
-  targetCharKey,
-  targetFolderId,
-  allTracksNow,
-  state,
-  diskStore,
-  plotDirector
-}) {
-  const getFolderMeta = plotDirector ? plotDirector.getFolderMetaByIdForScope : null;
-  let matchedLocalTracks = [];
-  let scopeLabel = '全部曲库';
-
-  if (delScope === 'char' && targetCharKey) {
-    const rq = String(state.cacheCharSearch || '').trim().toLowerCase();
-    const cLabel = resolveLiveCharCardDisplayName(targetCharKey, '');
-    scopeLabel = `角色「${cLabel}」`;
-    const cardLocals = allTracksNow.filter(
-      (t) => t && (t.charKey || '__GLOBAL__') === targetCharKey && isTrueLocalOriginalLinkTrack(t)
-    );
-    if (rq) {
-      const cardNameMatches =
-        String(cLabel).toLowerCase().includes(rq) ||
-        String(targetCharKey).replace(/^char::/, '').replace(/\.(png|json|webp)$/i, '').toLowerCase().includes(rq);
-      matchedLocalTracks = cardNameMatches
-        ? cardLocals
-        : cardLocals.filter((t) => {
-            const fMeta = getFolderMeta ? getFolderMeta(t.mood || 'default', targetCharKey) : null;
-            return (
-              String(t.title || '').toLowerCase().includes(rq) ||
-              String((fMeta && fMeta.label) || '').toLowerCase().includes(rq) ||
-              getTrackSearchableCharNames(t).toLowerCase().includes(rq)
-            );
-          });
-    } else {
-      matchedLocalTracks = cardLocals;
-    }
-  } else if (delScope === 'role_all') {
-    const rqAll = String(state.cacheCharSearch || '').trim().toLowerCase();
-    scopeLabel = rqAll ? '角色缓存（当前搜索匹配范围）' : '角色缓存（全部角色）';
-    const dSnap = buildCacheManagerData(state, diskStore);
-    const matchedRoleEnts = getMatchedRoleCacheEntries(state, dSnap.roleGroups, getFolderMeta);
-    const allowedRoleTrackIds = new Set();
-    matchedRoleEnts.forEach((ent) => {
-      (ent.visibleTracks || []).forEach((it) => {
-        if (it && it.track && isTrueLocalOriginalLinkTrack(it.track)) {
-          allowedRoleTrackIds.add(it.track.id);
-        }
-      });
-    });
-    matchedLocalTracks = allTracksNow.filter(
-      (t) =>
-        t &&
-        (t.charKey || '__GLOBAL__') !== '__GLOBAL__' &&
-        isTrueLocalOriginalLinkTrack(t) &&
-        allowedRoleTrackIds.has(t.id)
-    );
-  } else if (delScope === 'global_all') {
-    const gqAll = String(state.cacheGlobalSearch || '').trim().toLowerCase();
-    scopeLabel = gqAll ? '全局缓存（当前搜索匹配范围）' : '全局缓存（全部全局曲目）';
-    matchedLocalTracks = allTracksNow.filter((t) => {
-      if (!t || (t.charKey || '__GLOBAL__') !== '__GLOBAL__' || !isTrueLocalOriginalLinkTrack(t)) return false;
-      if (!gqAll) return true;
-      const fMeta = getFolderMeta ? getFolderMeta(t.mood || 'default', '__GLOBAL__') : null;
-      return (
-        String(t.title || '').toLowerCase().includes(gqAll) ||
-        String((fMeta && fMeta.label) || '').toLowerCase().includes(gqAll) ||
-        getTrackSearchableCharNames(t).toLowerCase().includes(gqAll)
-      );
-    });
-  } else if (delScope === 'global_cat' && targetFolderId) {
-    const gq = String(state.cacheGlobalSearch || '').trim().toLowerCase();
-    const catMeta = getFolderMeta ? getFolderMeta(targetFolderId, '__GLOBAL__') : null;
-    scopeLabel = `全局音乐「${(catMeta && catMeta.label) || '该分类'}」`;
-    matchedLocalTracks = allTracksNow.filter((t) => {
-      if (!t || (t.charKey || '__GLOBAL__') !== '__GLOBAL__' || !isTrueLocalOriginalLinkTrack(t)) return false;
-      const fMeta = getFolderMeta ? getFolderMeta(t.mood || 'default', '__GLOBAL__') : null;
-      const fid = (fMeta && fMeta.id) || t.mood || 'default';
-      if (fid !== targetFolderId) return false;
-      if (!gq) return true;
-      return (
-        String(t.title || '').toLowerCase().includes(gq) ||
-        String((fMeta && fMeta.label) || '').toLowerCase().includes(gq) ||
-        getTrackSearchableCharNames(t).toLowerCase().includes(gq)
-      );
-    });
-  } else {
-    scopeLabel = '全部曲库（缓存总览）';
-    matchedLocalTracks = allTracksNow.filter((t) => t && isTrueLocalOriginalLinkTrack(t));
-  }
-
-  const seenDiskPaths = new Set();
-  let sumBytes = 0;
-  matchedLocalTracks.forEach((t) => {
-    const dp = getPackTavernDiskPath(t);
-    const sz = Number(t.size) > 0 ? Number(t.size) : 0;
-    if (dp) {
-      if (!seenDiskPaths.has(dp)) {
-        seenDiskPaths.add(dp);
-        sumBytes += sz;
-      }
-    } else {
-      sumBytes += sz;
-    }
-  });
-
-  return {
-    scopeLabel,
-    trackIds: matchedLocalTracks.map((t) => t.id),
-    count: matchedLocalTracks.length,
-    totalBytes: sumBytes
-  };
 }
 
 function renderCacheStorageFilterDropdownNode(state, isGlobal, totalCount, urlCount, localCount, packCount) {
@@ -519,45 +417,68 @@ function renderCacheTrackRowNode(item, scopeKey, state, diskStore, plotDirector)
       : '';
 
   let storageBadgeNode;
-  let actionBtnNode = null;
+  const actionBtnNodes = [];
+  const jumpAuthorIconBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'btn',
+      style: { height: '24px', minWidth: '28px', padding: '0 6px' },
+      dataset: { act: 'jump-pack-track-author-edit', id: t.id },
+      title: '跳转到作者模式的该曲目编辑栏'
+    },
+    '🛠️'
+  );
 
   if (item.isUrl) {
+    const dispUrlBytes = formatBytes(item.rawCachedBytes || item.bytes);
     if (item.browserCachedUrl) {
-      storageBadgeNode = item.isSharedCacheDup
-        ? el('span', { className: 'tag disk', title: '与原歌曲共享同一份 URL浏览器缓存，不重复占用手机内存' }, '🌐 URL浏览器缓存 · 共享缓存 (0 B 额外占用)')
-        : el('span', { className: 'tag disk', title: '储存位置：URL浏览器缓存（缓存在浏览器内，不写入酒馆目录）' }, `🌐 URL浏览器缓存 · ${formatBytes(item.bytes)}${pctSuffix}`);
-      actionBtnNode = createConfirmBtn({
-        cfmKey: `purgeoff:${t.id}`,
-        confirmingKey: state.confirmingKey,
-        normalAct: 'purge-single-offline-only',
-        extraDataset: { id: t.id },
-        normalLabel: '🧹 清浏览器缓存',
-        confirmLabel: '⚠️ 确认清缓存',
-        btnClass: 'btn',
-        style: { height: '24px', padding: '0 8px' }
-      });
+      storageBadgeNode = el(
+        'span',
+        { className: 'tag disk', title: '储存位置：URL缓存（缓存在浏览器内，不写入酒馆目录）' },
+        `🌐 URL缓存 · ${dispUrlBytes}${pctSuffix}`
+      );
     } else {
       storageBadgeNode = el(
         'span',
-        { className: 'tag url', title: '储存位置：URL导入（首次播放自动缓存在浏览器内，不写入酒馆目录）' },
+        { className: 'tag url', title: '储存位置：URL导入（首次播放自动写入 URL 缓存，不写入酒馆目录）' },
         '🔗 URL导入（待缓存 · 0 B）'
       );
     }
+    actionBtnNodes.push(
+      jumpAuthorIconBtn,
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn',
+          style: { height: '24px', minWidth: '28px', padding: '0 6px' },
+          dataset: { act: 'clear-cache-url-track', id: t.id },
+          title: '清除此歌曲的 URL 缓存（无需确认，保留曲库歌曲链接）'
+        },
+        '🗑️'
+      )
+    );
   } else if (item.isPackImport) {
     const dispSize = formatBytes(item.rawCachedBytes || item.bytes);
-    storageBadgeNode = item.isSharedCacheDup
-      ? el('span', { className: 'tag pack-imp', title: '与原歌曲共享同一份音乐包源文件，不重复占用内存' }, `📦 音乐包导入 · 共享源文件（原文件 ${dispSize}，0 B 额外占用）`)
-      : el('span', { className: 'tag pack-imp', title: '随音乐包或角色卡直接导入保存的歌曲源文件' }, `📦 音乐包导入 · ${dispSize}`);
-    actionBtnNode = el(
-      'button',
-      {
-        type: 'button',
-        className: 'btn',
-        style: { height: '24px', padding: '0 8px' },
-        dataset: { act: 'jump-pack-track-author-edit', id: t.id },
-        title: '自动跳转到作者模式的该曲目编辑栏，方便编辑或删除'
-      },
-      '🛠️ 跳转作者编辑'
+    storageBadgeNode = el(
+      'span',
+      { className: 'tag pack-imp', title: '随音乐包或角色卡直接导入保存的歌曲源文件' },
+      `📦 音乐包导入 · ${dispSize}`
+    );
+    actionBtnNodes.push(
+      jumpAuthorIconBtn,
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn',
+          style: { height: '24px', minWidth: '28px', padding: '0 6px' },
+          dataset: { act: 'ask-delete-cache-local-track', id: t.id },
+          title: '删除此歌曲并清理酒馆目录对应文件'
+        },
+        '🗑️'
+      )
     );
   } else {
     const dispLocSize = formatBytes(item.rawCachedBytes || item.bytes || Number(t.size) || 0);
@@ -575,34 +496,29 @@ function renderCacheTrackRowNode(item, scopeKey, state, diskStore, plotDirector)
           },
           '⚠️ 本地文件不存在 · 点此补选'
         )
-      : item.isSharedCacheDup
-      ? el('span', { className: 'tag local-ref', title: '与原歌曲共享同一份酒馆目录 user/files/ 音频文件，不重复占用空间' }, `📱 本地导入 · 共享源文件（原文件 ${dispLocSize}，0 B 额外占用）`)
-      : el('span', { className: 'tag local-ref', title: '储存位置：酒馆本地文件目录 user/files/（不占用手机浏览器数据库缓存）' }, `📱 本地导入 · ${dispLocSize}`);
-    actionBtnNode = el(
-      'button',
-      {
-        type: 'button',
-        className: 'btn',
-        style: { height: '24px', padding: '0 8px' },
-        dataset: { act: 'jump-pack-track-author-edit', id: t.id },
-        title: '跳转到作者模式的该曲目编辑栏，可更换本地音频或删除并清理酒馆目录对应文件'
-      },
-      '🛠️ 跳转作者编辑'
+      : el(
+          'span',
+          { className: 'tag local-ref', title: '储存位置：酒馆本地文件目录 user/files/（不占用手机浏览器数据库缓存）' },
+          `📱 本地导入 · ${dispLocSize}`
+        );
+    actionBtnNodes.push(
+      jumpAuthorIconBtn,
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn',
+          style: { height: '24px', minWidth: '28px', padding: '0 6px' },
+          dataset: { act: 'ask-delete-cache-local-track', id: t.id },
+          title: '删除此本地歌曲并清理酒馆目录对应文件'
+        },
+        '🗑️'
+      )
     );
   }
 
   const catBadgeNode = createCategoryBadge(fMeta.label, fMeta.color);
-  const fromCardBadgeNode =
-    scopeKey === '__GLOBAL__' && state.authorMode && t.favFromCharName
-      ? el(
-          'span',
-          {
-            className: 'tag',
-            style: { background: 'var(--accent-soft)', color: 'var(--accent-fg)', border: '1px solid var(--border)' }
-          },
-          `🃏 出自：${t.favFromCharName}`
-        )
-      : null;
+  const fromCardBadgeNode = null;
 
   return el(
     'div',
@@ -623,8 +539,8 @@ function renderCacheTrackRowNode(item, scopeKey, state, diskStore, plotDirector)
     [
       el('div', { dataset: { role: 'cache-track-title-row' }, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } }, [
         el('div', { style: { fontWeight: '700', fontSize: '12px', color: 'var(--fg)', lineHeight: '1.38', wordBreak: 'break-word', flex: '1', minWidth: '0' } }, t.title || '未命名曲目'),
-        actionBtnNode
-          ? el('div', { dataset: { role: 'cache-track-title-actions' }, style: { display: 'flex', alignItems: 'center', flexShrink: '0', marginLeft: 'auto' } }, [actionBtnNode])
+        actionBtnNodes.length > 0
+          ? el('div', { dataset: { role: 'cache-track-title-actions' }, style: { display: 'flex', alignItems: 'center', gap: '4px', flexShrink: '0', marginLeft: 'auto' } }, actionBtnNodes)
           : null
       ]),
       el('div', { dataset: { role: 'cache-track-tags-row' }, style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' } }, [
@@ -699,20 +615,7 @@ export function renderRoleCacheGroupsDom(roleGroups, ctx) {
       );
     }
 
-    if (state.cacheRoleStorageFilter === 'local_import') {
-      actionButtons.push(
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn danger-solid',
-            style: { height: '25px', padding: '0 8px' },
-            dataset: { act: 'ask-delete-local-import', delScope: 'char', ckey: g.key }
-          },
-          '🗑️ 删除本地导入'
-        )
-      );
-    }
+
 
     if (Number(g.urlCacheBytes) > 0) {
       actionButtons.push(
@@ -722,14 +625,14 @@ export function renderRoleCacheGroupsDom(roleGroups, ctx) {
             type: 'button',
             className: 'btn cache-clear-grp-btn',
             dataset: {
-              act: 'ask-clear-cache-group',
+              act: 'exec-clear-cache-group',
               clearKind: 'role_char',
               ckey: g.key,
               glabel: g.label,
               ccount: String(g.cachedUrlCount || 0),
               cbytes: String(g.urlCacheBytes || 0)
             },
-            title: `清空角色「${g.label}」的 URL 浏览器离线缓存（保留歌单链接）`
+            title: `清空角色「${g.label}」的 URL 缓存（保留歌单链接）`
           },
           [svgEl(UI_ICONS.trash), el('span', null, '清空')]
         )
@@ -813,20 +716,7 @@ export function renderGlobalCacheListDom(globalGroup, ctx) {
   return catGroups.map((cg) => {
     const isOpen = Boolean(state.expandedCacheGroups && state.expandedCacheGroups[cg.expKey] === true);
     const actionButtons = [];
-    if (state.cacheGlobalStorageFilter === 'local_import') {
-      actionButtons.push(
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn danger-solid',
-            style: { height: '25px', padding: '0 8px' },
-            dataset: { act: 'ask-delete-local-import', delScope: 'global_cat', fid: cg.folderId }
-          },
-          '🗑️ 删除本地导入'
-        )
-      );
-    }
+
     if (Number(cg.urlCacheBytes) > 0) {
       actionButtons.push(
         el(
@@ -835,14 +725,14 @@ export function renderGlobalCacheListDom(globalGroup, ctx) {
             type: 'button',
             className: 'btn cache-clear-grp-btn',
             dataset: {
-              act: 'ask-clear-cache-group',
+              act: 'exec-clear-cache-group',
               clearKind: 'global_cat',
               fid: cg.folderId,
               glabel: cg.label,
               ccount: String(cg.cachedUrlCount || 0),
               cbytes: String(cg.urlCacheBytes || 0)
             },
-            title: `清空全局分类「${cg.label}」的 URL 浏览器离线缓存（保留歌单链接）`
+            title: `清空全局分类「${cg.label}」的 URL 缓存（保留歌单链接）`
           },
           [svgEl(UI_ICONS.trash), el('span', null, '清空')]
         )
@@ -909,10 +799,7 @@ export function renderCacheManagerTabDom(ctx) {
   const maxCapMb = clampSettingNumber(settings.maxUrlBrowserCacheMb, 20, 4096, 200, true);
   const purgeDays = clampSettingNumber(settings.autoPurgeUrlCacheDays, 1, 3650, 15, true);
 
-  const activeSearchLocFilter = isGlobalSub
-    ? state.cacheGlobalStorageFilter || '__ALL__'
-    : state.cacheRoleStorageFilter || '__ALL__';
-  const showDeleteLocalImportInOverview = activeSearchLocFilter === 'local_import';
+
 
   const overviewSecNode = el('div', { className: 'sec' }, [
     el(
@@ -970,19 +857,19 @@ export function renderCacheManagerTabDom(ctx) {
           },
           [
             '• ',
-            el('b', null, '🌐 URL导入（URL浏览器缓存）'),
+            el('b', null, '🌐 URL导入（URL缓存）'),
             '：共 ',
             el('b', null, String(d.totalUrlTrackCount)),
-            ' 首（独立已缓存 ',
+            ' 首（已缓存 ',
             el('b', null, String(d.totalBrowserCachedUrlCount)),
             ' 首 · 共占 ',
             el('b', null, formatBytes(d.totalBrowserCachedUrlBytes)),
-            '，从角色音乐收藏至全局音乐的，共享同一份缓存不重复占内存；',
+            '；',
             settings.enableAutoPurgeUrlCache !== false
-              ? ['超过 ', el('b', null, `${purgeDays} 天`), '未播放自动清除浏览器缓存释放空间，只清缓存不会删歌，可放心清理，也可在设置内修改清理天数']
+              ? ['超过 ', el('b', null, `${purgeDays} 天`), '未播放自动清除 URL 缓存释放空间，只清缓存不会删歌，可放心清理，也可在设置内修改清理天数']
               : '超期自动清缓存已关闭，可在设置内开启并修改清理天数',
             settings.enableUrlCacheCap !== false
-              ? ['；浏览器缓存容量上限 ', el('b', null, `${maxCapMb} MB`), '，超出时自动释放最早听过的旧歌缓存，绝不删歌单']
+              ? ['；URL 缓存容量上限 ', el('b', null, `${maxCapMb} MB`), '，超出时自动释放最早听过的旧歌缓存，绝不删歌单']
               : null,
             '）。',
             el('br'),
@@ -1013,7 +900,7 @@ export function renderCacheManagerTabDom(ctx) {
         cfmKey: 'clearurlcache',
         confirmingKey: state.confirmingKey,
         normalAct: 'clear-url-caches-only',
-        normalLabel: '🧹 仅清空外链浏览器缓存 (保留歌单)',
+        normalLabel: '🧹 仅清空 URL 缓存 (保留歌单)',
         confirmLabel: '⚠️ 确认仅清缓存',
         btnClass: 'btn',
         style: {
@@ -1025,18 +912,7 @@ export function renderCacheManagerTabDom(ctx) {
           lineHeight: '1.3'
         }
       }),
-      showDeleteLocalImportInOverview
-        ? el(
-            'button',
-            {
-              type: 'button',
-              className: 'btn danger-solid',
-              style: { flex: '1 1 160px' },
-              dataset: { act: 'ask-delete-local-import', delScope: 'overview' }
-            },
-            '🗑️ 删除本地导入'
-          )
-        : null
+      null
     ])
   ]);
 
@@ -1114,35 +990,7 @@ export function renderCacheManagerTabDom(ctx) {
         )
       ]);
 
-  const subBatchLocalDeleteRow = !isGlobalSub
-    ? (state.cacheRoleStorageFilter === 'local_import'
-        ? el('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, [
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'btn danger-solid',
-                style: { height: '27px', padding: '0 10px' },
-                dataset: { act: 'ask-delete-local-import', delScope: 'role_all' }
-              },
-              '🗑️ 删除全部角色本地导入'
-            )
-          ])
-        : null)
-    : (state.cacheGlobalStorageFilter === 'local_import'
-        ? el('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, [
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'btn danger-solid',
-                style: { height: '27px', padding: '0 10px' },
-                dataset: { act: 'ask-delete-local-import', delScope: 'global_all' }
-              },
-              '🗑️ 删除全局本地导入'
-            )
-          ])
-        : null);
+  const subBatchLocalDeleteRow = null;
 
   const subGroupsListNode = !isGlobalSub
     ? el(

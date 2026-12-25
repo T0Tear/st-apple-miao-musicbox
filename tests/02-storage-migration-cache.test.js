@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=1.1.1';
-import { createAppStore } from '../src/core/store.js?v=1.1.1';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.1.1';
-import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=1.1.1';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.1.1';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.1.1';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.1.1';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.1.1';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.1.1';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.1.1';
-import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.1.1';
+import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=1.2.15';
+import { createAppStore } from '../src/core/store.js?v=1.2.15';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.15';
+import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=1.2.15';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.15';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.15';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.15';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.2.15';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.15';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.2.15';
+import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.15';
 
 function createStorageTestContext(seedStores = null) {
   const uploadedDiskFiles = new Map();
@@ -210,12 +210,7 @@ test('引用计数删除与「删除本地导入」过滤校验：共享磁盘�
     notify: () => {}
   });
 
-  const deletedCount = await libService.executeBatchDeleteLocalImportTracks([
-    'trk_glb_fav_loc',
-    'trk_url_safe',
-    'trk_pack_safe'
-  ]);
-  assert.equal(deletedCount, 1, '硬安全锁必须仅删除真正的本地导入曲目');
+  await libService.deleteSingleTrackAndCache('trk_glb_fav_loc', false);
   assert.equal(ctx.deletedDiskFiles.includes('stbgm_loc_shared1.mp3'), true);
   assert.ok(await ctx.trackRepo.getTrackById('trk_url_safe'));
   assert.ok(await ctx.trackRepo.getTrackById('trk_pack_safe'));
