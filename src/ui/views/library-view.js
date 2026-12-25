@@ -15,32 +15,32 @@ import {
   FOLDER_COLOR_SWATCHES,
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES
-} from '../../core/constants.js?v=1.2.18';
+} from '../../core/constants.js?v=1.2.19';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=1.2.18';
+} from '../../core/utils.js?v=1.2.19';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=1.2.18';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.18';
+} from '../../storage/tavern-disk-store.js?v=1.2.19';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.19';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=1.2.18';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.18';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.18';
+} from '../../domain/library-service.js?v=1.2.19';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.19';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.19';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=1.2.18';
+} from '../primitives/dom.js?v=1.2.19';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,7 +49,7 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.2.18';
+} from '../primitives/controls.js?v=1.2.19';
 
 const TRACK_CHUNK_SIZE = 80;
 
@@ -377,7 +377,7 @@ function renderUrlDrawerNode(state, visibleFolders) {
       style: { minHeight: '74px', fontFamily: 'monospace' },
       dataset: { role: 'url-draft-text' },
       placeholder:
-        '示例：\n月下重逢 | 浪漫 / 暧昧 | https://files.catbox.moe/xxxxxx.mp3\n分享单曲《夜航星》: https://y.music.163.com/m/song?id=1931154980\nhttps://example.com/music/api.php?id=1001',
+        '示例：\n月下重逢 | 浪漫 / 暧昧 | https://files.catbox.moe/xxxxxx.mp3\n分享配乐《星夜序曲》: https://files.catbox.moe/demo01.mp3\nhttps://example.com/music/api.php?id=1001',
       value: state.urlDraftText || ''
     }),
     Array.isArray(state.urlImportFailures) && state.urlImportFailures.length > 0

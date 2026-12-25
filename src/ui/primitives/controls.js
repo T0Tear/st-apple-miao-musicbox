@@ -9,13 +9,13 @@
  *   triggerLocalAudioOrPackPicker, withAsyncActionLock
  */
 
-import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.2.18';
+import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.2.19';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   AUTHOR_RECOMMENDED_CARD_PLATFORMS,
   getTrustedPlatformGuideGroups
-} from '../../security/platform-whitelist.js?v=1.2.18';
-import { el } from './dom.js?v=1.2.18';
+} from '../../security/platform-whitelist.js?v=1.2.19';
+import { el } from './dom.js?v=1.2.19';
 
 export function createSoundWaveIcon(isPlaying, extraClass = '') {
   const cls = `am-eq-bars${isPlaying ? ' playing' : ''}${extraClass ? ` ${extraClass}` : ''}`;
@@ -426,15 +426,15 @@ export function createSupportedUrlGuideNode() {
     },
     [
       el('div', null, [
-        el('b', { style: { color: 'var(--accent-fg)' } }, '⭐ 作者随卡打包推荐平台速查表（玩家下载角色卡免确认即刻听歌）：')
+        el('b', { style: { color: 'var(--accent-fg)' } }, '⭐ 作者随卡打包推荐平台速查表（玩家载入后免额外风险弹窗直接听歌）：')
       ]),
       recommendTableWrap,
       el('div', null, [
         '• ',
         el('b', { style: { color: 'var(--fg)' } }, `完整 ${platformCount} 类随卡白名单覆盖范围`),
-        '（填写白名单 ',
+        '（填写公网 ',
         el('code', null, 'http://'),
-        ' 打包时会自动实测升级为 ',
+        ' 打包时会自动实测无损升级为 ',
         el('code', null, 'https://'),
         '）：'
       ]),

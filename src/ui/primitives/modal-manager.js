@@ -7,11 +7,11 @@
  * @publicExports syncSubModalDom
  */
 
-import { VERSION } from '../../core/constants.js?v=1.2.18';
-import { formatBytes } from '../../core/utils.js?v=1.2.18';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.18';
-import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.18';
-import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.18';
+import { VERSION } from '../../core/constants.js?v=1.2.19';
+import { formatBytes } from '../../core/utils.js?v=1.2.19';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.19';
+import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.19';
+import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.19';
 
 function buildCloseHeaderBtn() {
   return el(

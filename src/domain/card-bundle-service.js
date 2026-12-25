@@ -16,7 +16,7 @@ import {
   FOLDER_COLOR_SWATCHES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_IMPORT_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.2.18';
+} from '../core/constants.js?v=1.2.19';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -25,22 +25,22 @@ import {
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport,
   formatBytes
-} from '../core/utils.js?v=1.2.18';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.18';
+} from '../core/utils.js?v=1.2.19';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.19';
 import {
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../security/url-policy-guard.js?v=1.2.18';
-import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.18';
+} from '../security/url-policy-guard.js?v=1.2.19';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.19';
 import {
   stripDataUrlBase64Prefix,
   blobToBase64,
   base64ToBlob,
   getSafeCanonicalDiskPath,
   isUrlOriginTrack
-} from '../storage/tavern-disk-store.js?v=1.2.18';
+} from '../storage/tavern-disk-store.js?v=1.2.19';
 
 const PNG_MAGIC_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 let pngCrc32Table = null;

@@ -4,15 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { VERSION, ROOT_HOST_ID, EMBED_VAR_KEY } from '../src/core/constants.js?v=1.2.18';
-import { extractTitleFromUrl } from '../src/core/utils.js?v=1.2.18';
-import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=1.2.18';
-import { classifyCardShareAudioUrl } from '../src/security/url-policy-guard.js?v=1.2.18';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.18';
-import { parseBatchUrlInputDetailed } from '../src/domain/library-service.js?v=1.2.18';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.18';
-import { createHostController } from '../index.js?v=1.2.18';
-import { installMockBrowserEnv, makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.18';
+import { VERSION, ROOT_HOST_ID, EMBED_VAR_KEY } from '../src/core/constants.js?v=1.2.19';
+import { extractTitleFromUrl } from '../src/core/utils.js?v=1.2.19';
+import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=1.2.19';
+import { classifyCardShareAudioUrl } from '../src/security/url-policy-guard.js?v=1.2.19';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.19';
+import { parseBatchUrlInputDetailed } from '../src/domain/library-service.js?v=1.2.19';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.19';
+import { createHostController } from '../index.js?v=1.2.19';
+import { installMockBrowserEnv, makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.19';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -451,10 +451,18 @@ test('T08-05: 应用内全界面中文说明与实际功能一致性巡检（缓
     assert.equal(resetModal.textContent.includes('仅显示 QR助手 快捷按键'), false);
     store.setState({ activeSubModal: null });
 
-    // 3) 核验曲库 URL 导入抽屉占位文案与作者模式按钮提示
+    // 3) 核验曲库 URL 导入抽屉占位文案、外链规则指南精确表述与作者模式按钮提示
     ctrl.openModal('library');
-    store.setState({ urlDrawerOpen: true });
+    store.setState({ urlDrawerOpen: true, urlGuideOpen: true });
     uiShell.refreshUI({ forceFullBody: true });
+    const urlTextarea = sr.querySelector('[data-role="url-draft-text"]');
+    const urlPh = urlTextarea ? urlTextarea.getAttribute('placeholder') : '';
+    assert.ok(urlPh.includes('《星夜序曲》') && urlPh.includes('demo01.mp3'), 'URL 导入占位示例应使用虚构无版权风险示范');
+    assert.equal(urlPh.includes('夜航星') || urlPh.includes('1931154980') || urlPh.includes('163.com'), false, '占位示例不得包含真实商业歌曲名或 163.com 示例 ID');
+    const guideTxt = sr.querySelector('[data-role="url-import-drawer"]').textContent;
+    assert.ok(guideTxt.includes('玩家载入后免额外风险弹窗直接听歌'), '推荐表标题应准确表述免额外风险弹窗');
+    assert.ok(guideTxt.includes('填写公网 http:// 打包时会自动实测无损升级为 https://'), '指南应准确说明公网 HTTP 自动实测升级 HTTPS');
+    assert.ok(guideTxt.includes('仅试听段或无法播放'), '推荐表应如实说明 VIP 收费曲仅试听段或无法播放');
     const titleInp = sr.querySelector('[data-role="url-draft-title"]');
     assert.ok(
       titleInp && titleInp.getAttribute('placeholder').includes('《歌名》'),
@@ -471,17 +479,17 @@ test('T08-05: 应用内全界面中文说明与实际功能一致性巡检（缓
   }
 });
 
-test('T08-06: 全仓版本号 v1.2.18 一致性与配套文档历史残留清零巡检', () => {
-  assert.equal(VERSION, '1.2.18');
+test('T08-06: 全仓版本号 v1.2.19 一致性与配套文档历史残留清零巡检', () => {
+  assert.equal(VERSION, '1.2.19');
   const manifest = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'manifest.json'), 'utf8'));
   const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8'));
-  assert.equal(manifest.version, '1.2.18');
-  assert.equal(pkg.version, '1.2.18');
+  assert.equal(manifest.version, '1.2.19');
+  assert.equal(pkg.version, '1.2.19');
   assert.equal(pkg.description.includes('1.0.8'), false, 'package.json description 不得残留旧版 1.0.8');
-  assert.ok(pkg.description.includes('1.2.18'));
+  assert.ok(pkg.description.includes('1.2.19'));
 
   const readme = fs.readFileSync(path.join(PROJECT_ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes('v1.2.18'), 'README.md 标题与正文须同步为 v1.2.18');
+  assert.ok(readme.includes('v1.2.19'), 'README.md 标题与正文须同步为 v1.2.19');
   assert.equal(
     readme.includes('5 处提供实心红色'),
     false,
@@ -489,7 +497,7 @@ test('T08-06: 全仓版本号 v1.2.18 一致性与配套文档历史残留清零
   );
 
   const manualGuide = fs.readFileSync(path.join(PROJECT_ROOT, 'tests/MANUAL_ACCEPTANCE_GUIDE.md'), 'utf8');
-  assert.ok(manualGuide.includes('v1.2.18'), '人工验收手册须同步更新至 v1.2.18');
+  assert.ok(manualGuide.includes('v1.2.19'), '人工验收手册须同步更新至 v1.2.19');
   assert.equal(
     manualGuide.includes('5 处实心红'),
     false,

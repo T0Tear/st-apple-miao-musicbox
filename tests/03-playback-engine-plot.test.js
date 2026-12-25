@@ -1,26 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createEventBus } from '../src/core/event-bus.js?v=1.2.18';
-import { createAppStore } from '../src/core/store.js?v=1.2.18';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.18';
-import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=1.2.18';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.18';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.18';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.18';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.18';
-import { createAudioDeck } from '../src/audio/audio-deck.js?v=1.2.18';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.2.18';
+import { createEventBus } from '../src/core/event-bus.js?v=1.2.19';
+import { createAppStore } from '../src/core/store.js?v=1.2.19';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.19';
+import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=1.2.19';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.19';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.19';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.19';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.19';
+import { createAudioDeck } from '../src/audio/audio-deck.js?v=1.2.19';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.2.19';
 import {
   evaluateTrackSceneRule,
   createPlotDirectorService
-} from '../src/domain/plot-director.js?v=1.2.18';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.2.18';
+} from '../src/domain/plot-director.js?v=1.2.19';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.2.19';
 import {
   installMockBrowserEnv,
   MockAudioContext,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.2.18';
+} from './helpers/mock-browser-env.js?v=1.2.19';
 
 test('Bug 1 回归测试：AudioDeck 快速跨曲切换同步清理旧曲预解码缓冲，避免旧缓冲覆盖新曲', async () => {
   const env = installMockBrowserEnv();

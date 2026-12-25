@@ -445,7 +445,7 @@ export const AUTHOR_RECOMMENDED_CARD_PLATFORMS = Object.freeze([
   Object.freeze({
     name: '网易云音乐公开单曲',
     format: 'https://music.163.com/#/song?id=数字ID',
-    note: '直接粘贴单曲分享链自动转换；注意 VIP 收费曲仅试听段，建议改传直链床'
+    note: '直接粘贴单曲分享链自动转换；注意 VIP 收费曲仅试听段或无法播放，建议改传直链床'
   }),
   Object.freeze({
     name: 'Archive / Freesound 公共库',

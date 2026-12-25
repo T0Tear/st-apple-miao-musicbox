@@ -6,11 +6,11 @@
  * @publicExports createMiniBarElements, syncMiniBarDom, bindMiniBarOutsideTapCollapse
  */
 
-import { LOOP_META } from '../../core/constants.js?v=1.2.18';
-import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.2.18';
-import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=1.2.18';
-import { createSoundWaveIcon, hasActivePendingCardConsent } from '../primitives/controls.js?v=1.2.18';
-import { placeFixedElementByRightBottom } from './floating-orb.js?v=1.2.18';
+import { LOOP_META } from '../../core/constants.js?v=1.2.19';
+import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.2.19';
+import { el, svgEl, replaceChildrenSafe } from '../primitives/dom.js?v=1.2.19';
+import { createSoundWaveIcon, hasActivePendingCardConsent } from '../primitives/controls.js?v=1.2.19';
+import { placeFixedElementByRightBottom } from './floating-orb.js?v=1.2.19';
 
 export function createMiniBarElements(iconId = 'apple') {
   const dragIconEl = el(

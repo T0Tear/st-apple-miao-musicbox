@@ -6,21 +6,21 @@
  * @publicExports createAudioFetcher
  */
 
-import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.2.18';
-import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.2.18';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.2.18';
+import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.2.19';
+import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.2.19';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.2.19';
 import {
   inspectPublicHttpUrlSecurity,
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   hasSensitiveUrlCredentialsOrSignature
-} from '../security/url-policy-guard.js?v=1.2.18';
+} from '../security/url-policy-guard.js?v=1.2.19';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   readResponseArrayBufferWithCap,
   looksLikeValidAudioArrayBuffer
-} from '../security/audio-content-validator.js?v=1.2.18';
+} from '../security/audio-content-validator.js?v=1.2.19';
 
 export function createAudioFetcher(opts = {}) {
   const store = opts.store || null;

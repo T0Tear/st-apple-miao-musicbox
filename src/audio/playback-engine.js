@@ -22,19 +22,19 @@ import {
   MAX_CORS_STREAM_ONLY_HOSTS,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.2.18';
+} from '../core/constants.js?v=1.2.19';
 import {
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.2.18';
-import { isFatalSecurityFetchError } from '../core/logger.js?v=1.2.18';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.2.18';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.18';
+} from '../security/audio-content-validator.js?v=1.2.19';
+import { isFatalSecurityFetchError } from '../core/logger.js?v=1.2.19';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.2.19';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.19';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.2.18';
+} from '../security/url-policy-guard.js?v=1.2.19';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -44,7 +44,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.2.18';
+} from '../storage/tavern-disk-store.js?v=1.2.19';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -53,9 +53,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.2.18';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.2.18';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.2.18';
+} from './audio-deck.js?v=1.2.19';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.2.19';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.2.19';
 
 export function createPlaybackEngine(deps) {
   const {
