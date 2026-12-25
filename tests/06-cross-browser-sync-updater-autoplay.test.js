@@ -5,15 +5,15 @@ import {
   ROOT_HOST_ID,
   SERVER_LIBRARY_CATALOG_FILE,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.2.15';
-import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=1.2.15';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.15';
-import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=1.2.15';
-import { createHostController } from '../index.js?v=1.2.15';
+} from '../src/core/constants.js?v=1.2.16';
+import { sanitizePlayerSettings } from '../src/storage/settings-repository.js?v=1.2.16';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.16';
+import { base64ToUtf8 } from '../src/storage/tavern-disk-store.js?v=1.2.16';
+import { createHostController } from '../index.js?v=1.2.16';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.2.15';
+} from './helpers/mock-browser-env.js?v=1.2.16';
 
 test('跨浏览器服务端歌单同步（含酒馆 CSRF 鉴权校验）：模拟换新浏览器后本地导入歌曲、URL 链接、自定义分类与删歌墓碑跨端同步收敛', async () => {
   const env = installMockBrowserEnv();

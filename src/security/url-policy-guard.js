@@ -16,10 +16,10 @@ import {
   MAX_IMPORT_PACK_AUDIO_BYTES,
   MAX_BACKUP_TRACKS,
   MAX_BACKUP_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.2.15';
-import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.2.15';
-import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.2.15';
-import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.2.15';
+} from '../core/constants.js?v=1.2.16';
+import { normalizeAudioUrl, extractHostForDisplay } from './url-normalizer.js?v=1.2.16';
+import { matchTrustedCardAudioPlatform } from './platform-whitelist.js?v=1.2.16';
+import { looksLikeValidBase64AudioPayload } from './audio-content-validator.js?v=1.2.16';
 
 // 70+ 高危非 HTTP 与内网服务端口（即使在个人自用模式也严禁连接）
 export const FORBIDDEN_HTTP_PORTS = new Set([
@@ -98,12 +98,29 @@ export function detectWebpageOrNonAudioUrlReason(parsed, cleanHost) {
   const pathname = String((parsed && parsed.pathname) || '');
   const hash = String((parsed && parsed.hash) || '');
 
-  // 1. 显式非音频网页、脚本、文档、图片、压缩包、可执行程序扩展名
-  if (/\.(?:html?|xhtml|shtml|php\d?|asp|aspx|jsp|jspx|cgi|pl|py|rb|js|mjs|cjs|ts|jsx|tsx|css|scss|json|jsonl|xml|yaml|yml|toml|ini|conf|txt|md|markdown|csv|tsv|pdf|doc|docx|xls|xlsx|ppt|pptx|png|jpe?g|gif|webp|svg|ico|bmp|avif|zip|rar|7z|tar|gz|bz2|xz|exe|msi|dll|bat|cmd|sh|ps1|apk|ipa|dmg|iso|wasm)$/i.test(pathname)) {
+  // 1. 显式静态网页、前端脚本、文档、图片、压缩包、可执行程序扩展名
+  // （注：不再一刀切拦截 .php / .asp / .aspx / .jsp / .cgi 等服务端动态音频流接口，如 api.php?id=123，交由音频流魔数与解码器实测）
+  if (/\.(?:html?|xhtml|shtml|pl|py|rb|js|mjs|cjs|ts|jsx|tsx|css|scss|json|jsonl|xml|yaml|yml|toml|ini|conf|txt|md|markdown|csv|tsv|pdf|doc|docx|xls|xlsx|ppt|pptx|png|jpe?g|gif|webp|svg|ico|bmp|avif|zip|rar|7z|tar|gz|bz2|xz|exe|msi|dll|bat|cmd|sh|ps1|apk|ipa|dmg|iso|wasm)$/i.test(pathname)) {
     return '该链接指向网页或非音频文件，请使用音频文件直链（如 .mp3 / .ogg / .wav / .flac / .m4a）';
   }
 
-  // 2. 常见视频/音乐网页播放页或国内网盘分享页（并非可直接解码的音频文件流）
+  // 1b. 网易云 163cn.tv 跳转短链（跨域无法直接解析跳转目标，引导打开后复制真实单曲链）
+  if (host === '163cn.tv' || host.endsWith('.163cn.tv')) {
+    return '163cn.tv 是网易云跳转短链（非音频直链），请先在浏览器打开它，再复制跳转后地址栏里的 music.163.com 单曲链接';
+  }
+
+  // 2a. 国内常见网盘分享网页（需登录或提取码，并非音频文件流）
+  if (
+    host === 'pan.baidu.com' || host === 'www.aliyundrive.com' || host === 'www.alipan.com' || host === 'pan.quark.cn' ||
+    ((host === 'share.weiyun.com' ||
+      host === '123pan.com' || host === 'www.123pan.com' || host === '123865.com' || host === 'www.123865.com' ||
+      /(?:^|\.)lanzou[a-z0-9]*\.com$/i.test(host)) &&
+      !/\.(?:mp3|ogg|oga|opus|wav|flac|m4a|aac|mp4|webm)$/i.test(pathname))
+  ) {
+    return '该链接是网盘分享网页（需登录或提取码），并非可直接播放的音频直链；请先下载音频后用「本地导入」或提取直链';
+  }
+
+  // 2b. 常见视频/音乐平台普通播放网页（并非可直接解码的音频文件流）
   if (
     host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be' ||
     host === 'bilibili.com' || host.endsWith('.bilibili.com') || host === 'b23.tv' ||
@@ -112,15 +129,12 @@ export function detectWebpageOrNonAudioUrlReason(parsed, cleanHost) {
     host === 'kuwo.cn' || host === 'www.kuwo.cn' ||
     host === 'open.spotify.com' ||
     host === 'soundcloud.com' || host === 'm.soundcloud.com' ||
-    host === 'pan.baidu.com' || host === 'www.aliyundrive.com' || host === 'www.alipan.com' || host === 'pan.quark.cn' ||
     ((host === 'douyin.com' || host.endsWith('.douyin.com') || host === 'iesdouyin.com' || host.endsWith('.iesdouyin.com') ||
       host === 'xiaohongshu.com' || host.endsWith('.xiaohongshu.com') || host === 'xhslink.com' ||
-      host === 'weibo.com' || host.endsWith('.weibo.com') || host === 'share.weiyun.com' ||
-      host === '123pan.com' || host === 'www.123pan.com' || host === '123865.com' || host === 'www.123865.com' ||
-      /(?:^|\.)lanzou[a-z0-9]*\.com$/i.test(host)) &&
+      host === 'weibo.com' || host.endsWith('.weibo.com')) &&
       !/\.(?:mp3|ogg|oga|opus|wav|flac|m4a|aac|mp4|webm)$/i.test(pathname))
   ) {
-    return '该链接是普通视频/音乐网页或网盘分享页，并非可直接播放的音频直链';
+    return '该链接是普通视频/音乐网页，并非可直接播放的音频直链；请改用音频直链或下载后使用「本地导入」';
   }
 
   // 3. 代码仓库/档案馆/音乐平台的 HTML 浏览页（非直链路径）
@@ -446,6 +460,7 @@ export function classifyCardShareAudioUrl(rawUrl) {
         return {
           tier: 'upgradable_trusted_http',
           allowedNow: false,
+          canAuthorForcePack: true,
           allowCorsRelayFallback: Boolean(matchedPlat.allowCorsRelayFallback),
           normalizedUrl: norm,
           httpsUpgradeUrl: upgCand.httpsUrl,
@@ -456,18 +471,22 @@ export function classifyCardShareAudioUrl(rawUrl) {
         };
       }
     }
+    const customHttpsCand =
+      !baseSec.parsed.port || baseSec.parsed.port === '80'
+        ? `https://${baseSec.host}${baseSec.pathname}${baseSec.search}${baseSec.parsed.hash || ''}`
+        : '';
     return {
       tier: 'forbidden',
       allowedNow: false,
+      canAuthorForcePack: true,
       allowCorsRelayFallback: false,
       normalizedUrl: norm,
       httpsUpgradeUrl: '',
+      httpsUpgradeCandidateUrl: customHttpsCand,
       host: extractHostForDisplay(norm),
       platformId: null,
       platformName: null,
-      reason: matchedPlat
-        ? '随卡外链不支持非标准端口的明文 HTTP 协议'
-        : '该地址使用了明文 HTTP 且不属于已验证公共音频白名单平台，为保护接收者安全已拦截'
+      reason: `域名「${extractHostForDisplay(norm)}」使用了未加密的 HTTP 第三方链接（已通过公网安全检查，可一并写入导出，但部分 HTTPS 酒馆页面可能会拦截混合明文音频，更推荐 HTTPS 直链）`
     };
   }
 
@@ -476,13 +495,14 @@ export function classifyCardShareAudioUrl(rawUrl) {
     return {
       tier: 'forbidden',
       allowedNow: false,
+      canAuthorForcePack: true,
       allowCorsRelayFallback: false,
       normalizedUrl: norm,
       httpsUpgradeUrl: '',
       host: extractHostForDisplay(norm),
       platformId: null,
       platformName: null,
-      reason: httpsSec.reason || '随卡分享外链仅允许标准 HTTPS 443 端口'
+      reason: `自定义端口公网链接「${extractHostForDisplay(norm)}」不在免提示白名单内（已通过公网安全检查，可一并写入导出，玩家首次开卡时需点一次知情确认）`
     };
   }
 
@@ -490,6 +510,7 @@ export function classifyCardShareAudioUrl(rawUrl) {
     return {
       tier: 'trusted_platform',
       allowedNow: true,
+      canAuthorForcePack: true,
       allowCorsRelayFallback: Boolean(matchedPlat.allowCorsRelayFallback) && !httpsSec.hasPrivateSignature,
       allowAuditedHttpRedirectHosts: matchedPlat.allowAuditedHttpRedirectHosts || null,
       hasPrivateSignature: httpsSec.hasPrivateSignature,
@@ -505,13 +526,14 @@ export function classifyCardShareAudioUrl(rawUrl) {
   return {
     tier: 'forbidden',
     allowedNow: false,
+    canAuthorForcePack: true,
     allowCorsRelayFallback: false,
     normalizedUrl: norm,
     httpsUpgradeUrl: '',
     host: httpsSec.host,
     platformId: null,
     platformName: null,
-    reason: `域名「${httpsSec.host}」不在随卡分享公共音频平台白名单内（个人自用听歌不受此限制，随卡分享请使用白名单公共托管平台）`
+    reason: `域名「${httpsSec.host}」不在内置免提示白名单内，但已通过公网安全检查（可点下方按钮一并写入角色卡导出，玩家首次开卡时点一次确认即可播放）`
   };
 }
 

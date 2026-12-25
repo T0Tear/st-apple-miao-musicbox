@@ -14,21 +14,31 @@ export const CARD_TRUSTED_AUDIO_PLATFORMS = Object.freeze([
     id: 'catbox',
     category: '直链文件托管',
     label: 'Catbox / Litterbox 直链床',
-    exampleHost: 'files.catbox.moe',
+    exampleHost: 'files.catbox.moe / litterbox.catbox.moe',
     match(host, pathname) {
-      return (host === 'files.catbox.moe' || host === 'litter.catbox.moe') && pathname.length > 1;
+      return (
+        (host === 'files.catbox.moe' || host === 'litter.catbox.moe' || host === 'litterbox.catbox.moe') &&
+        pathname.length > 1
+      );
     }
   },
   {
     id: 'pomf_uguu_quax',
     category: '直链文件托管',
-    label: 'Pomf / Qu.ax / Uguu 公共直链文件托管',
-    exampleHost: 'pomf2.lain.la / qu.ax / a.uguu.se',
+    label: 'Pomf / Qu.ax / Uguu / 0x0 / Kappa 公共直链托管',
+    exampleHost: 'pomf2.lain.la / qu.ax / 0x0.st / a.uguu.se',
     match(host, pathname) {
-      if (host === 'pomf2.lain.la') {
+      if (host === 'pomf2.lain.la' || host === 'pomf.lain.la') {
         return /^\/f\/[A-Za-z0-9_.-]+$/i.test(pathname);
       }
-      if (host === 'qu.ax' || host === 'a.uguu.se' || host === 'h.uguu.se') {
+      if (
+        host === 'qu.ax' ||
+        host === '0x0.st' ||
+        host === 'kappa.lol' ||
+        host === 'files.vc' ||
+        host === 'uguu.se' ||
+        /^[a-z0-9]+\.uguu\.se$/i.test(host)
+      ) {
         return /^\/[A-Za-z0-9_./-]+$/i.test(pathname) && pathname.length > 1;
       }
       return false;
@@ -40,7 +50,7 @@ export const CARD_TRUSTED_AUDIO_PLATFORMS = Object.freeze([
     label: 'Vocaroo 公共音频直链 CDN',
     exampleHost: 'media1.vocaroo.com / voca.ro',
     match(host, pathname) {
-      return (host === 'media1.vocaroo.com' || host === 'media.vocaroo.com') && /^\/mp3\/[A-Za-z0-9_-]+$/i.test(pathname);
+      return /^(?:media\d*|s\d+)\.vocaroo\.com$/i.test(host) && /^\/(?:mp3|mp3_temp)\/[A-Za-z0-9_-]+$/i.test(pathname);
     }
   },
   {
@@ -114,6 +124,13 @@ export const CARD_TRUSTED_AUDIO_PLATFORMS = Object.freeze([
       }
       if (host === 'cdn.statically.io') {
         return /^\/(?:gh|gl)\/[A-Za-z0-9_.-]+\/.+/i.test(pathname);
+      }
+      // GitHub Pages / Cloudflare Pages / Vercel / Netlify 官方静态托管音频直链
+      if (
+        /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.(?:github\.io|pages\.dev|vercel\.app|netlify\.app)$/i.test(host) &&
+        !/(?:-internal|-vpc)\./i.test(host)
+      ) {
+        return /\.(?:mp3|wav|ogg|oga|opus|flac|m4a|aac|webm)$/i.test(pathname);
       }
       return false;
     }

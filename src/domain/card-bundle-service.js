@@ -16,7 +16,7 @@ import {
   FOLDER_COLOR_SWATCHES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_IMPORT_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.2.15';
+} from '../core/constants.js?v=1.2.16';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -25,22 +25,22 @@ import {
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport,
   formatBytes
-} from '../core/utils.js?v=1.2.15';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.15';
+} from '../core/utils.js?v=1.2.16';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.16';
 import {
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../security/url-policy-guard.js?v=1.2.15';
-import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.15';
+} from '../security/url-policy-guard.js?v=1.2.16';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.16';
 import {
   stripDataUrlBase64Prefix,
   blobToBase64,
   base64ToBlob,
   getSafeCanonicalDiskPath,
   isUrlOriginTrack
-} from '../storage/tavern-disk-store.js?v=1.2.15';
+} from '../storage/tavern-disk-store.js?v=1.2.16';
 
 const PNG_MAGIC_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 let pngCrc32Table = null;
@@ -708,6 +708,7 @@ export function createCardBundleService({
     const arr = Array.isArray(list) ? list : [];
     const failedItems = [];
     const validTracks = [];
+    const customPublicTracks = [];
     const autoUpgradedItems = [];
 
     for (let i = 0; i < arr.length; i++) {
@@ -773,8 +774,63 @@ export function createCardBundleService({
             title: trackTitle,
             host: cls.host || extractHostForDisplay(normTrackUrl),
             url: normTrackUrl,
-            reason: verifyRes.reason || '可信平台 HTTP 自动升级 HTTPS 验证失败（未放行明文 HTTP）'
+            canAuthorForcePack: true,
+            reason:
+              (verifyRes && verifyRes.reason ? `${verifyRes.reason}；` : '') +
+              '自动升级 HTTPS 未响应，仍可作为原 HTTP 外链一并打包（玩家端需确认载入）'
           });
+          customPublicTracks.push(t);
+          continue;
+        }
+
+        if (cls.canAuthorForcePack) {
+          let finalCustomUrl = cls.normalizedUrl || normTrackUrl;
+          if (cls.httpsUpgradeCandidateUrl && audioFetcher && typeof audioFetcher.verifyUpgradedHttpsAudioReachable === 'function') {
+            try {
+              const upgCustom = await audioFetcher.verifyUpgradedHttpsAudioReachable(cls.httpsUpgradeCandidateUrl);
+              if (upgCustom && upgCustom.ok && upgCustom.httpsUrl) {
+                finalCustomUrl = upgCustom.httpsUrl;
+                t.url = finalCustomUrl;
+                t.originalUrl = finalCustomUrl;
+                try {
+                  await trackRepo.updateTrackMeta(t.id, (rec) => {
+                    rec.url = finalCustomUrl;
+                    rec.originalUrl = finalCustomUrl;
+                  });
+                } catch (_) {}
+                autoUpgradedItems.push({
+                  trackId: t.id,
+                  title: trackTitle,
+                  fromUrl: normTrackUrl,
+                  toUrl: finalCustomUrl,
+                  platformName: cls.host || extractHostForDisplay(finalCustomUrl)
+                });
+              }
+            } catch (_) {}
+          }
+          if (t.url !== finalCustomUrl) {
+            t.url = finalCustomUrl;
+            t.originalUrl = finalCustomUrl;
+            try {
+              await trackRepo.updateTrackMeta(t.id, (rec) => {
+                rec.url = finalCustomUrl;
+                rec.originalUrl = finalCustomUrl;
+              });
+            } catch (_) {}
+          }
+          const refreshedCls = classifyCardShareAudioUrl(finalCustomUrl);
+          failedItems.push({
+            trackId: t.id,
+            title: trackTitle,
+            host: refreshedCls.host || cls.host || extractHostForDisplay(finalCustomUrl),
+            url: finalCustomUrl,
+            canAuthorForcePack: true,
+            reason:
+              refreshedCls.reason ||
+              cls.reason ||
+              '该域名不在内置免提示白名单内，但已通过公网安全检查（可一并写入导出，玩家首次开卡时点一次确认即可播放）'
+          });
+          customPublicTracks.push(t);
           continue;
         }
 
@@ -783,7 +839,8 @@ export function createCardBundleService({
           title: trackTitle,
           host: cls.host || extractHostForDisplay(normTrackUrl || rawTrackUrl),
           url: normTrackUrl || rawTrackUrl,
-          reason: cls.reason || '该链接不在随卡分享公共音频平台白名单内或不符合安全规范'
+          canAuthorForcePack: false,
+          reason: cls.reason || '该链接存在安全隐患或并非可播放的音频直链，已拦截'
         });
         continue;
       }
@@ -795,11 +852,16 @@ export function createCardBundleService({
       await reloadViewTracks();
     }
 
+    const hardBlockedCount = failedItems.filter((it) => !it.canAuthorForcePack).length;
+
     return {
       allPassed: failedItems.length === 0,
       totalInputCount: arr.length,
       validTracks,
       validCount: validTracks.length,
+      customPublicTracks,
+      customPublicCount: customPublicTracks.length,
+      hardBlockedCount,
       failedItems,
       autoUpgradedItems
     };
@@ -913,16 +975,22 @@ export function createCardBundleService({
     }
 
     const skipFailedTracks = Boolean(opts.skipFailedTracks);
+    const allowCustomPublicUrls = Boolean(opts.allowCustomPublicUrls);
     let list = rawList;
     if (!opts._preflightVerifiedList) {
       const preflight = await runAuthorCardPackPreflight(rawList);
-      if (!preflight.allPassed && !skipFailedTracks) {
+      const hasUnresolvedBlocks = allowCustomPublicUrls
+        ? preflight.hardBlockedCount > 0 && !skipFailedTracks
+        : !preflight.allPassed && !skipFailedTracks;
+      if (hasUnresolvedBlocks) {
         store.setState({
           activeSubModal: {
             type: 'pack_check',
             kind: 'card_bundle_only',
             totalInputCount: preflight.totalInputCount,
             validCount: preflight.validCount,
+            customPublicCount: preflight.customPublicCount,
+            hardBlockedCount: preflight.hardBlockedCount,
             failedItems: preflight.failedItems,
             autoUpgradedItems: preflight.autoUpgradedItems
           },
@@ -932,9 +1000,14 @@ export function createCardBundleService({
         }, 'pack:preflight_failed');
         return false;
       }
-      list = skipFailedTracks ? preflight.validTracks : rawList;
+      if (allowCustomPublicUrls) {
+        const allowedSet = new Set([].concat(preflight.validTracks, preflight.customPublicTracks));
+        list = rawList.filter((item) => allowedSet.has(item));
+      } else {
+        list = skipFailedTracks ? preflight.validTracks : rawList;
+      }
       if (list.length === 0) {
-        if (notify) notify('跳过失败歌曲后没有剩余可打包的合规歌曲，请先修改歌曲外链', 'warning');
+        if (notify) notify('没有剩余可打包的合规歌曲，请先修改存在风险或无效的歌曲外链', 'warning');
         return false;
       }
     } else {
@@ -955,6 +1028,7 @@ export function createCardBundleService({
             type: 'local_embed',
             kind: 'card_bundle_only',
             skipFailedTracks,
+            allowCustomPublicUrls,
             scopeTitle: `角色音乐：${st.currentChar.name}`,
             items: localCheck.items,
             totalBytes: localCheck.totalBytes,
@@ -985,7 +1059,10 @@ export function createCardBundleService({
       const normTrackUrl = rawTrackUrl ? normalizeAudioUrl(rawTrackUrl) : '';
       const hasManualLocalDiskCopy = Boolean(getSafeCanonicalDiskPath(t) && !t.autoCached);
       const preCls = isUrlOriginTrack(t) && normTrackUrl ? classifyCardShareAudioUrl(normTrackUrl) : null;
-      const forbiddenUrlForCard = Boolean(preCls && !preCls.allowedNow);
+      const allowedUrlForThisBundle = Boolean(
+        preCls && ((preCls.tier === 'trusted_platform' && preCls.allowedNow) || (allowCustomPublicUrls && preCls.canAuthorForcePack))
+      );
+      const forbiddenUrlForCard = Boolean(preCls && !allowedUrlForThisBundle);
 
       const ser = await serializeTrackForExport(t, i, forbiddenUrlForCard && hasManualLocalDiskCopy, {
         embedLocalFiles: embedLocal
@@ -1022,12 +1099,16 @@ export function createCardBundleService({
         totalBytes += approxBytes;
       } else if (ser.sourceType === 'url') {
         const serCls = classifyCardShareAudioUrl(ser.url);
-        if (serCls.tier !== 'trusted_platform' || !serCls.allowedNow) {
+        const canPackThisUrl =
+          (serCls.tier === 'trusted_platform' && serCls.allowedNow) ||
+          (allowCustomPublicUrls && Boolean(serCls.canAuthorForcePack));
+        if (!canPackThisUrl) {
           sizeFailedItems.push({
             trackId: t.id,
             title: t.title || `曲目 #${i + 1}`,
             host: serCls.host || extractHostForDisplay(ser.url || normTrackUrl),
             url: ser.url || normTrackUrl,
+            canAuthorForcePack: Boolean(serCls.canAuthorForcePack),
             reason: serCls.reason || '该链接不在随卡分享公共音频平台白名单内或不符合安全规范'
           });
           continue;
@@ -1228,11 +1309,15 @@ export function createCardBundleService({
 
     const rawPreTracks = await trackRepo.getTracksByChar(st.currentChar.key, st.currentChar.name);
     const skipFailedTracks = Boolean(cardExportOpts.skipFailedTracks);
+    const allowCustomPublicUrls = Boolean(cardExportOpts.allowCustomPublicUrls);
     let preTracks = rawPreTracks;
 
     if (rawPreTracks.length > 0) {
       const preflight = await runAuthorCardPackPreflight(rawPreTracks);
-      if (!preflight.allPassed && !skipFailedTracks) {
+      const hasUnresolvedExportBlocks = allowCustomPublicUrls
+        ? preflight.hardBlockedCount > 0 && !skipFailedTracks
+        : !preflight.allPassed && !skipFailedTracks;
+      if (hasUnresolvedExportBlocks) {
         store.setState({
           activeSubModal: {
             type: 'pack_check',
@@ -1241,6 +1326,8 @@ export function createCardBundleService({
             skipBundleIfEmpty: Boolean(skipBundleIfEmpty),
             totalInputCount: preflight.totalInputCount,
             validCount: preflight.validCount,
+            customPublicCount: preflight.customPublicCount,
+            hardBlockedCount: preflight.hardBlockedCount,
             failedItems: preflight.failedItems,
             autoUpgradedItems: preflight.autoUpgradedItems
           },
@@ -1250,9 +1337,14 @@ export function createCardBundleService({
         }, 'pack:export_preflight_failed');
         return false;
       }
-      preTracks = skipFailedTracks ? preflight.validTracks : rawPreTracks;
-      if (preTracks.length === 0 && skipFailedTracks) {
-        if (notify) notify('跳过失败歌曲后没有剩余可打包的合规歌曲，请先修改歌曲外链', 'warning');
+      if (allowCustomPublicUrls) {
+        const allowedSet = new Set([].concat(preflight.validTracks, preflight.customPublicTracks));
+        preTracks = rawPreTracks.filter((item) => allowedSet.has(item));
+      } else {
+        preTracks = skipFailedTracks ? preflight.validTracks : rawPreTracks;
+      }
+      if (preTracks.length === 0 && (skipFailedTracks || allowCustomPublicUrls)) {
+        if (notify) notify('没有剩余可打包的合规歌曲，请先修改存在风险或无效的歌曲外链', 'warning');
         return false;
       }
       if (preTracks.length > 0 && cardExportOpts.embedLocalFiles === undefined) {
@@ -1271,6 +1363,7 @@ export function createCardBundleService({
               formatChoice: fmt,
               skipBundleIfEmpty: Boolean(skipBundleIfEmpty),
               skipFailedTracks,
+              allowCustomPublicUrls,
               scopeTitle: `角色音乐：${st.currentChar.name}`,
               items: localCheck.items,
               totalBytes: localCheck.totalBytes,
@@ -1297,6 +1390,7 @@ export function createCardBundleService({
           forDirectCardExport: true,
           embedLocalFiles: embedLocal,
           skipFailedTracks,
+          allowCustomPublicUrls,
           _preflightVerifiedList: preTracks,
           onBuiltPackObj: (p) => {
             builtPackForExport = p;

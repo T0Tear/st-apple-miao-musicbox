@@ -10,9 +10,9 @@
 import {
   SETTING_KEYS,
   URL_AUDIO_CACHE_PREFIX
-} from '../core/constants.js?v=1.2.15';
-import { isUnsafeObjKey } from '../core/utils.js?v=1.2.15';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.15';
+} from '../core/constants.js?v=1.2.16';
+import { isUnsafeObjKey } from '../core/utils.js?v=1.2.16';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.16';
 import {
   getSafeCanonicalDiskFileName,
   getSafeCanonicalDiskPath,
@@ -20,7 +20,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.2.15';
+} from './tavern-disk-store.js?v=1.2.16';
 import {
   TRACK_SYNC_FIELD_GROUPS,
   cloneIdbValue,
@@ -32,11 +32,11 @@ import {
   normalizeProvenance,
   extractTrackFieldGroupValue,
   compactPendingMutationsLosslessInTx
-} from './idb-adapter.js?v=1.2.15';
+} from './idb-adapter.js?v=1.2.16';
 import {
   applyTrackFieldEditInTxSync,
   applyFolderStateDiffInTxSync
-} from './folder-repository.js?v=1.2.15';
+} from './folder-repository.js?v=1.2.16';
 
 export function sumPlayByClientMap(mapObj) {
   if (!mapObj || typeof mapObj !== 'object') return 0;

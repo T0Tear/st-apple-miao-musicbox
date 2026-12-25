@@ -14,8 +14,25 @@ export function normalizeAudioUrl(rawUrl) {
   const mdMatch = u.match(/^\[[^\]]*\]\((https?:\/\/[^)\s]+)\)$/i);
   if (mdMatch) u = mdMatch[1];
 
+  // 提取 HTML <audio src="..."> / <source src="..."> 标签中的直链
+  const htmlSrcMatch = u.match(/^<(?:audio|source)\b[^>]*?\bsrc=["'](https?:\/\/[^"'\s>]+)["'][^>]*>/i);
+  if (htmlSrcMatch) u = htmlSrcMatch[1];
+
   // 剥离首尾常见包裹引号、尖括号、反引号与空白
   u = u.replace(/^["'<>`\s]+|["'<>`\s]+$/g, '').trim();
+  if (!u) return '';
+
+  // 从整段 App 分享文案（如「分享歌手的单曲《歌名》: https://y.music.163.com/m/song?id=... (来自@网易云音乐)」）中自动抠出网址，
+  // 同时绝不触碰以 / 本地路径或 javascript:/file:/data: 等协议开头的安全审计输入
+  if (!u.startsWith('/') && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(u) && /https?:\/\//i.test(u)) {
+    const embeddedHttp = u.match(/https?:\/\/[^\s"'<>\)\]]+/i);
+    if (embeddedHttp) {
+      u = embeddedHttp[0];
+    }
+  }
+  if (/^https?:\/\//i.test(u)) {
+    u = u.replace(/[，。；！？、）】》]+$/g, '').trim();
+  }
   if (!u) return '';
 
   // 1. GitHub blob/raw -> raw.githubusercontent.com
@@ -65,10 +82,20 @@ export function normalizeAudioUrl(rawUrl) {
     return `${vocaMatch[1].toLowerCase()}://media1.vocaroo.com/mp3/${vocaMatch[2]}`;
   }
 
-  // 8. 网易云音乐单曲页 (music.163.com/#/song?id=xxx 或 /m/song/xxx 或 y.music.163.com) -> 官方公开外链直链
-  const neMatch = u.match(/^(https?):\/\/(?:y\.)?music\.163\.com\/(?:#\/|m\/)?song(?:\?(?:[^#]*&)?id=|\/)(\d+)/i);
+  // 8. 网易云音乐单曲页 (含 /#/song?id=、/#/m/song?id=、/m/song/ID、y.music.163.com 及漏写 .mp3 的 outer/url) -> 官方公开外链直链
+  const neOuterMatch = u.match(/^(https?):\/\/(?:y\.)?music\.163\.com\/song\/media\/outer\/url\?(?:[^#]*&)?id=(\d+)(?:\.mp3)?/i);
+  if (neOuterMatch) {
+    return `${neOuterMatch[1].toLowerCase()}://music.163.com/song/media/outer/url?id=${neOuterMatch[2]}.mp3`;
+  }
+  const neMatch = u.match(/^(https?):\/\/(?:y\.)?music\.163\.com\/(?:#\/)?(?:m\/)?song(?:\?(?:[^#]*&)?id=|\/)(\d+)/i);
   if (neMatch) {
     return `${neMatch[1].toLowerCase()}://music.163.com/song/media/outer/url?id=${neMatch[2]}.mp3`;
+  }
+
+  // 9. Google Drive 公开文件分享页 -> 直接下载流
+  const gdMatch = u.match(/^(https?):\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})\/(?:view|edit)/i);
+  if (gdMatch) {
+    return `https://drive.google.com/uc?export=download&id=${gdMatch[2]}`;
   }
 
   return u.replace(/^(https?):\/\//i, (_, scheme) => `${scheme.toLowerCase()}://`);

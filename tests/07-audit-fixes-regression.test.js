@@ -12,47 +12,47 @@ import {
   MAX_WEBAUDIO_CACHE_PCM_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../src/core/constants.js?v=1.2.15';
-import { createEventBus } from '../src/core/event-bus.js?v=1.2.15';
-import { createAppStore } from '../src/core/store.js?v=1.2.15';
+} from '../src/core/constants.js?v=1.2.16';
+import { createEventBus } from '../src/core/event-bus.js?v=1.2.16';
+import { createAppStore } from '../src/core/store.js?v=1.2.16';
 import {
   makeMemoryIdbBackend,
   createIdbAdapter
-} from '../src/storage/idb-adapter.js?v=1.2.15';
+} from '../src/storage/idb-adapter.js?v=1.2.16';
 import {
   createTavernDiskStore,
   fetchSameOriginAudioArrayBufferBounded
-} from '../src/storage/tavern-disk-store.js?v=1.2.15';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.15';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.15';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.15';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.2.15';
-import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.2.15';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.15';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.15';
+} from '../src/storage/tavern-disk-store.js?v=1.2.16';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.16';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.16';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.16';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.2.16';
+import { createServerLibrarySync } from '../src/storage/server-library-sync.js?v=1.2.16';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.16';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.16';
 import {
   suppressBrowserMediaSession,
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker
-} from '../src/audio/audio-deck.js?v=1.2.15';
-import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.2.15';
-import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.2.15';
-import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.2.15';
-import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.2.15';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.2.15';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.2.15';
-import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.2.15';
-import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.2.15';
-import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.2.15';
-import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.2.15';
-import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.2.15';
-import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.2.15';
-import { buildCacheManagerData } from '../src/ui/views/cache-view.js?v=1.2.15';
-import { createHostController } from '../index.js?v=1.2.15';
+} from '../src/audio/audio-deck.js?v=1.2.16';
+import { createTtsDuckingMonitor } from '../src/audio/tts-ducking.js?v=1.2.16';
+import { createPlaybackEngine } from '../src/audio/playback-engine.js?v=1.2.16';
+import { createFloorHistoryService } from '../src/domain/floor-history.js?v=1.2.16';
+import { createPlotDirectorService } from '../src/domain/plot-director.js?v=1.2.16';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.2.16';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.2.16';
+import { createMusicPackService } from '../src/domain/music-pack-service.js?v=1.2.16';
+import { createExtensionUpdater } from '../src/integrations/extension-updater.js?v=1.2.16';
+import { CHAT_CHIP_STYLE_ID, createChatChipDecorator } from '../src/integrations/chat-chip-decorator.js?v=1.2.16';
+import { syncNowTitleMarquee } from '../src/ui/shell/modal-chrome.js?v=1.2.16';
+import { renderSettingsTabDom } from '../src/ui/views/settings-view.js?v=1.2.16';
+import { renderPackTabDom } from '../src/ui/views/pack-view.js?v=1.2.16';
+import { buildCacheManagerData } from '../src/ui/views/cache-view.js?v=1.2.16';
+import { createHostController } from '../index.js?v=1.2.16';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.2.15';
+} from './helpers/mock-browser-env.js?v=1.2.16';
 
 /**
  * 共享模拟酒馆服务端对象（无 CAS / 无 ETag 的真实 /api/files/upload 覆盖语义）
@@ -1483,7 +1483,7 @@ test('T07-16: 聊天芯片外观实时同步、剧情导演同分类触发保持
       assert.equal(picked.id, 'b2', '当前已在播放该分类曲目时，重复触发同分类标签必须保持当前曲目稳定播放');
     }
 
-    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.2.15
+    // 3) extension-updater: reloadPageForUpdatedExtension 既发裸 manifest.json/index.js 又发 src/...js?v=1.2.16
     let reloaded = false;
     env.window.location.reload = () => { reloaded = true; };
     store.setState({
@@ -4044,7 +4044,7 @@ test('T07-39: v8.0.14 移动端降温省电与四项随卡安全边界（拦截�
 
 // T07-40: 正式版版本号全链路一致性 + 在线更新 20 秒超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮
 test('T07-40: 正式版版本号全链路一致性 + 在线更新超时自动解锁并展示 Termux 排查与 GitHub 下载兜底按钮', async () => {
-  assert.equal(VERSION, '1.2.15');
+  assert.equal(VERSION, '1.2.16');
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
@@ -4262,7 +4262,7 @@ test('T07-42: 创作者署名更新为苹果糖、检测更新界面隐藏 Git �
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const manifestRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf-8'));
   const pkgRaw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
-  assert.equal(VERSION, '1.2.15');
+  assert.equal(VERSION, '1.2.16');
   assert.equal(manifestRaw.version, VERSION);
   assert.equal(pkgRaw.version, VERSION);
 
@@ -4485,7 +4485,7 @@ test('T07-44: v1.0.3 移除手动跨域中继开关后设置页零残留、随�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     const { sanitizePlayerSettings } = await import(`../src/storage/settings-repository.js?v=${VERSION}`);
     // 即使旧版存档里曾带有 allowThirdPartyCorsRelay: false，清洗后也不再保留该废弃阻塞字段
     const cleaned = sanitizePlayerSettings({ allowThirdPartyCorsRelay: false, volume: 0.5 });
@@ -5014,7 +5014,7 @@ test('T07-48: v1.0.6 原生 HTML5 <audio> 流式外链起播并消隐 100% 标�
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     const streamUrl = 'https://videotourl.com/audio/1793787201568-cloudy-day-stream.mp3';
     const mockFetch = async (url) => {
       const u = String(url);
@@ -5098,7 +5098,7 @@ test('T07-49: v1.0.7 移动端 4 首已加载完成的 URL 歌曲（含 IndexedD
   const env = installMockBrowserEnv();
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     // 模拟安卓手机触屏环境（pointer: coarse），并令 decodeAudioData 返回 4 分钟立体声长歌（约 84MB PCM > 手机 64MB 缓存上限，迫使每次切歌重走本地缓存解码）
     env.window.matchMedia = (q) => ({ matches: String(q).includes('pointer: coarse'), addEventListener() {}, removeEventListener() {} });
     const origDecode = env.window.AudioContext.prototype.decodeAudioData;
@@ -5267,7 +5267,7 @@ test('T07-50: v1.0.8 防盗链外链（videotourl.com）首次缓冲后刷新浏
   globalThis.fetch = mockFetch;
   let ctrl1 = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     ctrl1 = createHostController({
       idbOptions: { customBackend: sharedIdbBackend },
       fetchFn: mockFetch
@@ -5418,7 +5418,7 @@ test('T07-51: v1.0.9 同网站（如 videotourl.com）只需首曲识别一次�
   globalThis.fetch = mockFetch;
   let ctrl1 = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     ctrl1 = createHostController({
       idbOptions: { customBackend: sharedIdbBackend },
       fetchFn: mockFetch
@@ -5585,7 +5585,7 @@ test('T07-52: v1.1.0 全局作者模式「加入角色音乐」选角色已有�
 
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     ctrl = createHostController({
       idbOptions: { customBackend: makeMemoryIdbBackend() },
       fetchFn: serverFetch
@@ -5803,7 +5803,7 @@ test('T07-53: v1.1.2 切入后台瞬间主动释放 webAudioBufferLru 全部空�
 
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     ctrl = createHostController({
       idbOptions: { customBackend: makeMemoryIdbBackend() },
       fetchFn: mockFetch
@@ -6022,7 +6022,7 @@ test('T07-54: v1.1.3 作者专区与报错弹窗展示白名单平台推荐表�
 
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     const rawOptOut54 = makeMemoryIdbBackend();
     const idb54 = createIdbAdapter({ customBackend: rawOptOut54, silentMemFallback: true });
     await idb54.setSettingRaw(SETTING_KEYS.MIGRATED_DEFAULT_CARD_URL_CONFIRM_V115, true);
@@ -6550,7 +6550,7 @@ test('T07-57: v1.1.6 详细说明开关置底、移除角色全局互加UI、缓
 
   let ctrl = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     ctrl = createHostController({
       idbOptions: { customBackend: rawBackend57 },
       fetchFn: mockFetch
@@ -7287,7 +7287,7 @@ test('T07-61: v1.2.5 删歌联动角色卡自动瘦身、作者专区单键与�
   let ctrlEmpty = null;
   let ctrlDelTest = null;
   try {
-    assert.equal(VERSION, '1.2.15');
+    assert.equal(VERSION, '1.2.16');
     ctrl1 = createHostController({
       idbOptions: { customBackend: memBackend },
       fetchFn: sharedServer.fetchFn
@@ -8357,6 +8357,71 @@ test('T07-61: v1.2.5 删歌联动角色卡自动瘦身、作者专区单键与�
         );
         assert.deepEqual(leakedHostEvents, [], '轻点悬浮球打开音乐盒时同样不得关闭酒馆底层已打开的界面');
         await new Promise((r) => setTimeout(r, 90));
+
+        // [v1.2.16 验收 M]
+        // M-1: 用户导入支持整段带中文分享文案（自动提取《歌名》+ 网址）以及 .php 动态音频流接口，同时继续精准硬拦截内网 127.0.0.1 与私有签名外泄；
+        // M-2: GitHub Pages (*.github.io) / Litterbox 等新增静态托管直通免提示白名单；
+        // M-3: 作者可将自定义域名/第三方公网外链（含 .php 接口或自建 CDN）通过「continue-pack-include-custom-urls」一键写入并导出角色卡，而内网 SSRF 与私有签名链接依然严禁写入卡片！
+        const m16Added = await ctrlV1213.__internal.libraryService.addExternalUrlTracks(
+          [
+            '分享毛不易的单曲《消愁》: https://y.music.163.com/m/song?id=569213220&uct2=demo (来自@网易云音乐)',
+            '动态接口配乐 | 默认 / 日常 | https://music-api.mycard-cdn.example.com/api.php?type=url&id=8899',
+            'GitHub静态页配乐 | 默认 / 日常 | https://creator-ost.github.io/bgm/theme.mp3'
+          ].join('\n'),
+          '',
+          'default'
+        );
+        assert.equal(m16Added, 3, '带中文分享文案的网易云单曲、.php 动态音频接口与 GitHub Pages 音频直链均应顺利导入');
+        const xgqAfterM16 = await ctrlV1213.__internal.trackRepo.getTracksByChar('char::xuganqing.png', '');
+        const xiaochouTrk = xgqAfterM16.find((t) => t.title === '消愁');
+        assert.ok(
+          xiaochouTrk && xiaochouTrk.url === 'https://music.163.com/song/media/outer/url?id=569213220.mp3',
+          '应从整段分享话术中自动提取歌名《消愁》并归一化为网易云单曲直链'
+        );
+        const phpApiTrk = xgqAfterM16.find((t) => t.title === '动态接口配乐');
+        assert.ok(phpApiTrk && phpApiTrk.url.includes('/api.php?type=url&id=8899'), '.php 动态音频流接口不得再被误判为普通静态网页');
+
+        // 额外塞入一条带私有云签名 Token 的危险泄密链接，验证一键放行第三方公网外链时仍 100% 剔除私有签名/内网危险链接！
+        await ctrlV1213.__internal.trackRepo.saveTrackMeta({
+          id: 'trk_private_sig_must_block_16',
+          charKey: 'char::xuganqing.png',
+          charName: '徐甘卿',
+          title: '带私有密钥临时链',
+          originType: 'url',
+          sourceType: 'url',
+          url: 'https://private-bucket.s3.amazonaws.com/secret.mp3?X-Amz-Signature=deadbeef999',
+          mood: 'default'
+        });
+
+        await new Promise((r) => setTimeout(r, 220));
+        ctrlV1213.openModal('pack');
+        await new Promise((r) => setTimeout(r, 60));
+        const prePackRes16 = await ctrlV1213.__internal.cardBundleService.bundleIntoCharacterCard();
+        assert.equal(prePackRes16, false, '含第三方外链与私有签名链接时应先弹出分级打包确认框');
+        ctrlV1213.__internal.uiShell.refreshUI({ forceFullBody: true });
+        const packModal16 = sr13.querySelector('[data-role="pack-check-result-modal"]');
+        assert.ok(packModal16, '应弹出打包检查框');
+        const includeCustomBtn16 = packModal16.querySelector('[data-act="continue-pack-include-custom-urls"]');
+        assert.ok(includeCustomBtn16, '必须提供「包含安全第三方外链继续打包」一键放行按钮');
+        includeCustomBtn16.click();
+        await new Promise((r) => setTimeout(r, 110));
+
+        const packedCardExt16 = env.stContext.characters[0].data.extensions.__st_bgm_embedded_pack__;
+        assert.ok(packedCardExt16 && Array.isArray(packedCardExt16.tracks), '点击放行后角色卡应成功写入配乐');
+        const packedUrls16 = packedCardExt16.tracks.map((t) => t.url);
+        assert.ok(
+          packedUrls16.includes('https://creator-ost.github.io/bgm/theme.mp3'),
+          'GitHub Pages 音频直链应作为免提示白名单直接写入角色卡'
+        );
+        assert.ok(
+          packedUrls16.includes('https://music-api.mycard-cdn.example.com/api.php?type=url&id=8899'),
+          '作者自定义域名与 .php 动态音频公网外链应允许一并写入角色卡'
+        );
+        assert.equal(
+          packedUrls16.some((u) => String(u).includes('X-Amz-Signature')),
+          false,
+          '带私有云签名的泄密风险链接即使在放行第三方公网外链模式下也严禁写入角色卡'
+        );
       } finally {
         sr13.parentNode = prevSrParent;
         for (const evtName of stWatchedEvents) {

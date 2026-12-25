@@ -11,15 +11,15 @@
  * @publicExports renderPackTabDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=1.2.15';
-import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.15';
-import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.15';
-import { el } from '../primitives/dom.js?v=1.2.15';
+import { formatBytes } from '../../core/utils.js?v=1.2.16';
+import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.16';
+import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.16';
+import { el } from '../primitives/dom.js?v=1.2.16';
 import {
   createConfirmBtn,
   createSupportedUrlGuideNode,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.2.15';
+} from '../primitives/controls.js?v=1.2.16';
 
 function renderBundledCardsScannerSection(state) {
   const isOpen = Boolean(state.bundledCardsPanelOpen);

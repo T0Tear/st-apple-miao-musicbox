@@ -7,11 +7,11 @@
  * @publicExports syncSubModalDom
  */
 
-import { VERSION } from '../../core/constants.js?v=1.2.15';
-import { formatBytes } from '../../core/utils.js?v=1.2.15';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.15';
-import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.15';
-import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.15';
+import { VERSION } from '../../core/constants.js?v=1.2.16';
+import { formatBytes } from '../../core/utils.js?v=1.2.16';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.16';
+import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.16';
+import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.16';
 
 function buildCloseHeaderBtn() {
   return el(
@@ -114,6 +114,10 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
   const autoUpgraded = Array.isArray(subModal.autoUpgradedItems) ? subModal.autoUpgradedItems : [];
   const validCount = Number(subModal.validCount) || 0;
   const totalInputCount = Number(subModal.totalInputCount) || validCount + failedItems.length;
+  const customPublicItems = failedItems.filter((it) => Boolean(it && it.canAuthorForcePack));
+  const hardBlockedItems = failedItems.filter((it) => !it || !it.canAuthorForcePack);
+  const onlySoftCustomPublic = customPublicItems.length > 0 && hardBlockedItems.length === 0;
+  const isExportCardFlow = subModal.kind === 'card_bundle_and_export';
 
   const upgradedTitles = autoUpgraded
     .slice(0, 4)
@@ -129,19 +133,37 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
     },
     [
       el('div', { className: 'sec-hd' }, [
-        el('span', { style: { color: '#ef4444' } }, `🛡️ 打包失败结果（共检查 ${totalInputCount} 首）`),
+        el(
+          'span',
+          { style: { color: onlySoftCustomPublic ? '#f59e0b' : '#ef4444' } },
+          onlySoftCustomPublic
+            ? `💡 检测到第三方公网外链（共检查 ${totalInputCount} 首）`
+            : `🛡️ 打包检查结果（共检查 ${totalInputCount} 首）`
+        ),
         buildCloseHeaderBtn()
       ]),
       el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '5px', fontSize: '11px' } }, [
-        el(
-          'span',
-          {
-            className: 'tag',
-            style: { background: 'rgba(239,68,68,0.15)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.35)' }
-          },
-          `❌ 未通过 ${failedItems.length} 首`
-        ),
-        el('span', { className: 'tag disk' }, `✅ 合规可打包 ${validCount} 首`),
+        hardBlockedItems.length > 0
+          ? el(
+              'span',
+              {
+                className: 'tag',
+                style: { background: 'rgba(239,68,68,0.15)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.35)' }
+              },
+              `❌ 危险或无效链接 ${hardBlockedItems.length} 首`
+            )
+          : null,
+        customPublicItems.length > 0
+          ? el(
+              'span',
+              {
+                className: 'tag warn',
+                style: { background: 'rgba(245,158,11,0.16)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.38)' }
+              },
+              `🔗 第三方外链 ${customPublicItems.length} 首（可打包）`
+            )
+          : null,
+        el('span', { className: 'tag disk' }, `✅ 免提示白名单 ${validCount} 首`),
         autoUpgraded.length > 0
           ? el(
               'span',
@@ -170,14 +192,16 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
             [
               '✨ 已自动将 ',
               el('b', null, String(autoUpgraded.length)),
-              ` 首可信平台 HTTP 歌曲升级并验证为安全 HTTPS：${upgradedTitles}${autoUpgraded.length > 4 ? ' 等' : ''}`
+              ` 首 HTTP 歌曲升级并验证为安全 HTTPS：${upgradedTitles}${autoUpgraded.length > 4 ? ' 等' : ''}`
             ]
           )
         : null,
-      el('div', { style: { fontSize: '11.3px', color: 'var(--fg)' } }, [
-        '以下歌曲未通过随卡打包检查，可分别点击右侧',
+      el('div', { style: { fontSize: '11.3px', lineHeight: '1.48', color: 'var(--fg)' } }, [
+        onlySoftCustomPublic
+          ? '以下歌曲使用了内置白名单以外的第三方网站（已通过安全检查，无内网或密钥外泄风险）。可直接点下方按钮一并写入导出（玩家首次开卡点一次确认即可听），也可点'
+          : '以下歌曲需要注意（安全第三方外链可选择一并写入，危险内网/临时密钥/非音频网页需修改或跳过），可点击右侧',
         el('b', null, '「✏️ 跳转编辑」'),
-        '修改：'
+        onlySoftCustomPublic ? '换用免提示白名单平台：' : '修改：'
       ]),
       el(
         'div',
@@ -185,11 +209,12 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
           dataset: { role: 'pack-fail-list' },
           style: { maxHeight: '195px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', padding: '2px 1px' }
         },
-        failedItems.map((it, idx) =>
-          el(
+        failedItems.map((it, idx) => {
+          const isSoftCustom = Boolean(it && it.canAuthorForcePack);
+          return el(
             'div',
             {
-              dataset: { role: 'pack-fail-item' },
+              dataset: { role: 'pack-fail-item', packTier: isSoftCustom ? 'custom-public' : 'hard-blocked' },
               style: {
                 padding: '7px 9px',
                 borderRadius: '8px',
@@ -211,7 +236,7 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
                   'button',
                   {
                     type: 'button',
-                    className: 'btn primary',
+                    className: isSoftCustom ? 'btn' : 'btn primary',
                     style: { height: '24px', padding: '0 8px', fontSize: '11px', flexShrink: '0' },
                     dataset: { act: 'jump-edit-blocked-track', id: it.trackId || '', title: it.title || '' }
                   },
@@ -226,12 +251,12 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
                 : null,
               el(
                 'div',
-                { style: { fontSize: '11px', lineHeight: '1.44', color: '#ef4444' } },
-                `失败原因：${it.reason || '未通过随卡打包白名单或安全检查'}`
+                { style: { fontSize: '11px', lineHeight: '1.44', color: isSoftCustom ? '#f59e0b' : '#ef4444' } },
+                `${isSoftCustom ? '提示' : '拦截原因'}：${it.reason || '未通过随卡打包安全检查'}`
               )
             ]
-          )
-        )
+          );
+        })
       ),
       el('div', { style: { display: 'flex', flexDirection: 'column', gap: '5px' } }, [
         el(
@@ -269,16 +294,32 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
           : null
       ]),
       el('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, [
-        validCount > 0
+        customPublicItems.length > 0
           ? el(
               'button',
               {
                 type: 'button',
                 className: 'btn primary',
-                style: { height: '32px', whiteSpace: 'normal', lineHeight: '1.3' },
+                style: { minHeight: '36px', height: 'auto', padding: '6px 12px', whiteSpace: 'normal', lineHeight: '1.32' },
+                dataset: { act: 'continue-pack-include-custom-urls' }
+              },
+              hardBlockedItems.length === 0
+                ? `✅ 将以上 ${customPublicItems.length} 首第三方外链一并写入${isExportCardFlow ? '并导出' : '角色卡'}（共 ${validCount + customPublicItems.length} 首）`
+                : `✅ 包含 ${customPublicItems.length} 首安全第三方外链并跳过 ${hardBlockedItems.length} 首危险/无效链接，继续${isExportCardFlow ? '导出' : '打包'}`
+            )
+          : null,
+        validCount > 0
+          ? el(
+              'button',
+              {
+                type: 'button',
+                className: customPublicItems.length > 0 ? 'btn' : 'btn primary',
+                style: { minHeight: '32px', height: 'auto', padding: '5px 10px', whiteSpace: 'normal', lineHeight: '1.3' },
                 dataset: { act: 'continue-pack-skip-failed' }
               },
-              `⏭️ 跳过以上 ${failedItems.length} 首失败歌曲，继续打包其余 ${validCount} 首合规歌曲`
+              onlySoftCustomPublic
+                ? `⏭️ 跳过第三方外链，仅打包 ${validCount} 首免提示白名单歌曲`
+                : `⏭️ 跳过以上 ${failedItems.length} 首未通过歌曲，继续打包其余 ${validCount} 首白名单歌曲`
             )
           : null,
         el('button', { type: 'button', className: 'btn', style: { height: '30px' }, dataset: { act: 'close-submodal' } }, '返回稍后处理')

@@ -15,7 +15,7 @@ import {
   GLOBAL_SORT_MODES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES
-} from '../core/constants.js?v=1.2.15';
+} from '../core/constants.js?v=1.2.16';
 import {
   isUnsafeObjKey,
   sanitizeScopedFolderId,
@@ -28,14 +28,14 @@ import {
   sanitizeDownloadFileName,
   formatBytes,
   getTrackCollectOrAddTimestamp
-} from '../core/utils.js?v=1.2.15';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.15';
+} from '../core/utils.js?v=1.2.16';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.16';
 import {
   isValidAudioUrl,
   inspectPersonalImportAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.2.15';
+} from '../security/url-policy-guard.js?v=1.2.16';
 import {
   readBlobAsArrayBuffer,
   getSafeCanonicalDiskFileName,
@@ -45,12 +45,12 @@ import {
   isTrueLocalOriginalLinkTrack,
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.2.15';
+} from '../storage/tavern-disk-store.js?v=1.2.16';
 import {
   buildFolderContentSignature,
   getFoldersVisibleForScope
-} from '../storage/folder-repository.js?v=1.2.15';
-import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.2.15';
+} from '../storage/folder-repository.js?v=1.2.16';
+import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.2.16';
 
 /**
  * 【Bug 5 关键修复】统一解析当前曲库操作的作用域目标：
@@ -180,7 +180,29 @@ export function parseBatchUrlInputDetailed(rawText, singleTitle, defaultFolderId
         rawUrl = parts[0];
       }
     } else {
-      rawUrl = line;
+      const mdLineMatch = line.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/i);
+      if (mdLineMatch) {
+        title = mdLineMatch[1].trim();
+        rawUrl = mdLineMatch[2].trim();
+      } else if (!line.startsWith('/') && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(line) && /https?:\/\//i.test(line)) {
+        const urlHit = line.match(/https?:\/\/[^\s"'<>\)\]]+/i);
+        if (urlHit) {
+          rawUrl = urlHit[0].replace(/[，。；！？、）】》]+$/g, '');
+          const bookTitleMatch = line.match(/《([^《》]{1,80})》/);
+          if (bookTitleMatch && bookTitleMatch[1].trim()) {
+            title = bookTitleMatch[1].trim();
+          } else {
+            const prefixTxt = line.slice(0, urlHit.index).replace(/[:：\-—\s]+$/g, '').trim();
+            if (prefixTxt && prefixTxt.length <= 60 && !/^分享.*的单曲$/i.test(prefixTxt)) {
+              title = prefixTxt;
+            }
+          }
+        } else {
+          rawUrl = line;
+        }
+      } else {
+        rawUrl = line;
+      }
     }
 
     const urlCheck = inspectPersonalImportAudioUrl(rawUrl, true);
