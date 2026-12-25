@@ -7,11 +7,11 @@
  * @publicExports syncSubModalDom
  */
 
-import { VERSION } from '../../core/constants.js?v=1.2.16';
-import { formatBytes } from '../../core/utils.js?v=1.2.16';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.16';
-import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.16';
-import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.16';
+import { VERSION } from '../../core/constants.js?v=1.2.17';
+import { formatBytes } from '../../core/utils.js?v=1.2.17';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.17';
+import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.17';
+import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.17';
 
 function buildCloseHeaderBtn() {
   return el(
@@ -268,7 +268,7 @@ function renderPackCheckResultCard(subModal, urlHelpOpen) {
             dataset: { act: 'toggle-pack-modal-url-help' }
           },
           [
-            el('span', null, '📖 查看作者白名单平台推荐表与注释说明'),
+            el('span', null, '📖 查看外链打包规则与白名单推荐表'),
             el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '3px' } }, [
               urlHelpOpen ? '收起 ' : '展开 ',
               svgEl(urlHelpOpen ? UI_ICONS.chevUp : UI_ICONS.chevDown)

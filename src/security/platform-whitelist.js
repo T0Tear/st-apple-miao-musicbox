@@ -430,12 +430,12 @@ export const AUTHOR_RECOMMENDED_CARD_PLATFORMS = Object.freeze([
   Object.freeze({
     name: 'Catbox 直链床（最省心首选）',
     format: 'https://files.catbox.moe/xxx.mp3',
-    note: '免注册上传即得永久 HTTPS 直链；请选 Catbox 勿选临时过期的 Litterbox'
+    note: '免注册上传即得永久 HTTPS 直链（Litterbox 虽支持但 1~72h 会过期，长期发卡请选 Catbox）'
   }),
   Object.freeze({
-    name: 'GitHub / Gitee 公开仓库',
-    format: 'https://github.com/用户/库/raw/分支/曲.mp3',
-    note: '粘贴文件页或 raw 链接自动转直链，适合整套角色 OST 长期稳定托管'
+    name: 'GitHub / Gitee / Pages 静态站',
+    format: 'github.com/.../raw/... · *.github.io / *.pages.dev',
+    note: '支持仓库文件页自动转直链，以及 GitHub/Cloudflare/Vercel/Netlify 静态站直链'
   }),
   Object.freeze({
     name: 'HuggingFace 仓库直链',

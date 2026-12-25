@@ -15,32 +15,32 @@ import {
   FOLDER_COLOR_SWATCHES,
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES
-} from '../../core/constants.js?v=1.2.16';
+} from '../../core/constants.js?v=1.2.17';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=1.2.16';
+} from '../../core/utils.js?v=1.2.17';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=1.2.16';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.16';
+} from '../../storage/tavern-disk-store.js?v=1.2.17';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.17';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=1.2.16';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.16';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.16';
+} from '../../domain/library-service.js?v=1.2.17';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.17';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.17';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=1.2.16';
+} from '../primitives/dom.js?v=1.2.17';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,7 +49,7 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.2.16';
+} from '../primitives/controls.js?v=1.2.17';
 
 const TRACK_CHUNK_SIZE = 80;
 
@@ -364,11 +364,11 @@ function renderUrlDrawerNode(state, visibleFolders) {
       el('button', { type: 'button', className: 'btn', style: { height: '25px', minWidth: '25px', padding: '0 8px' }, dataset: { act: 'close-url-drawer' } }, '✕')
     ]),
     el('div', { className: 'sec-desc' }, [
-      '支持每行一条直链，或按 ',
+      '支持每行一条外链、按 ',
       el('code', null, '曲名 | 分类 | URL'),
-      ' 批量粘贴。',
+      ' 批量粘贴，或直接粘贴带《歌名》的 App 分享整段话（自动提取歌名与链接）。',
       showHints
-        ? '自动转换 GitHub / GitLab / Codeberg / Gitee / HuggingFace / Dropbox / Vocaroo / 网易云外链为音频直链。'
+        ? '兼容 .php 等动态音频接口，自动转换 GitHub / GitLab / Codeberg / Gitee / HuggingFace / Google Drive / Dropbox / Vocaroo / 网易云分享链。'
         : null
     ]),
     /* 最上面：填链接的地方 */
@@ -377,7 +377,7 @@ function renderUrlDrawerNode(state, visibleFolders) {
       style: { minHeight: '74px', fontFamily: 'monospace' },
       dataset: { role: 'url-draft-text' },
       placeholder:
-        '示例：\n月下重逢 | 浪漫 / 暧昧 | https://files.catbox.moe/xxxxxx.mp3\nhttps://github.com/user/repo/blob/main/bgm.ogg',
+        '示例：\n月下重逢 | 浪漫 / 暧昧 | https://files.catbox.moe/xxxxxx.mp3\n分享单曲《夜航星》: https://y.music.163.com/m/song?id=1931154980\nhttps://example.com/music/api.php?id=1001',
       value: state.urlDraftText || ''
     }),
     Array.isArray(state.urlImportFailures) && state.urlImportFailures.length > 0
@@ -564,7 +564,7 @@ function renderUrlDrawerNode(state, visibleFolders) {
           className: `btn${state.urlGuideOpen ? ' active' : ''}`,
           dataset: { act: 'toggle-url-guide' }
         },
-        state.urlGuideOpen ? '🛡️ 收起支持平台指南' : '🛡️ 查看支持与白名单平台'
+        state.urlGuideOpen ? '🛡️ 收起外链支持与规则指南' : '🛡️ 查看支持平台与外链规则'
       ),
       el('button', { type: 'button', className: 'btn primary', dataset: { act: 'confirm-add-url' } }, '➕ 确认导入曲库')
     ]),

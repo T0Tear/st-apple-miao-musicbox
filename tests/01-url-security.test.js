@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=1.2.16';
+import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=1.2.17';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   matchTrustedCardAudioPlatform
-} from '../src/security/platform-whitelist.js?v=1.2.16';
+} from '../src/security/platform-whitelist.js?v=1.2.17';
 import {
   hasSensitiveUrlCredentialsOrSignature,
   inspectPublicHttpUrlSecurity,
@@ -13,13 +13,13 @@ import {
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../src/security/url-policy-guard.js?v=1.2.16';
+} from '../src/security/url-policy-guard.js?v=1.2.17';
 import {
   looksLikeValidAudioArrayBuffer,
   REJECTED_NON_AUDIO_MIME_RE
-} from '../src/security/audio-content-validator.js?v=1.2.16';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.16';
-import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.16';
+} from '../src/security/audio-content-validator.js?v=1.2.17';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.17';
+import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.17';
 
 test('URL Normalizer: 自动转换主流代码托管、网盘、Vocaroo 与网易云外链为音频直链', () => {
   assert.equal(

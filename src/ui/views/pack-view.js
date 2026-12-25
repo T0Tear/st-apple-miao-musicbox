@@ -11,15 +11,15 @@
  * @publicExports renderPackTabDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=1.2.16';
-import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.16';
-import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.16';
-import { el } from '../primitives/dom.js?v=1.2.16';
+import { formatBytes } from '../../core/utils.js?v=1.2.17';
+import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.17';
+import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.17';
+import { el } from '../primitives/dom.js?v=1.2.17';
 import {
   createConfirmBtn,
   createSupportedUrlGuideNode,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.2.16';
+} from '../primitives/controls.js?v=1.2.17';
 
 function renderBundledCardsScannerSection(state) {
   const isOpen = Boolean(state.bundledCardsPanelOpen);
@@ -494,7 +494,7 @@ export function renderPackTabDom({ state, cardBundleService }) {
               className: `btn${state.urlGuideOpen ? ' active' : ''}`,
               dataset: { act: 'toggle-url-guide' }
             },
-            state.urlGuideOpen ? '🛡️ 收起作者白名单推荐表' : '🛡️ 作者白名单平台推荐表'
+            state.urlGuideOpen ? '🛡️ 收起外链规则与推荐表' : '🛡️ 外链打包规则与白名单推荐表'
           ),
           hasSingleCardCtx && hasBundled
             ? createConfirmBtn({

@@ -25,7 +25,7 @@ import {
   QR_CUSTOM_ACTION_CATALOG,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES,
   buildFactoryDefaultSettings
-} from '../../core/constants.js?v=1.2.16';
+} from '../../core/constants.js?v=1.2.17';
 import {
   cssEscapeAttr,
   clampSettingNumber,
@@ -33,8 +33,8 @@ import {
   cleanTrackTitle,
   formatBytes,
   getTrackGainRatio
-} from '../../core/utils.js?v=1.2.16';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.2.16';
+} from '../../core/utils.js?v=1.2.17';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.2.17';
 import {
   isUrlOriginTrack,
   isPackImportedTrack,
@@ -42,41 +42,41 @@ import {
   isBrowserCachedUrlTrack,
   getPackTavernDiskPath,
   getLocalRefKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.2.16';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.16';
-import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.2.16';
-import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.2.16';
+} from '../../storage/tavern-disk-store.js?v=1.2.17';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.17';
+import { sanitizePlayerSettings } from '../../storage/settings-repository.js?v=1.2.17';
+import { resolveActiveTargetScope } from '../../domain/library-service.js?v=1.2.17';
 import {
   getCurrentCharacterInfo,
   resolveLiveCharCardDisplayName
-} from '../../integrations/st-context.js?v=1.2.16';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.2.16';
+} from '../../integrations/st-context.js?v=1.2.17';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../theme/palettes.js?v=1.2.17';
 import {
   syncThemeVariablesOnUiRoot,
   createSillyTavernThemeWatcher
-} from '../theme/theme-sync.js?v=1.2.16';
-import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.2.16';
-import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.2.16';
+} from '../theme/theme-sync.js?v=1.2.17';
+import { getShadowDesignSystemStyles } from '../theme/design-tokens.css.js?v=1.2.17';
+import { el, replaceChildrenSafe } from '../primitives/dom.js?v=1.2.17';
 import {
   createColorDot,
   bindCustomSlidersIn,
   triggerFilePicker,
   triggerLocalAudioOrPackPicker,
   withAsyncActionLock
-} from '../primitives/controls.js?v=1.2.16';
-import { syncSubModalDom, refreshOnboardingDashedLines } from '../primitives/modal-manager.js?v=1.2.16';
+} from '../primitives/controls.js?v=1.2.17';
+import { syncSubModalDom, refreshOnboardingDashedLines } from '../primitives/modal-manager.js?v=1.2.17';
 import {
   getViewportSize,
   bindFloatingDrag,
   createFloatingOrbElements,
   syncFloatingOrbDom,
   showOrbSwitchPill
-} from './floating-orb.js?v=1.2.16';
+} from './floating-orb.js?v=1.2.17';
 import {
   createMiniBarElements,
   syncMiniBarDom,
   bindMiniBarOutsideTapCollapse
-} from './mini-bar.js?v=1.2.16';
+} from './mini-bar.js?v=1.2.17';
 import {
   computeModalDimensionsStyle,
   syncBackdropToViewport,
@@ -84,13 +84,13 @@ import {
   renderModalChromeNode,
   updateModalProgressDom,
   syncNowTitleMarquee
-} from './modal-chrome.js?v=1.2.16';
+} from './modal-chrome.js?v=1.2.17';
 import {
   renderLibraryTabDom,
   patchLibraryTrackListInPlace,
   syncUrlLoadingPillsInDom
-} from '../views/library-view.js?v=1.2.16';
-import { renderSettingsTabDom } from '../views/settings-view.js?v=1.2.16';
+} from '../views/library-view.js?v=1.2.17';
+import { renderSettingsTabDom } from '../views/settings-view.js?v=1.2.17';
 import {
   buildCacheManagerData,
   getMatchedRoleCacheEntries,
@@ -98,8 +98,8 @@ import {
   renderRoleCacheGroupsDom,
   renderGlobalCacheListDom,
   renderCacheManagerTabDom
-} from '../views/cache-view.js?v=1.2.16';
-import { renderPackTabDom } from '../views/pack-view.js?v=1.2.16';
+} from '../views/cache-view.js?v=1.2.17';
+import { renderPackTabDom } from '../views/pack-view.js?v=1.2.17';
 
 const PROGRESS_ONLY_TAGS = new Set(['audio:progress']);
 const CHROME_AND_LIST_STATUS_TAGS = new Set([
@@ -1788,7 +1788,7 @@ export function createShadowUiShell({
               } catch (_) {}
             }
           }, 50);
-          notify(`✏️ 已跳转至「${jumpTitle || '该歌曲'}」编辑页，请更换为白名单公共 HTTPS 外链`, 'info');
+          notify(`✏️ 已跳转至「${jumpTitle || '该歌曲'}」编辑页，可修改链接或换用免提示白名单外链`, 'info');
         }
       } else if (act === 'replace-edit-local-file') {
         if (!id) return;

@@ -168,7 +168,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **F-96** | 顶层窗口 + 聊天楼层动态 `<iframe srcdoc>` 全手势捕获 Web Audio 解锁器、酒馆启动 750ms 大厅瞬态防双播窗口、`playLoadInFlight` 防定时器自取消保护，以及插件热重载/停用 `destroy()` 全资源零残留释放 | `L7420-L7545`, `L7890-L7964`, `L15802-L15899`, `L16444-L16736`, `L16918-L16984` | `src/audio/autoplay-unlock.js`, `src/integrations/st-events-bridge.js`, `index.js` | ✅ 已完成 | ✅ 已通过 | 无（`05-lifecycle-ui-dag.test.js` 严格审计 `window`、`document`、`eventSource`、`store`、`eventBus` 零残留） |
 
-## O. v1.0.1 ～ v1.2.16 体验、内存保护与交互增强（25 项）
+## O. v1.0.1 ～ v1.2.17 体验、内存保护与交互增强（25 项）
 
 | 编号 | 功能名称与具体行为 | 演进引入版本 | 对应模块 | 是否完成实装 | 是否通过测试 | 架构与边界说明 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -197,3 +197,4 @@
 | **F-119** | 作者专区主按钮全链路同步更名为「📦 写入歌曲并打包导出角色卡」及全卡库清理板块说明精炼：将作者专区主按钮、导出格式选择弹窗、新手指引第 5 步缩略图及设置说明书统一更新为「写入歌曲并打包导出角色卡」，并将「已写入音乐的角色卡」汇总面板说明精简为直观直白的「写入歌曲会让角色卡体积变大，点「清除」可恢复卡片原本大小，不会删除曲库里的歌。」，同时修复窄屏下「收起 ▴」右侧裁切 | `v1.2.14` | `src/ui/views/pack-view.js`, `src/ui/primitives/modal-manager.js`, `src/ui/views/settings-view.js` | ✅ 已完成 | ✅ 已通过 | 通过 `T07-61` 全链路自动化验证 |
 | **F-120** | 悬浮球/迷你条拖拽与音乐盒全宿主冒泡事件隔离护盾（防误关酒馆底层抽屉）：在 `floating-orb.js` 与 `shadow-host.js` 宿主边界完整阻断 `touchstart`/`touchmove`/`touchend`/`mousedown`/`mouseup`/`pointer*`/`click` 等 13 类并发冒泡事件穿透至 `<html>`/`<body>`，彻底解决用户在编辑酒馆「用户设置 / 背景色彩工坊 / 扩展」等顶栏抽屉时仅拖动音乐盒悬浮球移开遮挡就触发酒馆 `$('html').on('touchstart mousedown')` 外部点击收起逻辑导致正在编辑的界面自动退出的问题 | `v1.2.15` | `src/ui/shell/floating-orb.js`, `src/ui/shell/shadow-host.js`, `src/ui/primitives/controls.js` | ✅ 已完成 | ✅ 已通过 | 通过 `T07-61` 全链路自动化验证 |
 | **F-121** | 三层两全 URL 兼容与安全分级体系（黑名单死守内网/泄密红线 + 作者随卡放行第三方公网外链 + 个人导入放开 `.php` 动态接口与分享话术自动提取）：永久硬拦截 SSRF 内网地址、危险协议与私有云签名外泄；扩充内置免提示白名单（新增 `litterbox.catbox.moe`、`0x0.st`、`kappa.lol`、`files.vc`、`*.github.io`、`*.pages.dev`、`*.vercel.app`、`*.netlify.app` 等）；作者打包导出角色卡时支持一键将任意合规第三方公网/自定义 CDN 外链一并写入导出（玩家首次开卡时弹温和知情载入确认）；个人导入解除对 `.php`/`.asp`/`.jsp` 动态音频流接口的静态后缀误杀，并支持从带中文的 App 分享整段话术中自动抠出《歌名》与音频链接 | `v1.2.16` | `src/security/url-normalizer.js`, `src/security/platform-whitelist.js`, `src/security/url-policy-guard.js`, `src/domain/library-service.js`, `src/domain/card-bundle-service.js`, `src/ui/primitives/modal-manager.js`, `src/ui/shell/shadow-host.js` | ✅ 已完成 | ✅ 已通过 | 通过 `T07-61` 全链路自动化验证 |
+| **F-122** | 全插件外链规则配套说明与文档同步更新：同步更新曲库/打包导出/打包弹窗共用的外链规则与白名单推荐表（说明 23 类免提示直通 + 合规第三方公网外链/自定义 CDN/`api.php` 可一键确认写入导出 + Litterbox 有效期与 Pages 静态站支持）、曲库 URL 导入抽屉分享话术提取提示与示例、设置页详细功能说明书/作者打包提示/免责声明第三条、跳转编辑提示及 `README.md` | `v1.2.17` | `src/security/platform-whitelist.js`, `src/ui/primitives/controls.js`, `src/ui/primitives/modal-manager.js`, `src/ui/views/library-view.js`, `src/ui/views/pack-view.js`, `src/ui/views/settings-view.js`, `src/ui/shell/shadow-host.js`, `README.md` | ✅ 已完成 | ✅ 已通过 | 通过 `T07-61` 全链路自动化验证 |

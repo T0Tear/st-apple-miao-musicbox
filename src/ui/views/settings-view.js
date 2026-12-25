@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.2.16';
+} from '../../core/constants.js?v=1.2.17';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.2.16';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.2.16';
+} from '../../core/utils.js?v=1.2.17';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.2.17';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.2.16';
-import { el, svgEl } from '../primitives/dom.js?v=1.2.16';
+} from '../theme/palettes.js?v=1.2.17';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.17';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.2.16';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.2.16';
+} from '../primitives/controls.js?v=1.2.17';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.2.17';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren, extraDataset = null) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -297,7 +297,7 @@ function renderUserManualFoldNode(state) {
                 el('code', null, 'user/files/'),
                 ' 目录（不占手机浏览器缓存，刷新不丢）；点 ',
                 el('b', null, 'URL导入'),
-                ' 可粘贴音乐直链，首次播放自动缓存在浏览器内，之后免流量循环，缓存也可随时清理。'
+                ' 可粘贴音频直链、动态音频接口，或直接整段粘贴带《歌名》的 App 分享话术（自动提取歌名与链接），首次播放自动缓存在浏览器内，之后免流量循环，缓存也可随时清理。'
               ]),
               el('div', null, [
                 '4. ',
@@ -315,7 +315,7 @@ function renderUserManualFoldNode(state) {
                 el('b', null, '🛠️ 作者模式'),
                 '，即可为歌曲设默认曲、编辑单曲音量与跳过前奏、修改触发词、转移分类、下载外链音频或删除歌曲；写卡作者在 ',
                 el('b', null, '📦 打包导出'),
-                ' 页点「写入歌曲并打包导出角色卡」可将角色音乐一键写入并导出 PNG / JSON 角色卡分享给玩家，也可导出独立音乐包备份曲库。'
+                ' 页点「写入歌曲并打包导出角色卡」可将角色音乐一键写入并导出 PNG / JSON 角色卡分享给玩家（内置 23 类免提示白名单平台直通，其他合规第三方公网外链也支持一键确认写入导出），也可导出独立音乐包备份曲库。'
               ]),
               el('div', null, [
                 '6. ',
@@ -391,7 +391,7 @@ function renderDisclaimerFoldNode(state) {
             el('div', null, [
               '3. ',
               el('b', { style: { color: 'var(--fg)' } }, '外部网络直链、跨域中继与流量安全提示'),
-              '：外链音频托管于不受本插件控制的第三方外部服务器。尽管本插件已默认开启陌生角色卡外链首次加载手动确认，并内置 23 类公共托管平台白名单、内网地址（SSRF）硬拦截、真实音频文件头魔数校验及 ',
+              '：外链音频托管于不受本插件控制的第三方外部服务器。尽管本插件已默认开启陌生角色卡外链首次加载手动确认，并内置 23 类免提示公共托管平台白名单、第三方公网外链玩家知情确认分级、内网地址（SSRF）与私有签名外泄硬拦截、真实音频文件头魔数校验及 ',
               el('code', null, 'no-referrer'),
               ' 匿名请求保护（仅在源站限制跨域直连且酒馆未开本地代理时按需启用公开音频中继兜底，含私有签名令牌的链接始终自动隔离绝不外发），但客户端工具无法担保任何第三方外部链接的长期可用性、响应速度或绝对安全性。在移动数据网络下播放未缓存外链将产生流量费用；因第三方平台防盗链策略变更、链接失效、服务中断，或因用户主动导入/放行外部链接所导致的访问异常、IP 暴露及其他损失，原作者不承担责任。'
             ]),
@@ -750,7 +750,7 @@ export function renderSettingsTabDom({ state }) {
           el('div', { className: 'sec-desc' }, [
             '• 随卡打包仅打包当前角色的「角色音乐」歌单与对应分类设置至角色卡数据（',
             el('code', null, 'data.extensions'),
-            `），已内置支持 ${CARD_TRUSTED_AUDIO_PLATFORMS.length} 类公共音频托管平台白名单（个人自用 URL 导入不受白名单限制），绝不会携带或修改接收玩家的本地设置。`
+            `），已内置 ${CARD_TRUSTED_AUDIO_PLATFORMS.length} 类免提示公共音频白名单平台（其他合规第三方/自定义域名公网外链也支持在打包时一键确认写入导出），绝不会携带或修改接收玩家的本地设置。`
           ])
         ])
       : null

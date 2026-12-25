@@ -9,13 +9,13 @@
  *   triggerLocalAudioOrPackPicker, withAsyncActionLock
  */
 
-import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.2.16';
+import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.2.17';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   AUTHOR_RECOMMENDED_CARD_PLATFORMS,
   getTrustedPlatformGuideGroups
-} from '../../security/platform-whitelist.js?v=1.2.16';
-import { el } from './dom.js?v=1.2.16';
+} from '../../security/platform-whitelist.js?v=1.2.17';
+import { el } from './dom.js?v=1.2.17';
 
 export function createSoundWaveIcon(isPlaying, extraClass = '') {
   const cls = `am-eq-bars${isPlaying ? ' playing' : ''}${extraClass ? ` ${extraClass}` : ''}`;
@@ -446,26 +446,33 @@ export function createSupportedUrlGuideNode() {
       ),
       el('div', { style: { marginTop: '2px' } }, [
         '• ',
-        el('b', { style: { color: 'var(--fg)' } }, '个人自用导入不受白名单限制'),
-        '：自己本地听歌支持任意公开可播的 ',
-        el('code', null, 'https://'),
-        ' 或 ',
-        el('code', null, 'http://'),
-        ' 音频直链；仅在「打包写入/导出角色卡」分发给其他玩家时才限制为上述公共托管平台，防止私人域名记录玩家 IP 或临时链接过期失效。'
+        el('b', { style: { color: 'var(--fg)' } }, '随卡打包两级规则（免提示直通 + 第三方公网外链可打包）'),
+        `：上述 ${platformCount} 类白名单平台随卡导出后，接收玩家开卡免额外风险提示即可听歌；白名单以外的其他正规第三方网站、自建图床/CDN 或 `,
+        el('code', null, 'api.php'),
+        ' 动态音频接口，只要通过公网安全检查，同样可在打包弹窗一键确认写入导出（玩家首次开卡点一次温和知情确认即可播放）。'
       ]),
       el('div', { style: { marginTop: '2px' } }, [
-        el('b', { style: { color: '#ef4444' } }, '❌ 无法直接打包或播放的链接（避坑说明）：')
+        '• ',
+        el('b', { style: { color: 'var(--fg)' } }, '个人导入与分享文案自动提取'),
+        '：支持任意公开可播的 ',
+        el('code', null, 'https://'),
+        ' / ',
+        el('code', null, 'http://'),
+        ' 音频外链与动态接口，支持直接整段粘贴带中文的音乐 App 分享话术（自动提取《歌名》与链接，并自动转换 GitHub / HuggingFace / Google Drive / Dropbox / 网易云等分享链）。'
+      ]),
+      el('div', { style: { marginTop: '2px' } }, [
+        el('b', { style: { color: '#ef4444' } }, '❌ 永久拦截的高危或非音频链接（避坑说明）：')
       ]),
       el('div', null, [
-        '• 普通视频/音乐网页与网盘分享页（如 B 站视频或音频页、YouTube、百度/阿里/夸克网盘分享页、网易云歌单页）返回的是网页而非音频流，请先导出为 ',
+        '• 普通视频/音乐网页与网盘分享网页（如 B 站视频或音频页、YouTube、百度/阿里/夸克网盘分享页、网易云歌单页）返回的是网页而非音频流，请先导出为 ',
         el('code', null, '.mp3 / .ogg'),
-        ' 上传至上方推荐平台或本地导入内嵌；严禁 ',
+        ' 上传至音频托管平台或本地导入内嵌；严禁 ',
         el('code', null, 'file://'),
         '、',
         el('code', null, '127.0.0.1 / 192.168.x.x'),
         ' 等内网地址及带私有 ',
         el('code', null, 'Signature / token'),
-        ' 鉴权参数的临时链接随卡导出。'
+        ' 密钥签名的临时链接随卡导出。'
       ])
     ]
   );

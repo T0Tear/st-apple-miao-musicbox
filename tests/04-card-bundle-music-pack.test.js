@@ -1,28 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { EMBED_VAR_KEY, PACK_FORMAT_SIGNATURE } from '../src/core/constants.js?v=1.2.16';
-import { createAppStore } from '../src/core/store.js?v=1.2.16';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.16';
-import { createTavernDiskStore, blobToBase64 } from '../src/storage/tavern-disk-store.js?v=1.2.16';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.16';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.16';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.16';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.16';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.16';
+import { EMBED_VAR_KEY, PACK_FORMAT_SIGNATURE } from '../src/core/constants.js?v=1.2.17';
+import { createAppStore } from '../src/core/store.js?v=1.2.17';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.17';
+import { createTavernDiskStore, blobToBase64 } from '../src/storage/tavern-disk-store.js?v=1.2.17';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.17';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.17';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.17';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.17';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.17';
 import {
   resolveActiveTargetScope,
   createLibraryService
-} from '../src/domain/library-service.js?v=1.2.16';
-import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.2.16';
+} from '../src/domain/library-service.js?v=1.2.17';
+import { createCardBundleService } from '../src/domain/card-bundle-service.js?v=1.2.17';
 import {
   parseLargeBgmPackStreaming,
   createMusicPackService
-} from '../src/domain/music-pack-service.js?v=1.2.16';
+} from '../src/domain/music-pack-service.js?v=1.2.17';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.2.16';
+} from './helpers/mock-browser-env.js?v=1.2.17';
 
 test('Bug 5 回归测试：从缓存页跨角色检视编辑（inspectCharOverride）时，URL 导入与新建分类作用于目标被检视角色', async () => {
   const env = installMockBrowserEnv();
