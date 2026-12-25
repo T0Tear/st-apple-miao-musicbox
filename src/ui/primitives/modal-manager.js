@@ -2,16 +2,16 @@
  * @module src/ui/primitives/modal-manager
  * @layer UI Presentation (Layer 5)
  * @responsibility 统一子弹窗渲染器（纯安全 DOM 构建）：插件版本手动确认更新弹窗、出厂重置确认、角色卡导出格式选择、
- *   作者随卡打包预检结果汇总、本地音乐体积内嵌确认、缓存页「删除本地导入」双轮高危确认弹窗
+ *   作者随卡打包预检结果汇总、本地音乐体积内嵌确认、缓存页单曲删除本地音乐确认、随卡外链分级提示、五步新手指引与播放失败原因诊断弹窗
  * @dependencies ../../core/constants.js, ../../core/utils.js, ../theme/palettes.js, ./dom.js, ./controls.js
  * @publicExports syncSubModalDom
  */
 
-import { VERSION } from '../../core/constants.js?v=1.2.17';
-import { formatBytes } from '../../core/utils.js?v=1.2.17';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.17';
-import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.17';
-import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.17';
+import { VERSION } from '../../core/constants.js?v=1.2.18';
+import { formatBytes } from '../../core/utils.js?v=1.2.18';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.18';
+import { el, svgEl, replaceChildrenSafe } from './dom.js?v=1.2.18';
+import { createSupportedUrlGuideNode, createCardAnomalyItemsListNode } from './controls.js?v=1.2.18';
 
 function buildCloseHeaderBtn() {
   return el(
@@ -73,7 +73,7 @@ function renderResetConfirmCard() {
       el(
         'div',
         { style: { marginTop: '5px', fontSize: '11.4px', color: 'var(--muted)' } },
-        '将恢复默认外观、默认苹果图标、仅显示 QR助手 快捷按键、开启迷你条、楼层标签无痕隐藏、后台持续循环连播及默认分类词库（不会删除已导入的歌曲，恢复后也可点「退回刚刚的设置」还原）。'
+        '将恢复默认外观、默认苹果图标、开启屏幕悬浮图标与迷你条、开启 QR助手 快捷按键（默认关闭魔法棒入口）、楼层标签无痕隐藏、后台持续循环连播及默认分类词库（不会删除已导入的歌曲，恢复后也可点「退回刚刚的设置」还原）。'
       )
     ]),
     el('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '7px' } }, [

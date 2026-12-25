@@ -11,15 +11,15 @@ import {
   SCHEMA_VERSION,
   SETTING_KEYS,
   LEGACY_BUILTIN_REMAP
-} from '../core/constants.js?v=1.2.17';
-import { sanitizeBuiltinOverridesMap } from '../core/utils.js?v=1.2.17';
+} from '../core/constants.js?v=1.2.18';
+import { sanitizeBuiltinOverridesMap } from '../core/utils.js?v=1.2.18';
 import {
   getPackTavernDiskPath,
   isPackImportedTrack,
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from './tavern-disk-store.js?v=1.2.17';
+} from './tavern-disk-store.js?v=1.2.18';
 
 export function createMigrationManager({ idb, diskStore, trackRepo, folderRepo, settingsRepo }) {
   async function runBootFastMigrations(loadedSettings, rawSavedSettings) {

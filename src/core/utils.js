@@ -11,7 +11,7 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from './constants.js?v=1.2.17';
+} from './constants.js?v=1.2.18';
 
 export function isUnsafeObjKey(k) {
   const s = String(k || '');
@@ -166,15 +166,32 @@ export function cleanTrackTitle(filename) {
 
 export function extractTitleFromUrl(url, fallbackIndex = 1) {
   try {
-    const clean = String(url).split('?')[0].split('#')[0];
+    const rawStr = String(url || '');
+    if (
+      /^https?:\/\/drive\.google\.com\/uc\b/i.test(rawStr) ||
+      /^https?:\/\/drive\.usercontent\.google\.com\/download\b/i.test(rawStr)
+    ) {
+      const gdId = rawStr.match(/[?&]id=([A-Za-z0-9_-]{6,})/);
+      return gdId ? 'Google云盘_' + gdId[1].slice(0, 8) : '外链曲目_' + (fallbackIndex || 1);
+    }
+    const neOuter = rawStr.match(/music\.163\.com\/song\/media\/outer\/url\?(?:[^#]*&)?id=(\d+)/i);
+    if (neOuter) return '云音乐_' + neOuter[1];
+
+    const clean = rawStr.split('?')[0].split('#')[0];
     const seg = clean.substring(clean.lastIndexOf('/') + 1);
     const decoded = decodeURIComponent(seg || '').trim();
-    if (decoded && decoded !== 'url') {
+    const isGenericEndpoint =
+      /^(?:url|uc|download|stream|audio|play|listen|music|song|track|api|index|get)(?:\.(?:php|asp|aspx|jsp|cgi))?$/i.test(
+        decoded
+      );
+    if (decoded && !isGenericEndpoint) {
       const stripped = cleanTrackTitle(decoded);
       if (stripped) return stripped;
     }
-    const neId = String(url).match(/[?&]id=(\d+)/);
-    if (neId) return '云音乐_' + neId[1];
+    const anyId = rawStr.match(/[?&](?:id|songid|mid|vid|file)=([A-Za-z0-9_-]{1,24})/i);
+    if (anyId) {
+      return /music\.163\.com/i.test(rawStr) ? '云音乐_' + anyId[1] : '外链音频_' + anyId[1];
+    }
   } catch (_) {}
   return '外链曲目_' + (fallbackIndex || 1);
 }

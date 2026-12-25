@@ -11,15 +11,15 @@
  * @publicExports renderPackTabDom
  */
 
-import { formatBytes } from '../../core/utils.js?v=1.2.17';
-import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.17';
-import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.17';
-import { el } from '../primitives/dom.js?v=1.2.17';
+import { formatBytes } from '../../core/utils.js?v=1.2.18';
+import { isUrlOriginTrack } from '../../storage/tavern-disk-store.js?v=1.2.18';
+import { getCurrentCharacterInfo } from '../../integrations/st-context.js?v=1.2.18';
+import { el } from '../primitives/dom.js?v=1.2.18';
 import {
   createConfirmBtn,
   createSupportedUrlGuideNode,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.2.17';
+} from '../primitives/controls.js?v=1.2.18';
 
 function renderBundledCardsScannerSection(state) {
   const isOpen = Boolean(state.bundledCardsPanelOpen);
@@ -310,11 +310,11 @@ export function renderPackTabDom({ state, cardBundleService }) {
     const b64Cnt =
       bundled.localEmbeddedCount !== undefined
         ? parseInt(bundled.localEmbeddedCount, 10) || 0
-        : bundled.tracks.filter((x) => x && x.b64).length;
+        : bundled.tracks.filter((x) => x && (x.b64 || x._hadEmbeddedB64)).length;
     const metaLocalCnt =
       bundled.localMetaOnlyCount !== undefined
         ? parseInt(bundled.localMetaOnlyCount, 10) || 0
-        : bundled.tracks.filter((x) => x && !x.b64 && !x.url).length;
+        : bundled.tracks.filter((x) => x && !x.b64 && !x._hadEmbeddedB64 && !x.url).length;
     const lCnt = b64Cnt + metaLocalCnt;
     const rawUrl =
       bundled.urlCount !== undefined ? parseInt(bundled.urlCount, 10) : Math.max(0, totalCnt - lCnt);
@@ -343,11 +343,21 @@ export function renderPackTabDom({ state, cardBundleService }) {
     ];
     clearBundleConfirmLabel = `⚠️ 确认清除卡内 ${totalCnt} 首歌（不删曲库）`;
 
-    bundleStatusChildren = [
-      el('b', { style: { color: '#34d399' } }, `已写入 ${totalCnt} 首随卡配乐`),
-      fCnt > 0 ? el('span', null, ` + ${fCnt} 个自创分类`) : null,
-      el('span', { style: { color: 'var(--muted)' } }, `（URL ${uCnt} 首 / ${localStatusPart}${sizeSuffix}）`)
-    ];
+    bundleStatusChildren = bundled._clientExportOnly
+      ? [
+          el('b', { style: { color: '#34d399' } }, `已写入导出文件 ${totalCnt} 首随卡配乐`),
+          fCnt > 0 ? el('span', null, ` + ${fCnt} 个自创分类`) : null,
+          el(
+            'span',
+            { style: { color: 'var(--muted)' } },
+            `（URL ${uCnt} 首 / ${localStatusPart}${sizeSuffix} · 酒馆本地原卡保持轻量未改动）`
+          )
+        ]
+      : [
+          el('b', { style: { color: '#34d399' } }, `已写入 ${totalCnt} 首随卡配乐`),
+          fCnt > 0 ? el('span', null, ` + ${fCnt} 个自创分类`) : null,
+          el('span', { style: { color: 'var(--muted)' } }, `（URL ${uCnt} 首 / ${localStatusPart}${sizeSuffix}）`)
+        ];
   }
 
   const defFmt = (state.settings && state.settings.defaultCardExportFormat) || 'ask';

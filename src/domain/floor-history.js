@@ -10,7 +10,7 @@ import {
   SETTING_KEYS,
   MAX_TRACKED_FLOOR_HIST_CHATS,
   MAX_FLOOR_ENTRIES_PER_CHAT
-} from '../core/constants.js?v=1.2.17';
+} from '../core/constants.js?v=1.2.18';
 
 export function createFloorHistoryService({
   store,

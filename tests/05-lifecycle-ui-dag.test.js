@@ -4,14 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ROOT_HOST_ID, VALID_PALETTE_IDS, VALID_ICON_IDS } from '../src/core/constants.js?v=1.2.17';
-import { THEME_PALETTES, APP_ICON_PRESETS } from '../src/ui/theme/palettes.js?v=1.2.17';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.17';
-import { createHostController } from '../index.js?v=1.2.17';
+import { ROOT_HOST_ID, VALID_PALETTE_IDS, VALID_ICON_IDS } from '../src/core/constants.js?v=1.2.18';
+import { THEME_PALETTES, APP_ICON_PRESETS } from '../src/ui/theme/palettes.js?v=1.2.18';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.18';
+import { createHostController } from '../index.js?v=1.2.18';
 import {
   installMockBrowserEnv,
   makeValidMp3Bytes
-} from './helpers/mock-browser-env.js?v=1.2.17';
+} from './helpers/mock-browser-env.js?v=1.2.18';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');

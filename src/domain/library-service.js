@@ -15,7 +15,7 @@ import {
   GLOBAL_SORT_MODES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_LOCAL_DIRECT_UPLOAD_BYTES
-} from '../core/constants.js?v=1.2.17';
+} from '../core/constants.js?v=1.2.18';
 import {
   isUnsafeObjKey,
   sanitizeScopedFolderId,
@@ -28,14 +28,14 @@ import {
   sanitizeDownloadFileName,
   formatBytes,
   getTrackCollectOrAddTimestamp
-} from '../core/utils.js?v=1.2.17';
-import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.17';
+} from '../core/utils.js?v=1.2.18';
+import { normalizeAudioUrl } from '../security/url-normalizer.js?v=1.2.18';
 import {
   isValidAudioUrl,
   inspectPersonalImportAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.2.17';
+} from '../security/url-policy-guard.js?v=1.2.18';
 import {
   readBlobAsArrayBuffer,
   getSafeCanonicalDiskFileName,
@@ -45,12 +45,12 @@ import {
   isTrueLocalOriginalLinkTrack,
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.2.17';
+} from '../storage/tavern-disk-store.js?v=1.2.18';
 import {
   buildFolderContentSignature,
   getFoldersVisibleForScope
-} from '../storage/folder-repository.js?v=1.2.17';
-import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.2.17';
+} from '../storage/folder-repository.js?v=1.2.18';
+import { mergeTrackPlayCountersLosslessSync } from '../storage/track-repository.js?v=1.2.18';
 
 /**
  * 【Bug 5 关键修复】统一解析当前曲库操作的作用域目标：
@@ -145,6 +145,29 @@ export function sortTracksListByMode(tracks, mode, visibleFoldersOpt = []) {
   return arr.sort(byDefaultOrder);
 }
 
+function splitPipeOutsideBookTitles(str) {
+  const parts = [];
+  let cur = '';
+  let bookDepth = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '《') {
+      bookDepth++;
+      cur += ch;
+    } else if (ch === '》') {
+      if (bookDepth > 0) bookDepth--;
+      cur += ch;
+    } else if (ch === '|' && bookDepth === 0) {
+      parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  parts.push(cur.trim());
+  return parts;
+}
+
 export function parseBatchUrlInputDetailed(rawText, singleTitle, defaultFolderId, visibleFolders = []) {
   const lines = String(rawText || '')
     .split(/\r?\n/)
@@ -159,11 +182,9 @@ export function parseBatchUrlInputDetailed(rawText, singleTitle, defaultFolderId
     let folderId = '';
     let rawUrl = '';
 
-    if (line.includes('|')) {
-      const parts = line
-        .split('|')
-        .map((p) => p.trim())
-        .filter(Boolean);
+    const pipeParts = splitPipeOutsideBookTitles(line);
+    if (pipeParts.length >= 2) {
+      const parts = pipeParts.filter(Boolean);
       if (parts.length >= 3) {
         title = parts[0];
         folderId = resolveFolderIdByText(parts[1], visibleFolders) || '';

@@ -15,32 +15,32 @@ import {
   FOLDER_COLOR_SWATCHES,
   CHAR_SORT_MODES,
   GLOBAL_SORT_MODES
-} from '../../core/constants.js?v=1.2.17';
+} from '../../core/constants.js?v=1.2.18';
 import {
   safeCssColor,
   formatBytes,
   extractUrlHostLabel
-} from '../../core/utils.js?v=1.2.17';
+} from '../../core/utils.js?v=1.2.18';
 import {
   getSafeCanonicalDiskFileName,
   getPackTavernDiskPath,
   isUrlOriginTrack,
   isPackImportedTrack,
   isBrowserCachedUrlTrack
-} from '../../storage/tavern-disk-store.js?v=1.2.17';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.17';
+} from '../../storage/tavern-disk-store.js?v=1.2.18';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.18';
 import {
   resolveActiveTargetScope,
   sortTracksListByMode
-} from '../../domain/library-service.js?v=1.2.17';
-import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.17';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.17';
+} from '../../domain/library-service.js?v=1.2.18';
+import { resolveLiveCharCardDisplayName } from '../../integrations/st-context.js?v=1.2.18';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.18';
 import {
   el,
   svgEl,
   replaceChildrenSafe,
   patchKeyedList
-} from '../primitives/dom.js?v=1.2.17';
+} from '../primitives/dom.js?v=1.2.18';
 import {
   createSoundWaveIcon,
   createColorDot,
@@ -49,7 +49,7 @@ import {
   createSupportedUrlGuideNode,
   hasActivePendingCardConsent,
   createCardPackConsentBanner
-} from '../primitives/controls.js?v=1.2.17';
+} from '../primitives/controls.js?v=1.2.18';
 
 const TRACK_CHUNK_SIZE = 80;
 
@@ -442,7 +442,7 @@ function renderUrlDrawerNode(state, visibleFolders) {
         el('input', {
           className: 'inp',
           dataset: { role: 'url-draft-title' },
-          placeholder: '留空则从文件名提取',
+          placeholder: '留空则自动提取《歌名》或文件名',
           value: state.urlDraftTitle || ''
         })
       ]),
@@ -1443,7 +1443,7 @@ export function renderLibraryTabDom(ctx) {
           type: 'button',
           className: `btn author-standalone${state.authorMode ? ' author-on' : ''}`,
           dataset: { act: 'toggle-author-mode' },
-          title: '开启后可编辑曲目、查看Tag、删除歌曲与新建/管理分类'
+          title: '开启后可设默认曲、编辑参数、转移分类、下载外链、删除歌曲及查看不可播原因'
         },
         state.authorMode ? '🛠️ 退出作者' : '🛠️ 作者模式'
       )

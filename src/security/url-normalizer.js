@@ -92,10 +92,18 @@ export function normalizeAudioUrl(rawUrl) {
     return `${neMatch[1].toLowerCase()}://music.163.com/song/media/outer/url?id=${neMatch[2]}.mp3`;
   }
 
-  // 9. Google Drive 公开文件分享页 -> 直接下载流
-  const gdMatch = u.match(/^(https?):\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})\/(?:view|edit)/i);
-  if (gdMatch) {
-    return `https://drive.google.com/uc?export=download&id=${gdMatch[2]}`;
+  // 9. Google Drive 公开文件分享页（含 /file/d/<ID>/view|edit|preview 与 /open?id=<ID>，保留旧版公开分享链必需的 resourcekey） -> 直接下载流
+  const gdFileMatch = u.match(
+    /^(https?):\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/(?:view|edit|preview)?)?(?:[/?#]|$)/i
+  );
+  const gdOpenMatch = !gdFileMatch
+    ? u.match(/^(https?):\/\/drive\.google\.com\/open\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,})(?:[&#]|$)/i)
+    : null;
+  const gdId = (gdFileMatch && gdFileMatch[2]) || (gdOpenMatch && gdOpenMatch[2]) || '';
+  if (gdId) {
+    const rkMatch = u.match(/[?&]resourcekey=([A-Za-z0-9_-]+)/i);
+    const rkSuffix = rkMatch && rkMatch[1] ? `&resourcekey=${rkMatch[1]}` : '';
+    return `https://drive.google.com/uc?export=download&id=${gdId}${rkSuffix}`;
   }
 
   return u.replace(/^(https?):\/\//i, (_, scheme) => `${scheme.toLowerCase()}://`);

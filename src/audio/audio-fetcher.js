@@ -6,21 +6,21 @@
  * @publicExports createAudioFetcher
  */
 
-import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.2.17';
-import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.2.17';
-import { guessExtFromMimeOrName } from '../core/utils.js?v=1.2.17';
+import { MAX_IMPORT_AUDIO_BYTES } from '../core/constants.js?v=1.2.18';
+import { makeSecurityBlockError, isFatalSecurityFetchError } from '../core/logger.js?v=1.2.18';
+import { guessExtFromMimeOrName } from '../core/utils.js?v=1.2.18';
 import {
   inspectPublicHttpUrlSecurity,
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   hasSensitiveUrlCredentialsOrSignature
-} from '../security/url-policy-guard.js?v=1.2.17';
+} from '../security/url-policy-guard.js?v=1.2.18';
 import {
   REJECTED_NON_AUDIO_MIME_RE,
   readResponseArrayBufferWithCap,
   looksLikeValidAudioArrayBuffer
-} from '../security/audio-content-validator.js?v=1.2.17';
+} from '../security/audio-content-validator.js?v=1.2.18';
 
 export function createAudioFetcher(opts = {}) {
   const store = opts.store || null;
@@ -551,18 +551,35 @@ export function createAudioFetcher(opts = {}) {
   }
 
   /**
-   * 作者打包预检：对白名单公共平台上的 http:// 链接发起真实 HTTPS 音频头探测，只有实测返回合法音频才无损升级为 https://
+   * 作者打包预检：对白名单平台或合规第三方公网域名上的 http:// 链接发起真实 HTTPS 音频头探测，只有实测返回合法音频且未降级重定向才无损升级为 https://
    */
-  async function verifyUpgradedHttpsAudioReachable(httpsUrl) {
+  async function verifyUpgradedHttpsAudioReachable(httpsUrl, opts = {}) {
+    const allowCustomPublic = Boolean(opts && opts.allowCustomPublic);
     const cls = classifyCardShareAudioUrl(httpsUrl);
-    if (cls.tier !== 'trusted_platform' || !cls.allowedNow) {
-      return { ok: false, reason: cls.reason || '升级后的 HTTPS 地址未通过白名单校验' };
+    let targetHttpsUrl = cls.normalizedUrl;
+
+    if (!allowCustomPublic) {
+      if (cls.tier !== 'trusted_platform' || !cls.allowedNow) {
+        return { ok: false, reason: cls.reason || '升级后的 HTTPS 地址未通过白名单校验' };
+      }
+    } else {
+      const customSec = inspectPublicHttpUrlSecurity(targetHttpsUrl, {
+        requireHttps443: true,
+        rejectWebpages: true
+      });
+      if (!customSec.ok || customSec.hasPrivateSignature) {
+        return {
+          ok: false,
+          reason: customSec.reason || cls.reason || '升级后的 HTTPS 地址未通过公网安全校验'
+        };
+      }
     }
+
     if (urlCacheManager) {
       try {
-        const cached = await urlCacheManager.readCachedUrlAudioBlob(cls.normalizedUrl);
+        const cached = await urlCacheManager.readCachedUrlAudioBlob(targetHttpsUrl);
         if (cached && cached.size >= 128) {
-          return { ok: true, httpsUrl: cls.normalizedUrl };
+          return { ok: true, httpsUrl: targetHttpsUrl };
         }
       } catch (_) {}
     }
@@ -572,6 +589,13 @@ export function createAudioFetcher(opts = {}) {
       if (resp.type === 'opaque' || resp.type === 'opaqueredirect') return { ok: false };
       const checkOneRedirectUrl = (fUrl) => {
         if (!fUrl) return true;
+        if (allowCustomPublic) {
+          const fCustomSec = inspectPublicHttpUrlSecurity(fUrl, {
+            requireHttps443: true,
+            rejectWebpages: true
+          });
+          return Boolean(fCustomSec.ok && !fCustomSec.hasPrivateSignature);
+        }
         let allowAuditedHttp = false;
         if (cls.allowAuditedHttpRedirectHosts) {
           const bSec = inspectPublicHttpUrlSecurity(fUrl, { requireHttps443: false, rejectWebpages: true });

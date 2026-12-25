@@ -11,9 +11,9 @@ import {
   QR_MAIN_OPEN_BUTTON,
   QR_CUSTOM_ACTION_CATALOG,
   ALL_QR_POSSIBLE_BUTTONS
-} from '../core/constants.js?v=1.2.17';
-import { sanitizeQrCustomActions } from '../core/utils.js?v=1.2.17';
-import { getSTContext } from './st-context.js?v=1.2.17';
+} from '../core/constants.js?v=1.2.18';
+import { sanitizeQrCustomActions } from '../core/utils.js?v=1.2.18';
+import { getSTContext } from './st-context.js?v=1.2.18';
 
 export const QR_GROUP_DOM_ID = 'st_apple_miao_qr_buttons';
 export const QR_BTN_DOM_ID = 'st_apple_miao_qr_btn';

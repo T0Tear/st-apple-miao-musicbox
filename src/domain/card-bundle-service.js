@@ -16,7 +16,7 @@ import {
   FOLDER_COLOR_SWATCHES,
   MAX_IMPORT_AUDIO_BYTES,
   MAX_IMPORT_PACK_AUDIO_BYTES
-} from '../core/constants.js?v=1.2.17';
+} from '../core/constants.js?v=1.2.18';
 import {
   isUnsafeObjKey,
   safeCssColor,
@@ -25,22 +25,22 @@ import {
   sanitizeBuiltinOverridesMap,
   sanitizeCustomFolderForExport,
   formatBytes
-} from '../core/utils.js?v=1.2.17';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.17';
+} from '../core/utils.js?v=1.2.18';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.18';
 import {
   isValidAudioUrl,
   classifyCardShareAudioUrl,
   isTrustedPublicCardAudioUrl,
   inspectEmbeddedCardPack
-} from '../security/url-policy-guard.js?v=1.2.17';
-import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.17';
+} from '../security/url-policy-guard.js?v=1.2.18';
+import { safeImportedMime, looksLikeValidBase64AudioPayload } from '../security/audio-content-validator.js?v=1.2.18';
 import {
   stripDataUrlBase64Prefix,
   blobToBase64,
   base64ToBlob,
   getSafeCanonicalDiskPath,
   isUrlOriginTrack
-} from '../storage/tavern-disk-store.js?v=1.2.17';
+} from '../storage/tavern-disk-store.js?v=1.2.18';
 
 const PNG_MAGIC_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 let pngCrc32Table = null;
@@ -373,7 +373,7 @@ export function createCardBundleService({
       const b64Cnt =
         bundled.localEmbeddedCount !== undefined
           ? parseInt(bundled.localEmbeddedCount, 10) || 0
-          : bundled.tracks.filter((x) => x && x.b64).length;
+          : bundled.tracks.filter((x) => x && (x.b64 || x._hadEmbeddedB64)).length;
       const urlCnt = Math.max(0, totalCnt - b64Cnt);
       const packJson = estimatePackSerializedJsonBytes({
         readableLocalBytes: safeAudio,
@@ -725,7 +725,7 @@ export function createCardBundleService({
             title: trackTitle,
             host: '空地址',
             url: '',
-            reason: '音频外链 URL 为空，请补充有效的白名单公共平台音频直链'
+            reason: '音频外链 URL 为空，请补充有效的公开音频直链'
           });
           continue;
         }
@@ -787,7 +787,9 @@ export function createCardBundleService({
           let finalCustomUrl = cls.normalizedUrl || normTrackUrl;
           if (cls.httpsUpgradeCandidateUrl && audioFetcher && typeof audioFetcher.verifyUpgradedHttpsAudioReachable === 'function') {
             try {
-              const upgCustom = await audioFetcher.verifyUpgradedHttpsAudioReachable(cls.httpsUpgradeCandidateUrl);
+              const upgCustom = await audioFetcher.verifyUpgradedHttpsAudioReachable(cls.httpsUpgradeCandidateUrl, {
+                allowCustomPublic: true
+              });
               if (upgCustom && upgCustom.ok && upgCustom.httpsUrl) {
                 finalCustomUrl = upgCustom.httpsUrl;
                 t.url = finalCustomUrl;
@@ -952,6 +954,25 @@ export function createCardBundleService({
       }
     }
     return ok;
+  }
+
+  function buildClientExportOnlySummary(packObj) {
+    if (!packObj || typeof packObj !== 'object') return null;
+    const slimTracks = Array.isArray(packObj.tracks)
+      ? packObj.tracks.map((tr) => {
+          if (!tr || typeof tr !== 'object') return tr;
+          const copy = Object.assign({}, tr);
+          if (copy.b64) {
+            delete copy.b64;
+            copy._hadEmbeddedB64 = true;
+          }
+          return copy;
+        })
+      : [];
+    return Object.assign({}, packObj, {
+      _clientExportOnly: true,
+      tracks: slimTracks
+    });
   }
 
   async function bundleIntoCharacterCard(opts = {}) {
@@ -1202,18 +1223,14 @@ export function createCardBundleService({
     }
 
     const savedOk = await writeExtensionPackOnChar(packObj);
+    if (typeof opts.onServerPersisted === 'function') {
+      opts.onServerPersisted(savedOk);
+    }
     if (savedOk || opts.forDirectCardExport) {
-      if (!savedOk) {
-        const fallbackEntry = resolveActiveSTCharacterEntry();
-        if (fallbackEntry && fallbackEntry.ch) {
-          if (!fallbackEntry.ch.data) fallbackEntry.ch.data = {};
-          if (!fallbackEntry.ch.data.extensions) fallbackEntry.ch.data.extensions = {};
-          fallbackEntry.ch.data.extensions[EMBED_VAR_KEY] = packObj;
-        }
-      }
+      const memCachePack = savedOk ? packObj : buildClientExportOnlySummary(packObj);
       store.setState({
         pendingCardPackConsent: null,
-        bundledInfoCache: packObj || findEmbeddedPackFromCardSources(),
+        bundledInfoCache: memCachePack || findEmbeddedPackFromCardSources(),
         activeSubModal: null
       }, 'pack:bundled_ok');
       if (!opts.quietSuccess && notify) {
@@ -1250,9 +1267,13 @@ export function createCardBundleService({
         }
         return false;
       }
-      const hadExt = Boolean(getBundledInfo());
+      const prevBundled = getBundledInfo();
+      const hadExt = Boolean(prevBundled);
+      const isClientExportOnlyState = Boolean(
+        prevBundled && prevBundled._clientExportOnly && !findEmbeddedPackFromCardSources()
+      );
       const clearedOk = await writeExtensionPackOnChar(null);
-      if (!clearedOk) {
+      if (!clearedOk && !isClientExportOnlyState) {
         if (notify) notify('卸载内嵌数据失败：未能写入当前角色卡扩展数据，请确认酒馆后端接口正常', 'error');
         return false;
       }
@@ -1263,6 +1284,10 @@ export function createCardBundleService({
       const clearedAvatar = activeEntryAfterClear && activeEntryAfterClear.ch && activeEntryAfterClear.ch.avatar
         ? String(activeEntryAfterClear.ch.avatar).trim()
         : '';
+      if (clearedAvatar) {
+        probedCardDiskBytesMap.delete(clearedAvatar);
+        scannedCardSummaryCache.delete(clearedAvatar);
+      }
       const prevBundledCards = Array.isArray(store.getState().bundledCardsList) ? store.getState().bundledCardsList : [];
       store.setState({
         bundledInfoCache: null,
@@ -1382,6 +1407,7 @@ export function createCardBundleService({
 
     try {
       let builtPackForExport = null;
+      let serverPersistedOk = true;
       if (preTracks.length > 0) {
         if (notify) notify(`正在打包角色音乐并生成角色卡 ${fmtUpper}，请稍候…`, 'info');
         const ok = await bundleIntoCharacterCard({
@@ -1394,6 +1420,9 @@ export function createCardBundleService({
           _preflightVerifiedList: preTracks,
           onBuiltPackObj: (p) => {
             builtPackForExport = p;
+          },
+          onServerPersisted: (persisted) => {
+            serverPersistedOk = Boolean(persisted);
           }
         });
         if (!ok) {
@@ -1459,14 +1488,25 @@ export function createCardBundleService({
       if (fmt === 'png' && avatar && finalBlob && finalBlob.size > 0) {
         probedCardDiskBytesMap.set(String(avatar).trim(), { bytes: finalBlob.size, at: Date.now() });
       }
+      const finalMemPackCache =
+        preTracks.length > 0 && !serverPersistedOk
+          ? buildClientExportOnlySummary(activePackForExport)
+          : (activePackForExport || findEmbeddedPackFromCardSources());
       store.setState({
         exportingCard: false,
-        bundledInfoCache: activePackForExport || findEmbeddedPackFromCardSources()
+        bundledInfoCache: finalMemPackCache
       }, 'pack:export_card_done');
       if (store.getState().bundledCardsPanelOpen) {
         scanAllBundledCharacterCards({ forceRefresh: false }).catch(() => {});
       }
-      if (notify) notify(`🎉 已成功导出角色卡 ${fmtUpper}（${formatBytes(finalBlob.size)}）！`, 'success');
+      if (notify) {
+        notify(
+          serverPersistedOk || preTracks.length === 0
+            ? `🎉 已成功导出角色卡 ${fmtUpper}（${formatBytes(finalBlob.size)}）！`
+            : `🎉 已成功导出角色卡 ${fmtUpper}（${formatBytes(finalBlob.size)}，配乐已直接写入导出文件，酒馆本地原卡保持轻量未改动）！`,
+          'success'
+        );
+      }
       return true;
     } catch (err) {
       store.setState({ exportingCard: false }, 'pack:export_card_err');

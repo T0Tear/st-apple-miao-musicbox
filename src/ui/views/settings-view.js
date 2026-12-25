@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.2.17';
+} from '../../core/constants.js?v=1.2.18';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.2.17';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.2.17';
+} from '../../core/utils.js?v=1.2.18';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.2.18';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.2.17';
-import { el, svgEl } from '../primitives/dom.js?v=1.2.17';
+} from '../theme/palettes.js?v=1.2.18';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.18';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.2.17';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.2.17';
+} from '../primitives/controls.js?v=1.2.18';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.2.18';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren, extraDataset = null) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -315,14 +315,14 @@ function renderUserManualFoldNode(state) {
                 el('b', null, '🛠️ 作者模式'),
                 '，即可为歌曲设默认曲、编辑单曲音量与跳过前奏、修改触发词、转移分类、下载外链音频或删除歌曲；写卡作者在 ',
                 el('b', null, '📦 打包导出'),
-                ' 页点「写入歌曲并打包导出角色卡」可将角色音乐一键写入并导出 PNG / JSON 角色卡分享给玩家（内置 23 类免提示白名单平台直通，其他合规第三方公网外链也支持一键确认写入导出），也可导出独立音乐包备份曲库。'
+                ' 页点「写入歌曲并打包导出角色卡」可将角色音乐一键写入并导出 PNG / JSON 角色卡分享给玩家（内置 23 类免提示白名单平台直通，其他合规第三方公网外链也支持一键确认写入导出）；若想恢复已写入配乐的角色卡原本大小，在曲库/缓存删歌会自动同步瘦身，也可在打包导出页点红色清除按钮或展开「查看卡库中已写入音乐的角色卡」一键清除卡片内嵌体积（不删曲库里的歌），并支持导出独立音乐包备份曲库。'
               ]),
               el('div', null, [
                 '6. ',
                 el('b', null, '缓存清理与外观个性化'),
                 '：在 ',
                 el('b', null, '🧹 缓存'),
-                ' 页可搜索筛选并清理 URL 缓存（超期未听或超出容量上限的外链自动清旧缓存省空间，歌单保留；音乐包内嵌歌直存酒馆目录防丢）；在 ',
+                ' 页可搜索筛选并管理三类音乐存储（每首歌右侧点 🛠️ 一键跳回曲库编辑；点 🗑️ 清除 URL 缓存无需确认且保留歌单链接，删除本地导入或音乐包音频经单次确认后同步清理酒馆目录源文件；超期未听或超出容量上限的外链也会自动清理旧缓存）；在 ',
                 el('b', null, '⚙️ 设置'),
                 ' 页可切换跟随酒馆美化或 15 款主题配色、16 款图标及窗口缩放尺寸。'
               ])
@@ -544,7 +544,7 @@ export function renderSettingsTabDom({ state }) {
     ),
     renderSwitchRow(
       '切歌时显示悬浮图标旁歌名小气泡',
-      hint('在悬浮球旁轻柔浮现当前切换曲目名称'),
+      hint('在屏幕悬浮图标旁轻柔浮现当前切换曲目名称（需开启屏幕悬浮图标）'),
       'showSwitchToast',
       Boolean(settings.showSwitchToast)
     ),
@@ -602,11 +602,11 @@ export function renderSettingsTabDom({ state }) {
     el('div', { className: 'setting-block-row' }, [
       el('div', { className: 'row', style: { fontSize: '12px', color: 'var(--fg)' } }, [
         el('span', { style: { fontWeight: '650' } }, '🎙️ 朗读期间压低至原音量的比例'),
-        el('span', { style: { color: 'var(--muted)', fontWeight: '600' }, dataset: { role: 'duck-val-lbl' } }, `${Number(settings.duckingPct || 22)}%`)
+        el('span', { style: { color: 'var(--muted)', fontWeight: '600' }, dataset: { role: 'duck-val-lbl' } }, `${Number(settings.duckingPct || 25)}%`)
       ]),
       createCustomSlider({
         role: 'ducking',
-        valuePct: Number(settings.duckingPct || 22),
+        valuePct: Number(settings.duckingPct || 25),
         showStepBtns: false
       })
     ]),
@@ -758,7 +758,7 @@ export function renderSettingsTabDom({ state }) {
 
   const factoryResetBody = [
     el('div', { className: 'setting-block-row' }, [
-      hint(el('div', { className: 'sec-desc' }, '一键恢复所有出厂默认配置（默认跟随酒馆、仅在 QR助手 显示快捷按键、开启迷你条、楼层标签无痕隐藏、后台持续循环连播、默认苹果图标与默认分类词库，绝不会删除任何已导入歌曲）。')),
+      hint(el('div', { className: 'sec-desc' }, '一键恢复所有出厂默认配置（默认跟随酒馆、开启屏幕悬浮图标与迷你条、开启 QR助手 快捷按键并默认关闭魔法棒入口、楼层标签无痕隐藏、后台持续循环连播、默认苹果图标与默认分类词库，绝不会删除任何已导入歌曲）。')),
       el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } }, [
         el('button', { type: 'button', className: 'btn danger', style: { flex: '1 1 140px' }, dataset: { act: 'ask-reset-defaults' } }, '🔄 恢复出厂设置'),
         el(
@@ -896,7 +896,7 @@ export function renderSettingsTabDom({ state }) {
 
   const playbackSummary = `${
     settings.enableTtsDucking
-      ? `语音${Number(settings.duckingPct || 22)}%`
+      ? `语音${Number(settings.duckingPct || 25)}%`
       : `淡化 ${Number(settings.crossfadeSec || 0).toFixed(1)}s`
   } · 上限 ${clampSettingNumber(settings.maxUrlBrowserCacheMb, 20, 4096, 200, true)}MB`;
 

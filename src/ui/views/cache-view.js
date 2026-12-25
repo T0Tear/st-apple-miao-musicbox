@@ -10,8 +10,8 @@
  *   renderRoleCacheGroupsDom, renderGlobalCacheListDom, renderCacheManagerTabDom
  */
 
-import { clampSettingNumber, formatBytes } from '../../core/utils.js?v=1.2.17';
-import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.2.17';
+import { clampSettingNumber, formatBytes } from '../../core/utils.js?v=1.2.18';
+import { normalizeAudioUrl } from '../../security/url-normalizer.js?v=1.2.18';
 import {
   getPackTavernDiskPath,
   isUrlOriginTrack,
@@ -19,20 +19,20 @@ import {
   isBrowserCachedUrlTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../../storage/tavern-disk-store.js?v=1.2.17';
-import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.17';
+} from '../../storage/tavern-disk-store.js?v=1.2.18';
+import { getFoldersVisibleForScope } from '../../storage/folder-repository.js?v=1.2.18';
 import {
   resolveLiveCharCardDisplayName,
   collectAliveCharKeySet
-} from '../../integrations/st-context.js?v=1.2.17';
-import { UI_ICONS } from '../theme/palettes.js?v=1.2.17';
-import { el, svgEl } from '../primitives/dom.js?v=1.2.17';
+} from '../../integrations/st-context.js?v=1.2.18';
+import { UI_ICONS } from '../theme/palettes.js?v=1.2.18';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.18';
 import {
   createColorDot,
   createCategoryBadge,
   createConfirmBtn
-} from '../primitives/controls.js?v=1.2.17';
-import { getTrackSearchableCharNames } from './library-view.js?v=1.2.17';
+} from '../primitives/controls.js?v=1.2.18';
+import { getTrackSearchableCharNames } from './library-view.js?v=1.2.18';
 
 export function buildCacheManagerData(state, diskStore) {
   const all = state.allTracksCache || [];
@@ -881,7 +881,7 @@ export function renderCacheManagerTabDom(ctx) {
             el('b', null, formatBytes(d.totalLocalOriginalBytes)),
             '，导入时直接存入酒馆 ',
             el('code', null, 'user/files/'),
-            ' 目录，不占用手机浏览器数据库缓存，刷新网页或清理手机本地临时文件后依然可正常播放与打包；可点击曲目右侧跳转按键前往作者模式更换音频或删除并同步清理酒馆目录文件）。',
+            ' 目录，不占用手机浏览器数据库缓存，刷新网页或清理手机本地临时文件后依然可正常播放与打包；每首曲目右侧均提供 🛠️ 跳回曲库编辑/更换音频，以及 🗑️ 单次确认删除歌曲、清理酒馆目录对应文件并同步剔除角色卡内嵌体积）。',
             el('br'),
             '• ',
             el('b', null, '📦 音乐包导入（酒馆目录存储）'),
@@ -891,7 +891,7 @@ export function renderCacheManagerTabDom(ctx) {
             el('b', null, formatBytes(d.totalPackImportBytes)),
             '，随音乐包或角色卡嵌入导入的歌曲源文件同样保存在酒馆 ',
             el('code', null, 'user/files/'),
-            ' 目录中，不占浏览器数据库；统一在作者模式删除并同步清理对应文件，可点击曲目右侧跳转按键直达编辑栏）。'
+            ' 目录中，不占浏览器数据库；每首曲目右侧同样提供 🛠️ 跳回曲库编辑与 🗑️ 单次确认删除源文件并自动为角色卡瘦身）。'
           ]
         )
       : null,

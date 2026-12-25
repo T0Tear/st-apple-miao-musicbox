@@ -1,7 +1,7 @@
 /**
  * @module src/ui/shell/modal-chrome
  * @layer UI Presentation (Layer 5)
- * @responsibility 主窗口头部外壳（Topbar `苹果喵 1.0.8`、更新小红点、快捷缩放/窗口尺寸抽屉、
+ * @responsibility 主窗口头部外壳（Topbar 实时版本号、更新小红点、快捷缩放/窗口尺寸抽屉、
  *   参考包通栏无框底色播放栏：最左旋转黑胶唱片 + 完整歌名 + 精致紧凑圆形按键组，展开后仅显示角色名或全局音乐）
  * @dependencies ../../core/constants.js, ../../core/utils.js,
  *   ../theme/palettes.js, ../primitives/dom.js, ../primitives/controls.js, ./floating-orb.js
@@ -13,16 +13,16 @@ import {
   VERSION,
   EXT_TOPBAR_SHORT_NAME,
   LOOP_META
-} from '../../core/constants.js?v=1.2.17';
-import { formatTime } from '../../core/utils.js?v=1.2.17';
-import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.2.17';
-import { el, svgEl } from '../primitives/dom.js?v=1.2.17';
+} from '../../core/constants.js?v=1.2.18';
+import { formatTime } from '../../core/utils.js?v=1.2.18';
+import { UI_ICONS, getUserAppIconSvg } from '../theme/palettes.js?v=1.2.18';
+import { el, svgEl } from '../primitives/dom.js?v=1.2.18';
 import {
   createSoundWaveIcon,
   createCustomSlider,
   updateCustomSliderDom
-} from '../primitives/controls.js?v=1.2.17';
-import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.2.17';
+} from '../primitives/controls.js?v=1.2.18';
+import { getViewportSize, getContainingBlockOffset } from './floating-orb.js?v=1.2.18';
 
 export function shouldShowExtUpdateRedDot(state) {
   return Boolean(
@@ -327,7 +327,7 @@ export function renderModalChromeNode(state, currentTimeSec = 0, durationSec = 0
               ? el('div', { className: 'deck-sub-line' }, [
                   el('span', null, scopeSubText),
                   state.isTtsSpeaking
-                    ? el('span', { className: 'duck-badge' }, `闪避中 ${Math.round(Number(settings.duckingPct) || 22)}%`)
+                    ? el('span', { className: 'duck-badge' }, `闪避中 ${Math.round(Number(settings.duckingPct) || 25)}%`)
                     : null
                 ])
               : null
