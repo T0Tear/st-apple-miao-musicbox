@@ -14,23 +14,23 @@ import {
   MAX_QR_CUSTOM_ACTIONS,
   DEFAULT_QR_CUSTOM_ACTIONS,
   QR_CUSTOM_ACTION_CATALOG
-} from '../../core/constants.js?v=1.2.19';
+} from '../../core/constants.js?v=1.3.1';
 import {
   clampSettingNumber,
   sanitizeQrCustomActions
-} from '../../core/utils.js?v=1.2.19';
-import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.2.19';
+} from '../../core/utils.js?v=1.3.1';
+import { CARD_TRUSTED_AUDIO_PLATFORMS } from '../../security/platform-whitelist.js?v=1.3.1';
 import {
   THEME_PALETTES,
   APP_ICON_PRESETS,
   UI_ICONS
-} from '../theme/palettes.js?v=1.2.19';
-import { el, svgEl } from '../primitives/dom.js?v=1.2.19';
+} from '../theme/palettes.js?v=1.3.1';
+import { el, svgEl } from '../primitives/dom.js?v=1.3.1';
 import {
   createToggleSwitch,
   createCustomSlider
-} from '../primitives/controls.js?v=1.2.19';
-import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.2.19';
+} from '../primitives/controls.js?v=1.3.1';
+import { shouldShowExtUpdateRedDot } from '../shell/modal-chrome.js?v=1.3.1';
 
 function renderCollapsibleSettingSecNode(state, secKey, titleChildren, summaryText, bodyChildren, extraDataset = null) {
   const isOpen = Boolean(state.expandedSettingSecs && state.expandedSettingSecs[secKey]);
@@ -386,7 +386,7 @@ function renderDisclaimerFoldNode(state) {
             el('div', null, [
               '2. ',
               el('b', { style: { color: 'var(--fg)' } }, '音频知识产权归属与内容合规责任'),
-              '：本插件仅为纯粹的本地客户端音频播放与剧情联动控制工具，插件安装包本身不内置、不托管、不抓取、亦不向公众分发任何音乐或音效资源。用户自行导入的本地音频、填写的外部直链 URL，以及角色卡创作者随卡打包或导出分享的配乐数据，其词曲著作权、录音制作者权及邻接权均归各自原权利人所有。使用者与分享者须自行确保所导入或分享的音频已获合法授权或符合法定个人合理使用范围，严禁利用本插件存储或传播侵犯他人合法权益、违法违规或违背公序良俗的内容；因用户导入或随卡分发音频引发的一切版权争议、平台追责、民事索赔或法律责任，均由该导入者或分发者独立承担，与本插件原作者无关。'
+              '：本插件仅为纯粹的本地客户端音频播放与剧情联动控制工具，插件安装包本身不内置、不托管、不破解付费鉴权、亦不向公众分发任何音乐或音效资源。用户自行导入的本地音频、填写的外部直链 URL，以及角色卡创作者随卡打包或导出分享的配乐数据，其词曲著作权、录音制作者权及邻接权均归各自原权利人所有。使用者与分享者须自行确保所导入或分享的音频已获合法授权或符合法定个人合理使用范围，严禁利用本插件存储或传播侵犯他人合法权益、违法违规或违背公序良俗的内容；因用户导入或随卡分发音频引发的一切版权争议、平台追责、民事索赔或法律责任，均由该导入者或分发者独立承担，与本插件原作者无关。'
             ]),
             el('div', null, [
               '3. ',

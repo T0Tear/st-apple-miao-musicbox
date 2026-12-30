@@ -4,15 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { VERSION, ROOT_HOST_ID, EMBED_VAR_KEY } from '../src/core/constants.js?v=1.2.19';
-import { extractTitleFromUrl } from '../src/core/utils.js?v=1.2.19';
-import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=1.2.19';
-import { classifyCardShareAudioUrl } from '../src/security/url-policy-guard.js?v=1.2.19';
-import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.2.19';
-import { parseBatchUrlInputDetailed } from '../src/domain/library-service.js?v=1.2.19';
-import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.19';
-import { createHostController } from '../index.js?v=1.2.19';
-import { installMockBrowserEnv, makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.19';
+import { VERSION, ROOT_HOST_ID, EMBED_VAR_KEY } from '../src/core/constants.js?v=1.3.1';
+import { extractTitleFromUrl } from '../src/core/utils.js?v=1.3.1';
+import { normalizeAudioUrl } from '../src/security/url-normalizer.js?v=1.3.1';
+import { classifyCardShareAudioUrl } from '../src/security/url-policy-guard.js?v=1.3.1';
+import { createAudioFetcher } from '../src/audio/audio-fetcher.js?v=1.3.1';
+import { parseBatchUrlInputDetailed } from '../src/domain/library-service.js?v=1.3.1';
+import { makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.3.1';
+import { createHostController } from '../index.js?v=1.3.1';
+import { installMockBrowserEnv, makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.3.1';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -163,19 +163,19 @@ test('T08-02: Bug 2 修复验证 —— Google Drive 直链转换（保留 resou
     { id: 'romance', label: '浪漫 / 暧昧', keywords: '' }
   ];
   const batchInput = [
-    '分享歌手的单曲《星茶会 | Live版》: https://files.catbox.moe/star_tea.mp3 (来自@音乐客户端)',
-    '片尾主题曲 | 浪漫 / 暧昧 | 分享单曲《夜航星 | Acoustic》: https://y.music.163.com/m/song?id=1931154980',
+    '分享歌手的单曲《午后茶歇 | Live版》: https://files.catbox.moe/star_tea.mp3 (来自@音乐客户端)',
+    '片尾主题曲 | 浪漫 / 暧昧 | 分享单曲《晨雾微光 | Acoustic》: https://y.music.163.com/m/song?id=100003',
     'https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view?usp=sharing'
   ].join('\n');
 
   const parsed = parseBatchUrlInputDetailed(batchInput, '', 'auto', folders);
   assert.equal(parsed.failedItems.length, 0);
   assert.equal(parsed.validItems.length, 3);
-  assert.equal(parsed.validItems[0].title, '星茶会 | Live版', '书名号内的竖线不得被误当作批量列分隔符截断');
+  assert.equal(parsed.validItems[0].title, '午后茶歇 | Live版', '书名号内的竖线不得被误当作批量列分隔符截断');
   assert.equal(parsed.validItems[0].url, 'https://files.catbox.moe/star_tea.mp3');
   assert.equal(parsed.validItems[1].title, '片尾主题曲', '书名号外的顶层三列竖线批量格式依然精准生效');
   assert.equal(parsed.validItems[1].mood, 'romance');
-  assert.equal(parsed.validItems[1].url, 'https://music.163.com/song/media/outer/url?id=1931154980.mp3');
+  assert.equal(parsed.validItems[1].url, 'https://music.163.com/song/media/outer/url?id=100003.mp3');
   assert.equal(parsed.validItems[2].title, 'Google云盘_1BxiMVs0');
 });
 
@@ -458,7 +458,7 @@ test('T08-05: 应用内全界面中文说明与实际功能一致性巡检（缓
     const urlTextarea = sr.querySelector('[data-role="url-draft-text"]');
     const urlPh = urlTextarea ? urlTextarea.getAttribute('placeholder') : '';
     assert.ok(urlPh.includes('《星夜序曲》') && urlPh.includes('demo01.mp3'), 'URL 导入占位示例应使用虚构无版权风险示范');
-    assert.equal(urlPh.includes('夜航星') || urlPh.includes('1931154980') || urlPh.includes('163.com'), false, '占位示例不得包含真实商业歌曲名或 163.com 示例 ID');
+    assert.equal(urlPh.includes('163.com'), false, '占位示例不得包含商业音乐平台示例链接或单曲 ID');
     const guideTxt = sr.querySelector('[data-role="url-import-drawer"]').textContent;
     assert.ok(guideTxt.includes('玩家载入后免额外风险弹窗直接听歌'), '推荐表标题应准确表述免额外风险弹窗');
     assert.ok(guideTxt.includes('填写公网 http:// 打包时会自动实测无损升级为 https://'), '指南应准确说明公网 HTTP 自动实测升级 HTTPS');
@@ -479,17 +479,17 @@ test('T08-05: 应用内全界面中文说明与实际功能一致性巡检（缓
   }
 });
 
-test('T08-06: 全仓版本号 v1.2.19 一致性与配套文档历史残留清零巡检', () => {
-  assert.equal(VERSION, '1.2.19');
+test('T08-06: 全仓版本号 v1.3.1 一致性与配套文档历史残留清零巡检', () => {
+  assert.equal(VERSION, '1.3.1');
   const manifest = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'manifest.json'), 'utf8'));
   const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8'));
-  assert.equal(manifest.version, '1.2.19');
-  assert.equal(pkg.version, '1.2.19');
+  assert.equal(manifest.version, '1.3.1');
+  assert.equal(pkg.version, '1.3.1');
   assert.equal(pkg.description.includes('1.0.8'), false, 'package.json description 不得残留旧版 1.0.8');
-  assert.ok(pkg.description.includes('1.2.19'));
+  assert.ok(pkg.description.includes('1.3.1'));
 
   const readme = fs.readFileSync(path.join(PROJECT_ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes('v1.2.19'), 'README.md 标题与正文须同步为 v1.2.19');
+  assert.ok(readme.includes('v1.3.1'), 'README.md 标题与正文须同步为 v1.3.1');
   assert.equal(
     readme.includes('5 处提供实心红色'),
     false,
@@ -497,7 +497,7 @@ test('T08-06: 全仓版本号 v1.2.19 一致性与配套文档历史残留清零
   );
 
   const manualGuide = fs.readFileSync(path.join(PROJECT_ROOT, 'tests/MANUAL_ACCEPTANCE_GUIDE.md'), 'utf8');
-  assert.ok(manualGuide.includes('v1.2.19'), '人工验收手册须同步更新至 v1.2.19');
+  assert.ok(manualGuide.includes('v1.3.1'), '人工验收手册须同步更新至 v1.3.1');
   assert.equal(
     manualGuide.includes('5 处实心红'),
     false,

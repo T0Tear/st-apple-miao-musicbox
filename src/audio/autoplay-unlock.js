@@ -7,7 +7,7 @@
  * @publicExports UNLOCK_GESTURE_EVENTS, createAutoplayUnlockManager
  */
 
-import { configureAmbientAudioSession } from './audio-deck.js?v=1.2.19';
+import { configureAmbientAudioSession } from './audio-deck.js?v=1.3.1';
 
 export const UNLOCK_GESTURE_EVENTS = Object.freeze([
   'pointerdown', 'touchstart', 'mousedown',

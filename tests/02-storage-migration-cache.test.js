@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=1.2.19';
-import { createAppStore } from '../src/core/store.js?v=1.2.19';
-import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.2.19';
-import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=1.2.19';
-import { createTrackRepository } from '../src/storage/track-repository.js?v=1.2.19';
-import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.2.19';
-import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.2.19';
-import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.2.19';
-import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.2.19';
-import { createLibraryService } from '../src/domain/library-service.js?v=1.2.19';
-import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.2.19';
+import { SETTING_KEYS, URL_AUDIO_CACHE_PREFIX } from '../src/core/constants.js?v=1.3.1';
+import { createAppStore } from '../src/core/store.js?v=1.3.1';
+import { createIdbAdapter, makeMemoryIdbBackend } from '../src/storage/idb-adapter.js?v=1.3.1';
+import { createTavernDiskStore } from '../src/storage/tavern-disk-store.js?v=1.3.1';
+import { createTrackRepository } from '../src/storage/track-repository.js?v=1.3.1';
+import { createFolderRepository } from '../src/storage/folder-repository.js?v=1.3.1';
+import { createSettingsRepository } from '../src/storage/settings-repository.js?v=1.3.1';
+import { createMigrationManager } from '../src/storage/migration-manager.js?v=1.3.1';
+import { createUrlCacheManager } from '../src/audio/url-cache-manager.js?v=1.3.1';
+import { createLibraryService } from '../src/domain/library-service.js?v=1.3.1';
+import { makeValidMp3Bytes } from './helpers/mock-browser-env.js?v=1.3.1';
 
 function createStorageTestContext(seedStores = null) {
   const uploadedDiskFiles = new Map();

@@ -9,13 +9,13 @@
  *   triggerLocalAudioOrPackPicker, withAsyncActionLock
  */
 
-import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.2.19';
+import { safeCssColor, formatBytes } from '../../core/utils.js?v=1.3.1';
 import {
   CARD_TRUSTED_AUDIO_PLATFORMS,
   AUTHOR_RECOMMENDED_CARD_PLATFORMS,
   getTrustedPlatformGuideGroups
-} from '../../security/platform-whitelist.js?v=1.2.19';
-import { el } from './dom.js?v=1.2.19';
+} from '../../security/platform-whitelist.js?v=1.3.1';
+import { el } from './dom.js?v=1.3.1';
 
 export function createSoundWaveIcon(isPlaying, extraClass = '') {
   const cls = `am-eq-bars${isPlaying ? ' playing' : ''}${extraClass ? ` ${extraClass}` : ''}`;
@@ -464,9 +464,9 @@ export function createSupportedUrlGuideNode() {
         el('b', { style: { color: '#ef4444' } }, '❌ 永久拦截的高危或非音频链接（避坑说明）：')
       ]),
       el('div', null, [
-        '• 普通视频/音乐网页与网盘分享网页（如 B 站视频或音频页、YouTube、百度/阿里/夸克网盘分享页、网易云歌单页）返回的是网页而非音频流，请先导出为 ',
+        '• 普通视频/音乐网页与网盘分享网页（如 B 站视频或音频页、YouTube、百度/阿里/夸克网盘分享页、网易云歌单页）返回的是网页而非音频流，请确保拥有合法授权或使用无版权音源，以 ',
         el('code', null, '.mp3 / .ogg'),
-        ' 上传至音频托管平台或本地导入内嵌；严禁 ',
+        ' 音频文件上传至托管平台或本地导入内嵌；严禁 ',
         el('code', null, 'file://'),
         '、',
         el('code', null, '127.0.0.1 / 192.168.x.x'),

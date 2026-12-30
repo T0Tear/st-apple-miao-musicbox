@@ -11,14 +11,20 @@ import {
   VERSION,
   BUILTIN_EXT_GITHUB_REPO_URL,
   DEFAULT_EXT_FOLDER
-} from '../core/constants.js?v=1.2.19';
-import { compareSemverStrings } from '../core/utils.js?v=1.2.19';
-import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.2.19';
-import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.2.19';
+} from '../core/constants.js?v=1.3.1';
+import { compareSemverStrings } from '../core/utils.js?v=1.3.1';
+import { isPublicHttpUrl } from '../security/url-policy-guard.js?v=1.3.1';
+import { getSTContext, detectExtensionFolderFromMetaUrl } from './st-context.js?v=1.3.1';
 
 function isRetiredLegacyRepoUrl(rawUrl) {
   const gh = parseGitHubOwnerRepo(rawUrl);
-  return Boolean(gh && gh.owner.toLowerCase() === 'nairufirst' && gh.repo.toLowerCase() === 'st-apple-miao-musicbox');
+  const official = parseGitHubOwnerRepo(BUILTIN_EXT_GITHUB_REPO_URL);
+  return Boolean(
+    gh &&
+      official &&
+      gh.repo.toLowerCase() === official.repo.toLowerCase() &&
+      gh.owner.toLowerCase() !== official.owner.toLowerCase()
+  );
 }
 
 export function parseGitHubOwnerRepo(rawUrl) {

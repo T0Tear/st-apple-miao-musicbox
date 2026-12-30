@@ -168,7 +168,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **F-96** | 顶层窗口 + 聊天楼层动态 `<iframe srcdoc>` 全手势捕获 Web Audio 解锁器、酒馆启动 750ms 大厅瞬态防双播窗口、`playLoadInFlight` 防定时器自取消保护，以及插件热重载/停用 `destroy()` 全资源零残留释放 | `L7420-L7545`, `L7890-L7964`, `L15802-L15899`, `L16444-L16736`, `L16918-L16984` | `src/audio/autoplay-unlock.js`, `src/integrations/st-events-bridge.js`, `index.js` | ✅ 已完成 | ✅ 已通过 | 无（`05-lifecycle-ui-dag.test.js` 严格审计 `window`、`document`、`eventSource`、`store`、`eventBus` 零残留） |
 
-## O. v1.0.1 ～ v1.2.19 体验、内存保护与交互增强（27 项）
+## O. v1.0.1 ～ v1.3.1 体验、内存保护与交互增强（27 项）
 
 | 编号 | 功能名称与具体行为 | 演进引入版本 | 对应模块 | 是否完成实装 | 是否通过测试 | 架构与边界说明 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

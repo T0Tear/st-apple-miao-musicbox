@@ -22,19 +22,19 @@ import {
   MAX_CORS_STREAM_ONLY_HOSTS,
   LOOP_MODE_ORDER,
   LOOP_META
-} from '../core/constants.js?v=1.2.19';
+} from '../core/constants.js?v=1.3.1';
 import {
   extractId3StrippedAudioBuffer,
   sniffTrueAudioMimeFromBuffer
-} from '../security/audio-content-validator.js?v=1.2.19';
-import { isFatalSecurityFetchError } from '../core/logger.js?v=1.2.19';
-import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.2.19';
-import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.2.19';
+} from '../security/audio-content-validator.js?v=1.3.1';
+import { isFatalSecurityFetchError } from '../core/logger.js?v=1.3.1';
+import { getTrackGainRatio, getTrackStartSec } from '../core/utils.js?v=1.3.1';
+import { normalizeAudioUrl, extractHostForDisplay } from '../security/url-normalizer.js?v=1.3.1';
 import {
   isValidAudioUrl,
   isSafeSameOriginAudioPath,
   isTrustedPublicCardAudioUrl
-} from '../security/url-policy-guard.js?v=1.2.19';
+} from '../security/url-policy-guard.js?v=1.3.1';
 import {
   readBlobAsArrayBuffer,
   fetchSameOriginAudioArrayBufferBounded,
@@ -44,7 +44,7 @@ import {
   isTrueLocalOriginalLinkTrack,
   getLocalRefKeyForTrack,
   getSharedBlobKeyForTrack
-} from '../storage/tavern-disk-store.js?v=1.2.19';
+} from '../storage/tavern-disk-store.js?v=1.3.1';
 import {
   createAudioDeck,
   clearDeckFade,
@@ -53,9 +53,9 @@ import {
   restoreBrowserMediaSession,
   setExternalMediaActiveChecker,
   configureAmbientAudioSession
-} from './audio-deck.js?v=1.2.19';
-import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.2.19';
-import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.2.19';
+} from './audio-deck.js?v=1.3.1';
+import { createAutoplayUnlockManager } from './autoplay-unlock.js?v=1.3.1';
+import { createTtsDuckingMonitor } from './tts-ducking.js?v=1.3.1';
 
 export function createPlaybackEngine(deps) {
   const {
@@ -392,7 +392,7 @@ export function createPlaybackEngine(deps) {
           '这首网易云外链未返回可播放的音频流，常见原因有 2 个：\n' +
           '① 该歌曲在网易云属于 VIP 会员曲、数字专辑或无版权下架曲目（网易云官方 outer/url 外链遇到 VIP 或无版权歌会自动跳转到 404 网页，无法在站外免登录播放）；\n' +
           '② 当前手机/电脑开启了海外 VPN 或代理节点，被网易云限制了海外 IP 访问（可尝试暂时关掉 VPN，或在代理软件里把 music.163.com 设为直连再点一次）。\n' +
-          '💡 如果是要打包发给别人的角色卡配乐，推荐把音频文件上传到 Catbox、GitHub 等直链床，别人无需登录也不受 VIP 限制。'
+          '💡 如果是要打包发给别人的角色卡配乐，建议换用免费公开曲目，或将已获授权 / 无版权的原创与免版税音频上传到 Catbox 等直链托管平台。'
       };
     }
 
